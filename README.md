@@ -1,56 +1,83 @@
-# Welcome to your Expo app 👋
+# Furnixcrm-app
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+The React Native mobile foundation for FurnixCRM, using Expo SDK 58, React Native 0.88.1, React 19.3, and strict TypeScript. Dependency versions are recorded in `bun.lock`; use Bun for this project. Use `bun run <script>` for project scripts and `bunx <tool>` for CLI tools. Do not commit npm, Yarn, or pnpm lockfiles.
 
-## Get started
+## Start development
 
-1. Install dependencies
+Use Bun 1.3.4 and Node.js 24 LTS (required by some Expo tooling). Local iOS builds require Xcode 26.4 or newer, per the [Expo SDK 58 requirements](https://docs.expo.dev/versions/v58.0.0/#support-for-android-and-ios-versions). Dependencies are already installed; on a fresh checkout, run `bun install --frozen-lockfile`.
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+cd Furnixcrm-app
+cp .env.example .env.local
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Set `EXPO_PUBLIC_API_URL` in `.env.local` to the backend URL reachable from your device. `localhost` on a physical phone refers to the phone, so use your computer's LAN address for a local server. Expo public variables are bundled into the app; use them only for public configuration.
 
-### Other setup steps
+Create and launch a development build:
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```sh
+bun run ios       # Requires Xcode and an iOS simulator or configured device
+bun run android   # Requires Android Studio / SDK and an emulator or device
+```
 
-## Learn more
+Once the development build is installed, run `bun run start` to start Metro. Rebuild the development client after adding or changing native dependencies or config plugins. SDK 58 was explicitly selected as the latest stable SDK; during Expo's SDK transition, physical-device Expo Go may support the previous SDK instead. Use the development build for this app.
 
-To learn more about developing your project with Expo, look at the following resources:
+`bun run web` opens the optional browser target.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+### Missing iOS development build
 
-## Join the community
+If opening iOS from Metro reports `No development build (com.furnixcrm.app) ... is installed`, run `bun run ios` to compile and install the native app on the simulator first. Pressing `i` in Metro opens an installed app; it does not create the development build. If Metro is already running in another terminal, use `bun run ios --no-bundler` to build and install while keeping that server.
 
-Join our community of developers creating universal apps.
+The first local build attempt generated the native iOS project and installed CocoaPods dependencies, but Xcode 26.0.1 failed compiling ExpoModulesJSI with `sending 'slot' risks causing data races`. The project includes a Bun patch for `expo-modules-jsi@58.0.22`, based on [Expo issue #52754](https://github.com/expo/expo/issues/52754), that passes the buffer address across a synchronous actor-isolated closure as an integer and reconstructs the pointer inside it. Bun reapplies `patches/expo-modules-jsi@58.0.22.patch` during installation; keep that file, `patchedDependencies` in package.json, and `bun.lock` together. Review and remove the patch when an upstream release fixes this compiler error.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+This workaround addresses that specific compiler error. Xcode 26.0.1 remains below SDK 58's supported minimum. Updating Xcode to 26.4 or newer is the supported setup; after updating, open Xcode to finish component installation and confirm `xcodebuild -version` selects it.
+
+With this patch, `bun run ios --no-bundler` successfully built the native app with Xcode 26.0.1 and installed and opened `com.furnixcrm.app` on the iPhone 16e simulator. Native compilation finished with zero errors and five warnings. This verifies the local simulator build; release builds and physical devices have not been tested.
+
+## Included packages
+
+| Purpose                       | Packages                                                 |
+| ----------------------------- | -------------------------------------------------------- |
+| Navigation                    | Expo Router, Screens, Safe Area Context                  |
+| Animation and gestures        | Reanimated 4, Worklets, Gesture Handler                  |
+| API requests and server cache | Axios, TanStack Query, NetInfo                           |
+| Client state                  | Zustand                                                  |
+| Forms and validation          | React Hook Form, Zod, Hook Form resolvers                |
+| Local persistence             | Expo SecureStore, AsyncStorage                           |
+| Lists and keyboard            | Shopify FlashList, Keyboard Controller                   |
+| Images and icons              | Expo Image, Image Picker, Vector Icons, React Native SVG |
+| Attachments                   | Document Picker, File System, Sharing                    |
+| Device feedback and dates     | Expo Haptics, date-fns                                   |
+| Development                   | Expo Dev Client, TypeScript, ESLint, Prettier            |
+
+The root providers configure gesture handling, safe areas, keyboard management, and TanStack Query with native connectivity and app-focus updates. Expo's Babel preset configures Reanimated/Worklets automatically. The welcome screen includes an interactive spring animation and light/dark appearance.
+
+Libraries for future CRM features are installed; authentication, API endpoints, forms, state stores, uploads, and business screens are not implemented yet. Keep tokens in SecureStore on native devices, and non-sensitive preferences in AsyncStorage. The Axios client rejects requests until a backend URL is configured; it does not yet attach authentication credentials.
+
+## Source layout
+
+```text
+src/
+  app/          # Expo Router screens and root layout
+  lib/          # Shared services, including the Axios API client
+  providers/    # App-wide providers and native query lifecycle
+assets/         # Template icons and splash assets; replace before release
+```
+
+## Checks
+
+```sh
+bun run check       # TypeScript, ESLint, and formatting
+bun run doctor      # Expo project and dependency diagnostics
+bunx expo install --check
+```
+
+Install new packages with `bunx expo install <package> --bun` to choose SDK-compatible native versions. Run `bun run format` to format the project.
+
+The initial dependency audit reports moderate advisories in Expo/ESLint transitive glob/minimatch tooling. Its proposed full fix downgrades Expo to SDK 52 and ESLint config to version 6, so it has not been applied. Recheck advisories as upstream compatible fixes become available.
+
+## Build profiles
+
+`eas.json` includes development, preview (Android APK), and production profiles. To use cloud builds, sign in with `bunx eas-cli@latest login`, link your own Expo project using `bunx eas-cli@latest init`, and run `bunx eas-cli@latest build --profile development --platform ios` (or `android`). Cloud builds and signing have not been run.
+
+The initial native identifiers are `com.furnixcrm.app`. Confirm ownership of these identifiers, replace the template artwork, and configure your Expo account and backend before release.

@@ -1,0 +1,54 @@
+import NetInfo from '@react-native-community/netinfo';
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import { type PropsWithChildren, useEffect, useState } from 'react';
+import { AppState, Platform, StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+export function AppProviders({ children }: PropsWithChildren) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: { staleTime: 60_000, retry: 1 },
+          mutations: { retry: 0 },
+        },
+      }),
+  );
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+
+    const unsubscribe = NetInfo.addEventListener((state) => {
+      onlineManager.setOnline(state.isConnected !== false && state.isInternetReachable !== false);
+    });
+    focusManager.setFocused(AppState.currentState === 'active');
+    const subscription = AppState.addEventListener('change', (state) => {
+      focusManager.setFocused(state === 'active');
+    });
+
+    return () => {
+      unsubscribe();
+      subscription.remove();
+      focusManager.setFocused(undefined);
+    };
+  }, []);
+
+  return (
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <KeyboardProvider>
+          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        </KeyboardProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+const styles = StyleSheet.create({ root: { flex: 1 } });

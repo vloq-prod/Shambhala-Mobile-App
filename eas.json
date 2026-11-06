@@ -1,0 +1,23 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "bun": "1.3.4"
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "bun": "1.3.4"
+    },
+    "production": {
+      "autoIncrement": true,
+      "bun": "1.3.4"
+    }
+  }
+}

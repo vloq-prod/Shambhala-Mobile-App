@@ -1,98 +1,87 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
-
 export default function HomeScreen() {
+  const dark = useColorScheme() === 'dark';
+  const [expanded, setExpanded] = useState(false);
+  const scale = useSharedValue(1);
+  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  const colors = dark
+    ? { background: '#111827', surface: '#1f2937', text: '#f8fafc', muted: '#a9b6c9' }
+    : { background: '#f4f6fa', surface: '#ffffff', text: '#16243a', muted: '#5f6f86' };
+
+  function animate() {
+    const next = !expanded;
+    setExpanded(next);
+    scale.set(withSpring(next ? 1.12 : 1, { damping: 12, stiffness: 180 }));
+  }
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.eyebrow}>FURNIXCRM / MOBILE</Text>
+        <View style={styles.hero}>
+          <Animated.View style={[styles.logo, animatedStyle]}>
+            <Text style={styles.monogram}>F</Text>
+          </Animated.View>
+          <Text style={[styles.title, { color: colors.text }]}>
+            Your workspace,\nwherever you work.
+          </Text>
+          <Text style={[styles.subtitle, { color: colors.muted }]}>
+            Welcome to FurnixCRM. A fresh mobile foundation for your team, customers, and business.
+          </Text>
+        </View>
+        <View style={[styles.card, { backgroundColor: colors.surface }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Let’s build your CRM</Text>
+          <Text style={[styles.body, { color: colors.muted }]}>
+            Your app is ready for development. Customer records, sales workflows, and team tools
+            will live here.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Try the logo animation"
+            onPress={animate}
+            style={({ pressed }) => [styles.button, { opacity: pressed ? 0.8 : 1 }]}
+          >
+            <Text style={styles.buttonText}>Try the animation</Text>
+          </Pressable>
+        </View>
+        <Text style={[styles.footer, { color: colors.muted }]}>
+          FurnixCRM · Built for your everyday
+        </Text>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
+  safeArea: { flex: 1 },
+  content: { flexGrow: 1, padding: 28, gap: 32, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  eyebrow: { fontSize: 12, fontWeight: '700', letterSpacing: 2, color: '#697dce', marginTop: 16 },
+  hero: { gap: 24, paddingVertical: 32 },
+  logo: {
+    width: 76,
+    height: 76,
+    borderRadius: 24,
+    backgroundColor: '#4259c7',
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
   },
-  title: {
-    textAlign: 'center',
+  monogram: { color: '#ffffff', fontSize: 42, fontWeight: '800' },
+  title: { fontSize: 36, fontWeight: '700', letterSpacing: -1, lineHeight: 43 },
+  subtitle: { fontSize: 17, lineHeight: 27 },
+  card: { padding: 24, borderRadius: 24, gap: 16 },
+  cardTitle: { fontSize: 21, fontWeight: '700' },
+  body: { fontSize: 15, lineHeight: 24 },
+  button: {
+    borderRadius: 14,
+    padding: 17,
+    backgroundColor: '#4259c7',
+    alignItems: 'center',
+    marginTop: 4,
   },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
+  buttonText: { color: '#ffffff', fontSize: 16, fontWeight: '600' },
+  footer: { fontSize: 12, textAlign: 'center', marginTop: 'auto', paddingVertical: 16 },
 });
