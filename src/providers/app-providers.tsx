@@ -10,6 +10,9 @@ import { AppState, Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Provider as ReduxProvider } from 'react-redux';
+
+import { loadSession, store } from '@/store';
 
 export function AppProviders({ children }: PropsWithChildren) {
   const [queryClient] = useState(
@@ -21,6 +24,10 @@ export function AppProviders({ children }: PropsWithChildren) {
         },
       }),
   );
+
+  useEffect(() => {
+    void loadSession();
+  }, []);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -44,7 +51,9 @@ export function AppProviders({ children }: PropsWithChildren) {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <KeyboardProvider>
-          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+          <ReduxProvider store={store}>
+            <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+          </ReduxProvider>
         </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

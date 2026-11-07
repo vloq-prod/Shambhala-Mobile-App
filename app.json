@@ -24,14 +24,15 @@
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/favicon.png",
+      "bundler": "metro"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#4259C7",
+          "backgroundColor": "#493630",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }

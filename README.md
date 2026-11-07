@@ -11,7 +11,7 @@ cd Furnixcrm-app
 cp .env.example .env.local
 ```
 
-Set `EXPO_PUBLIC_API_URL` in `.env.local` to the backend URL reachable from your device. `localhost` on a physical phone refers to the phone, so use your computer's LAN address for a local server. Expo public variables are bundled into the app; use them only for public configuration.
+API requests go through `src/lib/apiClient.ts`, which picks the backend from `EXPO_PUBLIC_ENVIRONMENT` (`LOCAL`, `STAGING`, `DEMO`, `PRODUCTION`) like the web app. Set `EXPO_PUBLIC_API_URL` in `.env.local` to override it; `localhost` on a physical phone refers to the phone, so use your computer's LAN address for a local server (for example `http://192.168.1.10:7777/api`). Restart Expo after changing env files. Expo public variables are bundled into the app; use them only for public configuration.
 
 Create and launch a development build:
 
@@ -50,9 +50,9 @@ With this patch, `bun run ios --no-bundler` successfully built the native app wi
 | Device feedback and dates     | Expo Haptics, date-fns                                   |
 | Development                   | Expo Dev Client, TypeScript, ESLint, Prettier            |
 
-The root providers configure gesture handling, safe areas, keyboard management, and TanStack Query with native connectivity and app-focus updates. Expo's Babel preset configures Reanimated/Worklets automatically. The welcome screen includes an interactive spring animation and light/dark appearance.
+The root providers configure gesture handling, safe areas, keyboard management, and TanStack Query with native connectivity and app-focus updates. Expo's Babel preset configures Reanimated/Worklets automatically. The welcome screen uses Sora, local interior photography, a swipeable gallery, and the FurnixCRM brown/orange palette. Get Started opens the sign-in screen. NativeWind 4 and Tailwind CSS 3 provide utility styling on native and web.
 
-Libraries for future CRM features are installed; authentication, API endpoints, forms, state stores, uploads, and business screens are not implemented yet. Keep tokens in SecureStore on native devices, and non-sensitive preferences in AsyncStorage. The Axios client rejects requests until a backend URL is configured; it does not yet attach authentication credentials.
+Sign-in starts with an email and calls the backend's `/furnixcrm-mobile-app/auth` endpoints (only vendors with `is_furnixcrm_app_enabled` are searched). System users then enter their password; clients receive a 6-digit email code (valid 5 minutes, resend after 60 seconds). The response is stored in Redux like the web app, with the token in SecureStore and the rest of the session in AsyncStorage, and is restored on launch. The authenticated CRM workspace is future work.
 
 ## Source layout
 
@@ -81,3 +81,9 @@ The initial dependency audit reports moderate advisories in Expo/ESLint transiti
 `eas.json` includes development, preview (Android APK), and production profiles. To use cloud builds, sign in with `bunx eas-cli@latest login`, link your own Expo project using `bunx eas-cli@latest init`, and run `bunx eas-cli@latest build --profile development --platform ios` (or `android`). Cloud builds and signing have not been run.
 
 The initial native identifiers are `com.furnixcrm.app`. Confirm ownership of these identifiers, replace the template artwork, and configure your Expo account and backend before release.
+
+## Styling and typography
+
+NativeWind is configured through `babel.config.js`, `metro.config.js`, `tailwind.config.js`, and `src/global.css`. Restart Metro with `bun run start --clear` after changing Babel or Metro configuration.
+
+The design tokens are primary `#493630`, secondary `#E25827`, and white foreground text. Use `bg-primary`, `bg-secondary`, and `text-foreground`. Sora and Wix Madefor Text font files are bundled locally via Expo Google Fonts and loaded before the splash screen hides. Use `font-sora`, `font-sora-medium`, `font-sora-semibold`, `font-sora-bold`, or the corresponding `font-madefor*` classes. `font-madefor-italic` is also available. Prefer explicit font-family classes rather than synthetic font weights. Native components can use `fonts` and `colors` from `src/constants/theme.ts`.
