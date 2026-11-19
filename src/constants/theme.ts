@@ -3,6 +3,8 @@ export const colors = {
   secondary: '#E25827',
   canvas: '#241B17',
   foreground: '#FFFFFF',
+  // Signed-in (tab) screens use a light background.
+  background: '#FFFFFF',
 } as const;
 
 export const fonts = {
