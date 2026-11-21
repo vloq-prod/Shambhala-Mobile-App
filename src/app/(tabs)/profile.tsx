@@ -23,7 +23,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <View className="flex-1 bg-white">
+    <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <ScrollView
         {...tabScrollProps}
         contentContainerStyle={{

@@ -2,8 +2,8 @@ import { router } from 'expo-router';
 
 import {
   ProjectCard,
-  ProjectItems,
   ProjectListScreen,
+  ProjectTrackerScreen,
   ScreenTitle,
   SectionLabel,
 } from '@/components/project-list';
@@ -18,8 +18,8 @@ export default function ProjectScreen() {
   // Project details are a client feature; team members get their screens later.
   if (!isClient) return <TabPlaceholder title="Project" />;
 
-  // A single project opens straight to its items (or its tracker, for a single item).
-  if (projects.data?.length === 1) return <SingleProject />;
+  // A single booking opens straight to its tracker.
+  if (projects.data?.length === 1) return <ProjectTrackerScreen leadId={projects.data[0].id} />;
 
   return (
     <ProjectListScreen
@@ -43,9 +43,4 @@ export default function ProjectScreen() {
       emptyText="No projects yet."
     />
   );
-}
-
-function SingleProject() {
-  const project = useClientProjects().data?.[0];
-  return <ProjectItems project={project} leadId={project?.id} />;
 }

@@ -2,6 +2,7 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
 import { useAppSelector } from '@/store';
+import { colors } from '@/constants/theme';
 
 // Main page shown after sign-in. CRM features will be added here.
 export default function HomeScreen() {
@@ -12,7 +13,7 @@ export default function HomeScreen() {
   const name = (isClient ? auth.client?.name : auth.user?.user_name) || 'there';
 
   return (
-    <View className="flex-1 bg-white">
+    <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <ScrollView
         {...tabScrollProps}
         contentContainerStyle={{

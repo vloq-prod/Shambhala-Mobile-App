@@ -1,16 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
-import { ProjectItems } from '@/components/project-list';
-import { useClientProjects } from '@/lib/projects-api';
+import { ProjectTrackerScreen } from '@/components/project-list';
 
-export default function ProjectInstancesScreen() {
+// Client Project Tracker for one booking.
+export default function ProjectTrackerRoute() {
   const { leadId } = useLocalSearchParams<{ leadId: string }>();
   const id = Number(leadId);
-  const project = useClientProjects().data?.find((p) => p.id === id);
 
   return (
-    <ProjectItems
-      project={project}
+    <ProjectTrackerScreen
       leadId={Number.isInteger(id) ? id : undefined}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/project'))}
     />

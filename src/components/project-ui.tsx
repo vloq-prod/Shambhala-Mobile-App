@@ -2,7 +2,6 @@ import { Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { colors } from '@/constants/theme';
-import { stageLabel, stageStep } from '@/lib/projects-api';
 
 // Small building blocks shared by the project list and the project tracker.
 
@@ -13,44 +12,6 @@ export const cardShadow = {
   shadowOffset: { width: 0, height: 6 },
   elevation: 2,
 };
-
-/** Current stage with a step bar; renders nothing when the stage is unknown. */
-export function StageProgress({
-  stage,
-  className = '',
-}: {
-  stage: string | null;
-  className?: string;
-}) {
-  const label = stageLabel(stage);
-  const position = stageStep(stage);
-  if (!label) return null;
-
-  return (
-    <View className={className}>
-      <View className="flex-row items-center justify-between">
-        <Text className="font-madefor-semibold text-[13px] text-primary">{label}</Text>
-        {position ? (
-          <Text className="font-madefor text-[12px] text-primary/50">
-            {`Step ${position.step} of ${position.total}`}
-          </Text>
-        ) : null}
-      </View>
-      {position ? (
-        <View
-          className="mt-2 h-1.5 overflow-hidden rounded-full bg-primary/10"
-          accessibilityRole="progressbar"
-          accessibilityValue={{ min: 0, max: position.total, now: position.step }}
-        >
-          <View
-            className="h-full rounded-full bg-secondary"
-            style={{ width: `${(position.step / position.total) * 100}%` }}
-          />
-        </View>
-      ) : null}
-    </View>
-  );
-}
 
 const chipTones = {
   neutral: 'bg-primary/10 text-primary/70',

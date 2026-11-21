@@ -1,21 +1,22 @@
 import { FlashList } from '@shopify/flash-list';
-import type { ReactElement } from 'react';
+import { type ReactElement, useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
-import { ProjectTracker } from '@/components/project-tracker';
-import { Chip, cardShadow, Icon, icons, StageProgress } from '@/components/project-ui';
+import { MilestoneRow, ProjectTracker, UpdateBody } from '@/components/project-tracker';
+import { Chip, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import {
   type ClientProject,
-  instanceStatusLabels,
-  type ProjectInstance,
   projectTitle,
+  type StageKey,
   stageLabel,
-  useProjectInstances,
   useProjectTracker,
+  useProjectUpdates,
 } from '@/lib/projects-api';
+
+const canvas = colors.background;
 
 type QueryState = {
   isPending: boolean;
@@ -43,7 +44,7 @@ export function ProjectListScreen<T>({
   const padding = useTabScreenPadding();
 
   return (
-    <View className="flex-1 bg-white">
+    <View className="flex-1" style={{ backgroundColor: colors.background }}>
       <FlashList
         {...tabScrollProps}
         data={data ?? []}
@@ -146,7 +147,7 @@ export function ProjectCard({ project, onPress }: { project: ClientProject; onPr
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint="Shows the items in this project"
+      accessibilityHint="Opens the project tracker"
       onPress={onPress}
       className="rounded-[20px] border border-primary/10 bg-primary/5 p-4 active:opacity-70"
     >
@@ -177,145 +178,189 @@ export function ProjectCard({ project, onPress }: { project: ClientProject; onPr
   );
 }
 
-export function InstanceCard({
-  instance,
-  showProductType,
-  onPress,
-}: {
-  instance: ProjectInstance;
-  showProductType: boolean;
-  onPress: () => void;
-}) {
-  const status = instance.status === 'open' ? null : instanceStatusLabels[instance.status];
-  const structure = showProductType
-    ? `${instance.product_type.type} · ${instance.product_structure.type}`
-    : instance.product_structure.type;
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint="Opens the tracker for this item"
-      onPress={onPress}
-      style={cardShadow}
-      className="rounded-[22px] border border-primary/10 bg-white p-4 active:opacity-80"
-    >
-      <View className="flex-row items-center gap-3.5">
-        <View className="h-12 w-12 items-center justify-center rounded-2xl bg-secondary/10">
-          <Icon d={icons.armchair} color={colors.secondary} size={22} />
-        </View>
-        <View className="flex-1">
-          <Text numberOfLines={1} className="font-sora-semibold text-[16px] text-primary">
-            {instance.title}
-          </Text>
-          <Text numberOfLines={1} className="mt-0.5 font-madefor text-[13px] text-primary/60">
-            {structure}
-          </Text>
-        </View>
-        {status ? <Chip label={status} tone="warning" /> : null}
-        <Icon d={icons.chevronRight} color="rgba(73,54,48,0.4)" />
-      </View>
-      <StageProgress stage={instance.stage} className="mt-4 border-t border-primary/5 pt-4" />
-    </Pressable>
-  );
-}
-
-/** Scrollable page for a single item's tracker, with pull-to-refresh. */
-export function TrackerScreen({
-  header,
+/** A booking's tracker, with pull-to-refresh. */
+export function ProjectTrackerScreen({
   leadId,
-  instance,
-  query,
+  onBack,
 }: {
-  header: ReactElement;
   leadId: number | undefined;
-  instance: ProjectInstance | undefined;
-  query: QueryState;
+  onBack?: () => void;
 }) {
   const padding = useTabScreenPadding();
-  const tracker = useProjectTracker(leadId, instance?.id);
+  const tracker = useProjectTracker(leadId);
 
   return (
-    <View className="flex-1 bg-white">
+    <View className="flex-1" style={{ backgroundColor: canvas }}>
       <ScrollView
         {...tabScrollProps}
-        contentContainerStyle={{ ...padding, paddingHorizontal: 24 }}
+        contentContainerStyle={{ ...padding, paddingHorizontal: 16 }}
         refreshControl={
           <RefreshControl
-            refreshing={query.isRefetching || tracker.isRefetching}
-            onRefresh={() => {
-              void query.refetch();
-              void tracker.refetch();
-            }}
+            refreshing={tracker.isRefetching}
+            onRefresh={() => void tracker.refetch()}
             tintColor={colors.secondary}
           />
         }
       >
-        {header}
-        {instance ? (
-          <ProjectTracker instance={instance} tracker={tracker} />
-        ) : query.isPending ? (
-          <ActivityIndicator style={{ paddingTop: 64 }} color={colors.secondary} />
+        {onBack ? <BackButton label="Back to projects" onPress={onBack} /> : null}
+        {tracker.data ? (
+          <ProjectTracker
+            data={tracker.data}
+            onOpenUpdates={() =>
+              router.push({ pathname: '/project/updates/[leadId]', params: { leadId: String(leadId) } })
+            }
+          />
         ) : (
-          <Text className="pt-16 text-center font-madefor text-[15px] text-primary/60">
-            {query.isError ? 'Couldn’t load this item.' : 'This item is no longer available.'}
-          </Text>
+          <LoadState
+            pending={tracker.isPending}
+            error={tracker.isError}
+            errorText="Couldn’t load your project."
+            onRetry={() => void tracker.refetch()}
+          />
         )}
       </ScrollView>
     </View>
   );
 }
 
-/**
- * A project's items: one item goes straight to its tracker, several are listed as cards.
- */
-export function ProjectItems({
-  project,
-  leadId,
-  onBack,
-}: {
-  project: ClientProject | undefined;
-  leadId: number | undefined;
-  onBack?: () => void;
-}) {
-  const instances = useProjectInstances(leadId);
-  const items = instances.data;
-  const title = (
-    <ScreenTitle
-      compact
-      title={projectTitle(project)}
-      subtitle={project?.lead_code}
-      onBack={onBack}
-    />
-  );
+/** Published project updates, newest first, filterable by stage. */
+export function ProjectUpdatesScreen({ leadId, onBack }: { leadId: number | undefined; onBack: () => void }) {
+  const padding = useTabScreenPadding();
+  const updates = useProjectUpdates(leadId);
+  const tracker = useProjectTracker(leadId);
+  const [filter, setFilter] = useState<StageKey | 'ALL'>('ALL');
 
-  if (items?.length === 1) {
-    return <TrackerScreen header={title} leadId={leadId} instance={items[0]} query={instances} />;
-  }
+  const stagesWithUpdates = useMemo(() => {
+    const seen = new Set(updates.data?.map((u) => u.stage));
+    return (tracker.data?.stages ?? []).filter((s) => seen.has(s.key));
+  }, [updates.data, tracker.data]);
+  const shown = (updates.data ?? []).filter((u) => filter === 'ALL' || u.stage === filter);
+  const project = tracker.data?.project;
 
   return (
-    <ProjectListScreen
-      header={
-        <>
-          {title}
-          {items?.length ? <SectionLabel>{`${items.length} items`}</SectionLabel> : null}
-        </>
-      }
-      query={instances}
-      data={items}
-      keyOf={(instance) => String(instance.id)}
-      renderItem={(instance) => (
-        <InstanceCard
-          instance={instance}
-          showProductType={(project?.product_types.length ?? 0) > 1}
-          onPress={() =>
-            router.push({
-              pathname: '/project/item/[instanceId]',
-              params: { instanceId: String(instance.id), leadId: String(leadId) },
-            })
-          }
-        />
-      )}
-      emptyText="No items have been added to this project yet."
-    />
+    <View className="flex-1" style={{ backgroundColor: canvas }}>
+      <ScrollView
+        {...tabScrollProps}
+        contentContainerStyle={{ ...padding, paddingHorizontal: 16 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={updates.isRefetching}
+            onRefresh={() => void updates.refetch()}
+            tintColor={colors.secondary}
+          />
+        }
+      >
+        <View className="flex-row items-center gap-3">
+          <BackButton label="Back to tracker" onPress={onBack} inline />
+          <View className="flex-1">
+            <Text accessibilityRole="header" className="font-sora-semibold text-[20px] tracking-[-0.3px] text-primary">
+              Project updates
+            </Text>
+            {project ? (
+              <Text numberOfLines={1} className="font-madefor text-[12px]" style={{ color: '#7A6862' }}>
+                {`${project.name} · ${project.lead_code}`}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+
+        {stagesWithUpdates.length > 1 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            className="-mx-4 mt-4"
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
+          >
+            <FilterChip label="All" active={filter === 'ALL'} onPress={() => setFilter('ALL')} />
+            {stagesWithUpdates.map((s) => (
+              <FilterChip key={s.key} label={s.name} active={filter === s.key} onPress={() => setFilter(s.key)} />
+            ))}
+          </ScrollView>
+        ) : null}
+
+        {updates.data ? (
+          <View className="mt-[18px] gap-3">
+            {shown.length === 0 ? (
+              <Text className="pt-10 text-center font-madefor text-[15px] text-primary/60">No updates yet.</Text>
+            ) : (
+              shown.map((update) =>
+                update.kind === 'MILESTONE' ? (
+                  <MilestoneRow key={update.id} update={update} />
+                ) : (
+                  <View
+                    key={update.id}
+                    style={cardShadow}
+                    className="rounded-[22px] border border-primary/10 bg-white p-4"
+                  >
+                    <UpdateBody update={update} />
+                  </View>
+                ),
+              )
+            )}
+          </View>
+        ) : (
+          <LoadState
+            pending={updates.isPending}
+            error={updates.isError}
+            errorText="Couldn’t load project updates."
+            onRetry={() => void updates.refetch()}
+          />
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+function BackButton({ label, onPress, inline = false }: { label: string; onPress: () => void; inline?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={6}
+      className={`h-11 w-11 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-60 ${inline ? '' : 'mb-3'}`}
+    >
+      <Icon d={icons.chevronLeft} color={colors.primary} size={20} />
+    </Pressable>
+  );
+}
+
+function FilterChip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      className={`min-h-9 justify-center rounded-full border px-3.5 active:opacity-70 ${active ? 'border-primary bg-primary' : 'border-primary/15 bg-white'}`}
+    >
+      <Text className={`font-madefor-semibold text-[13px] ${active ? 'text-white' : 'text-primary'}`}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function LoadState({
+  pending,
+  error,
+  errorText,
+  onRetry,
+}: {
+  pending: boolean;
+  error: boolean;
+  errorText: string;
+  onRetry: () => void;
+}) {
+  if (pending) return <ActivityIndicator style={{ paddingTop: 64 }} color={colors.secondary} />;
+  if (!error) return null;
+  return (
+    <View className="items-center pt-16">
+      <Text className="font-madefor text-[15px] text-primary/70">{errorText}</Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onRetry}
+        className="mt-4 min-h-11 justify-center rounded-full border border-primary/20 px-5 active:opacity-70"
+      >
+        <Text className="font-madefor-medium text-[14px] text-primary">Try again</Text>
+      </Pressable>
+    </View>
   );
 }

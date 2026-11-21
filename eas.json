@@ -13,6 +13,9 @@
       "android": {
         "buildType": "apk"
       },
+      "env": {
+        "EXPO_PUBLIC_ENVIRONMENT": "STAGING"
+      },
       "bun": "1.3.4"
     },
     "production": {

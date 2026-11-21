@@ -1,4 +1,5 @@
 import { create } from 'axios';
+import Constants from 'expo-constants';
 
 // Mirrors the web app's apiClient (VLOQ-CRM-FRONTEND/src/lib/apiClient.ts).
 const API_URLS = {
@@ -12,10 +13,19 @@ const environment = (
   process.env.EXPO_PUBLIC_ENVIRONMENT ?? 'LOCAL'
 ).toUpperCase() as keyof typeof API_URLS;
 
-// On a physical phone `localhost` is the phone itself, so local development sets
-// EXPO_PUBLIC_API_URL to this computer's LAN address (for example http://192.168.1.10:7777/api).
+// On a physical phone `localhost` is the phone itself. Locally the backend runs on the
+// same computer as the Expo dev server, so take that computer's address from the
+// dev server the app was loaded from; it follows the Mac when its LAN IP changes.
+// EXPO_PUBLIC_API_URL still overrides everything.
+function localApiUrl() {
+  const devHost = Constants.expoConfig?.hostUri?.split(':')[0];
+  return devHost ? `http://${devHost}:7777/api` : API_URLS.LOCAL;
+}
+
 export const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL?.trim() || API_URLS[environment] || API_URLS.LOCAL;
+  process.env.EXPO_PUBLIC_API_URL?.trim() ||
+  (environment === 'LOCAL' ? localApiUrl() : API_URLS[environment]) ||
+  API_URLS.LOCAL;
 
 export const apiClient = create({
   baseURL: API_BASE_URL,

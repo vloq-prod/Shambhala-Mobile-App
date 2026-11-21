@@ -6,8 +6,6 @@ import { useAppSelector } from '@/store';
 // Client-only endpoints from the backend's furnixcrm-mobile-app module.
 const PROJECTS_PATH = '/furnixcrm-mobile-app/client/projects';
 
-export type InstanceStatus = 'open' | 'onHold' | 'lostApproval' | 'lost';
-
 export interface ClientProject {
   id: number;
   lead_code: string;
@@ -19,16 +17,6 @@ export interface ClientProject {
   instance_count: number;
 }
 
-export interface ProjectInstance {
-  id: number;
-  title: string;
-  quantity_index: number;
-  status: InstanceStatus;
-  product_type: { id: number; type: string };
-  product_structure: { id: number; type: string };
-  stage: string | null;
-}
-
 export function useClientProjects() {
   const isClient = useAppSelector((state) => state.auth.accountType === 'client');
   return useQuery({
@@ -38,19 +26,6 @@ export function useClientProjects() {
       return data.projects;
     },
     enabled: isClient,
-  });
-}
-
-export function useProjectInstances(leadId: number | undefined) {
-  return useQuery({
-    queryKey: ['client-project-instances', leadId],
-    queryFn: async () => {
-      const { data } = await apiClient.get<{ instances: ProjectInstance[] }>(
-        `${PROJECTS_PATH}/${leadId}/instances`,
-      );
-      return data.instances;
-    },
-    enabled: leadId !== undefined,
   });
 }
 
@@ -72,23 +47,112 @@ export interface BookingConfirmation {
   documents: TrackerDocument[];
 }
 
-/** Client project tracker. Starts at Booking Confirmation; later milestones are added here. */
-export interface ProjectTrackerData {
-  booking: BookingConfirmation | null;
+export type StageKey =
+  | 'BOOKING'
+  | 'FINAL_MEASUREMENT'
+  | 'TECH_CHECK'
+  | 'PRODUCTION'
+  | 'DISPATCH'
+  | 'DELIVERY'
+  | 'INSTALLATION'
+  | 'HANDOVER';
+
+export type StageStatus = 'PENDING' | 'IN_PROGRESS' | 'ON_HOLD' | 'DELAYED' | 'COMPLETED';
+
+export interface TrackerStage {
+  key: StageKey;
+  name: string;
+  status: StageStatus;
+  started_at: string | null;
+  completed_at: string | null;
+  /** Date-only strings (YYYY-MM-DD). */
+  original_expected_date: string | null;
+  /** Latest approved date: the current commitment. */
+  latest_expected_date: string | null;
+  revised: boolean;
+  /** Each item's status, for stages where items move separately. */
+  items: { id: number; title: string; status: StageStatus }[] | null;
 }
 
-export function useProjectTracker(leadId: number | undefined, instanceId: number | undefined) {
+export interface CurrentStage extends TrackerStage {
+  description: string;
+  department: string;
+  remark: string | null;
+  remark_at: string | null;
+  hold: {
+    status: 'ON_HOLD' | 'DELAYED';
+    reason: string | null;
+    action: string | null;
+    resume_date: string | null;
+    since: string | null;
+  } | null;
+}
+
+export interface TrackerFile {
+  id: number;
+  name: string;
+  media_type: 'PHOTO' | 'VIDEO' | 'DOCUMENT';
+  url: string;
+}
+
+export interface TrackerUpdate {
+  id: string;
+  /** MANUAL, HOLD, DELAYED, RESUMED, REVISION, or MILESTONE (stage reached). */
+  kind: string;
+  stage: StageKey;
+  stage_name: string;
+  title: string;
+  description: string | null;
+  at: string;
+  files: TrackerFile[];
+}
+
+/** Client Project Tracker for one booking. */
+export interface ProjectTrackerData {
+  project: {
+    lead_id: number;
+    lead_code: string;
+    name: string;
+    client_name: string;
+    site_address: string | null;
+    completed: boolean;
+    completed_at: string | null;
+    milestones_completed: number;
+    milestones_total: number;
+  };
+  expected_completion: { original: string | null; latest: string | null };
+  current: CurrentStage | null;
+  stages: TrackerStage[];
+  booking: BookingConfirmation | null;
+  latest_update: TrackerUpdate | null;
+}
+
+// File links are signed for an hour; refetching after a few minutes keeps them fresh.
+const TRACKER_STALE_MS = 5 * 60_000;
+
+export function useProjectTracker(leadId: number | undefined) {
   return useQuery({
-    queryKey: ['client-project-tracker', leadId, instanceId],
+    queryKey: ['client-project-tracker', leadId],
     queryFn: async () => {
-      const { data } = await apiClient.get<ProjectTrackerData>(
-        `${PROJECTS_PATH}/${leadId}/instances/${instanceId}/tracker`,
-      );
+      const { data } = await apiClient.get<ProjectTrackerData>(`${PROJECTS_PATH}/${leadId}/tracker`);
       return data;
     },
-    enabled: leadId !== undefined && instanceId !== undefined,
-    // Document links are signed for an hour; refetching on focus after this keeps them fresh.
-    staleTime: 5 * 60_000,
+    enabled: leadId !== undefined,
+    staleTime: TRACKER_STALE_MS,
+  });
+}
+
+export function useProjectUpdates(leadId: number | undefined) {
+  return useQuery({
+    queryKey: ['client-project-updates', leadId],
+    queryFn: async () => {
+      const { data } = await apiClient.get<{ updates: TrackerUpdate[] }>(
+        `${PROJECTS_PATH}/${leadId}/updates`,
+      );
+      return data.updates;
+    },
+    enabled: leadId !== undefined,
+    staleTime: TRACKER_STALE_MS,
   });
 }
 
@@ -121,17 +185,6 @@ const CLIENT_STAGES = [
   ['project-completed', 'Completed'],
 ] as const;
 
-// The client tracker starts at booking; earlier stages aren't counted as steps.
-const TRACKED_STAGES = CLIENT_STAGES.slice(
-  CLIENT_STAGES.findIndex(([slug]) => slug === 'booking-stage'),
-);
-
-/** Position of a stage from booking onwards, e.g. { step: 7, total: 14 }; null otherwise. */
-export function stageStep(stage: string | null) {
-  const index = TRACKED_STAGES.findIndex(([slug]) => slug === stage);
-  return index < 0 ? null : { step: index + 1, total: TRACKED_STAGES.length };
-}
-
 /** Client-facing stage name; unknown slugs are humanised ("some-new-stage" -> "Some New"). */
 export function stageLabel(stage: string | null) {
   if (!stage) return null;
@@ -145,11 +198,6 @@ export function stageLabel(stage: string | null) {
     .join(' ');
 }
 
-export const instanceStatusLabels: Record<Exclude<InstanceStatus, 'open'>, string> = {
-  onHold: 'On hold',
-  lostApproval: 'Lost approval',
-  lost: 'Lost',
-};
 
 /** Indian-grouped rupees: 1250000 -> "₹12,50,000"; paise shown only when present. */
 export function formatINR(value: number) {
