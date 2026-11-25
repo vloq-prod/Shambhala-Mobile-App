@@ -3,6 +3,7 @@ import { Redirect, router, useFocusEffect } from 'expo-router';
 
 import { SwipeGetStarted } from '@/components/swipe-get-started';
 import { useAppSelector } from '@/store';
+import { IS_DEMO } from '@/lib/demo';
 import { useCallback, useEffect, useState } from 'react';
 import {
   AppState,
@@ -113,7 +114,7 @@ export default function WelcomeScreen() {
   });
 
   // A session restored on launch skips the welcome screen.
-  if (signedIn) return <Redirect href="/home" />;
+  if (signedIn || IS_DEMO) return <Redirect href="/home" />;
 
   return (
     <View className="flex-1 bg-black">

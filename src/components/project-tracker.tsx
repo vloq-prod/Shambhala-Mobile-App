@@ -4,7 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import type { PropsWithChildren } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { cardShadow, Icon, icons } from '@/components/project-ui';
+import { BrandMark, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import {
   type BookingConfirmation,
@@ -139,21 +139,7 @@ export function ProjectTracker({
         </Card>
       )}
 
-      <BrandFooter />
-    </View>
-  );
-}
-
-/** The welcome screen's logo; it is drawn for dark backgrounds, so it sits on the brand brown. */
-function BrandFooter() {
-  return (
-    <View className="mt-8 items-center rounded-[24px] bg-primary px-6 py-7">
-      <Image
-        source={require('@/assets/expo.icon/Shambhala-Logo.avif')}
-        accessibilityLabel="Shambhala"
-        contentFit="contain"
-        style={{ width: 182, height: 52 }}
-      />
+      <BrandMark />
     </View>
   );
 }

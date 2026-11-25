@@ -1,0 +1,1139 @@
+import { format, isToday, isYesterday, parseISO } from 'date-fns';
+import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
+import { type PropsWithChildren, useEffect, useState } from 'react';
+import { Alert, Animated, Easing, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Reanimated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, G, Path, Pattern, Rect } from 'react-native-svg';
+import { scheduleOnRN } from 'react-native-worklets';
+
+import { Glass } from '@/components/glass';
+import { openLink } from '@/components/project-tracker';
+import { Icon } from '@/components/project-ui';
+import { projectPhoto } from '@/constants/dashboard-images';
+import { colors } from '@/constants/theme';
+import {
+  type AutoKind,
+  type ChatMember,
+  type ChatMessage,
+  type ChatRole,
+  type ChatThread,
+  type Delivery,
+  memberById,
+} from '@/lib/chat-mock';
+
+// Chat building blocks: WhatsApp-style bubbles in the Shambhala palette.
+
+// WhatsApp-like palette, warmed to the brand: peach outgoing bubbles with
+// dark text, white incoming bubbles, grey ticks that turn blue once read.
+export const chatMuted = '#7A6862';
+export const chatCanvas = '#EFE7DE';
+const ownBubble = '#FFE2D1';
+const tickGrey = '#8C7B74';
+const readTick = '#53BDEB';
+
+export const chatIcons = {
+  send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
+  plus: 'M12 5v14M5 12h14',
+  clip: 'm21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48',
+  mic: 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3',
+  camera:
+    'M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3zM12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  image: 'M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6M15.5 8.5h.01',
+  file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4',
+  play: 'M7 4v16l13-8z',
+  pause: 'M8 5v14M16 5v14',
+  reply: 'M9 17 4 12l5-5M20 18v-2a4 4 0 0 0-4-4H4',
+  trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6',
+  close: 'M18 6 6 18M6 6l12 12',
+  check: 'M20 6 9 17l-5-5',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+  layers:
+    'M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83ZM2 12l10 4.6L22 12M2 17l10 4.6L22 17',
+  calendar:
+    'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
+  truck:
+    'M2 5h12v11H2zM14 9h4l3 3v4h-7zM6.5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM17.5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  rupee: 'M6 3h12M6 8h12M14.5 21 6 13h3a5 5 0 0 0 0-10',
+  info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
+  phone:
+    'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z',
+} as const;
+
+export const roleColor: Record<ChatRole, string> = {
+  'Sales Executive': '#B4430F',
+  'Site Supervisor': '#0F766E',
+  Team: '#6D28D9',
+};
+
+/* --------------------------------- Helpers -------------------------------- */
+
+export const timeOf = (at: string) => format(parseISO(at), 'h:mm a');
+
+export function dayLabel(at: string) {
+  const d = parseISO(at);
+  if (isToday(d)) return 'Today';
+  if (isYesterday(d)) return 'Yesterday';
+  return format(d, 'EEE, d MMM yyyy');
+}
+
+/** Chat-list time: "10:42 AM", "Yesterday" or "24 Nov". */
+export function listTime(at: string) {
+  const d = parseISO(at);
+  if (isToday(d)) return format(d, 'h:mm a');
+  if (isYesterday(d)) return 'Yesterday';
+  return format(d, 'd MMM');
+}
+
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? '')
+    .join('');
+
+export const mmss = (s: number) =>
+  `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** One-line preview of a message for the chat list and reply quotes. */
+export function previewOf(m: ChatMessage) {
+  if (m.deleted) return 'This message was deleted';
+  switch (m.kind) {
+    case 'text':
+      return m.text;
+    case 'photo':
+      return m.caption ? `📷 ${m.caption}` : '📷 Photo';
+    case 'document':
+      return `📄 ${m.name}`;
+    case 'voice':
+      return `🎤 Voice note (${mmss(m.seconds)})`;
+    case 'auto':
+      return m.title;
+  }
+}
+
+/* --------------------------------- Pieces --------------------------------- */
+
+export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
+  return (
+    <View
+      className="items-center justify-center rounded-full bg-primary"
+      style={{ width: size, height: size }}
+    >
+      <Text className="font-sora-semibold text-white" style={{ fontSize: size * 0.36 }}>
+        {initials(name)}
+      </Text>
+    </View>
+  );
+}
+
+export function ProjectAvatar({ projectId, size = 48 }: { projectId: number; size?: number }) {
+  return (
+    <Image
+      source={projectPhoto(projectId)}
+      contentFit="cover"
+      accessible={false}
+      style={{ width: size, height: size, borderRadius: size * 0.32 }}
+    />
+  );
+}
+
+export function Ticks({ delivery }: { delivery?: Delivery }) {
+  if (!delivery) return null;
+  if (delivery === 'failed')
+    return (
+      <View accessibilityLabel="Not sent">
+        <Icon d={chatIcons.info} color="#DC2626" size={13} />
+      </View>
+    );
+  if (delivery === 'sending') return <Icon d={chatIcons.clock} color={tickGrey} size={12} />;
+  const color = delivery === 'read' ? readTick : tickGrey;
+  return (
+    <View
+      className="flex-row"
+      accessibilityLabel={
+        delivery === 'read' ? 'Read' : delivery === 'delivered' ? 'Delivered' : 'Sent'
+      }
+    >
+      <Icon d={chatIcons.check} color={color} size={13} />
+      {delivery === 'sent' ? null : (
+        <View style={{ marginLeft: -8 }}>
+          <Icon d={chatIcons.check} color={color} size={13} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+export function DateChip({ label }: { label: string }) {
+  return (
+    <View className="my-3 items-center">
+      <View
+        className="rounded-[8px] bg-white px-3 py-1"
+        style={{
+          shadowColor: '#000',
+          shadowOpacity: 0.06,
+          shadowRadius: 2,
+          shadowOffset: { width: 0, height: 1 },
+          elevation: 1,
+        }}
+      >
+        <Text className="font-madefor-medium text-[11px]" style={{ color: chatMuted }}>
+          {label}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+export function WorkingHoursNote({ text }: { text: string }) {
+  return (
+    <View className="mx-6 mb-2 mt-1 flex-row items-center gap-2 self-center rounded-[10px] bg-[#FFF3C4] px-3.5 py-2">
+      <Icon d={chatIcons.clock} color="#7A5B0B" size={14} />
+      <Text
+        className="flex-shrink font-madefor text-[12px] text-center"
+        style={{ color: '#5C4813' }}
+      >
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+/* ----------------------------- Auto CRM updates ---------------------------- */
+
+const autoMeta: Record<AutoKind, { icon: string; tint: string; bg: string }> = {
+  stage: { icon: chatIcons.layers, tint: colors.secondary, bg: '#FDE7DC' },
+  visit: { icon: chatIcons.calendar, tint: '#4338CA', bg: '#E0E7FF' },
+  dispatch: { icon: chatIcons.truck, tint: '#0F766E', bg: '#CCFBF1' },
+  payment: { icon: chatIcons.check, tint: '#15803D', bg: '#DCFCE7' },
+};
+
+export function AutoUpdateCard({
+  message,
+  onOpenTracker,
+}: {
+  message: Extract<ChatMessage, { kind: 'auto' }>;
+  onOpenTracker?: () => void;
+}) {
+  const meta = autoMeta[message.auto];
+  return (
+    <View className="my-1.5 items-center px-4">
+      <View
+        className="w-full max-w-[340px] rounded-[18px] border border-primary/10 bg-white px-4 py-3"
+        accessibilityLabel={`Shambhala update: ${message.title}. ${message.body}`}
+      >
+        <View className="flex-row items-center gap-2.5">
+          <View
+            className="h-8 w-8 items-center justify-center rounded-full"
+            style={{ backgroundColor: meta.bg }}
+          >
+            <Icon d={meta.icon} color={meta.tint} size={15} />
+          </View>
+          <View className="flex-1">
+            <Text
+              className="font-madefor-medium text-[10px] uppercase tracking-[1px]"
+              style={{ color: chatMuted }}
+            >
+              Shambhala update
+            </Text>
+            <Text className="font-sora-semibold text-[14px] text-primary">{message.title}</Text>
+          </View>
+          <Text className="font-madefor text-[10px]" style={{ color: chatMuted }}>
+            {timeOf(message.at)}
+          </Text>
+        </View>
+        <Text className="mt-2 font-madefor text-[13px] leading-[19px]" style={{ color: '#6B5A54' }}>
+          {message.body}
+        </Text>
+        {onOpenTracker && message.auto !== 'payment' ? (
+          <Pressable
+            onPress={onOpenTracker}
+            accessibilityRole="link"
+            className="mt-2.5 flex-row items-center justify-center gap-1 border-t border-primary/[0.08] pt-2.5 active:opacity-60"
+          >
+            <Text className="font-madefor-semibold text-[13px]" style={{ color: meta.tint }}>
+              View in tracker
+            </Text>
+            <Icon d="m9 18 6-6-6-6" color={meta.tint} size={14} />
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/* --------------------------------- Bubbles -------------------------------- */
+
+function ReplyQuote({
+  message,
+  thread,
+  own,
+}: {
+  message: ChatMessage;
+  thread: ChatThread;
+  own: boolean;
+}) {
+  const author = memberById(thread, message.senderId);
+  return (
+    <View
+      className={`mb-1.5 overflow-hidden rounded-[8px] border-l-[4px] px-2.5 py-1.5 ${own ? 'bg-black/[0.05]' : 'bg-primary/[0.05]'}`}
+      style={{ borderLeftColor: author ? roleColor[author.role] : colors.secondary }}
+    >
+      <Text
+        className="font-madefor-semibold text-[12px]"
+        style={{ color: author ? roleColor[author.role] : colors.secondary }}
+      >
+        {author ? author.name : 'You'}
+      </Text>
+      <Text numberOfLines={2} className="font-madefor text-[12px] text-primary/70">
+        {previewOf(message)}
+      </Text>
+    </View>
+  );
+}
+
+const SPEEDS = [1, 1.5, 2] as const;
+
+function VoiceNote({ seconds, own, sender }: { seconds: number; own: boolean; sender: string }) {
+  const [playing, setPlaying] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
+
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => {
+      setElapsed((e) => {
+        const next = e + 0.25 * speed;
+        if (next >= seconds) {
+          setPlaying(false);
+          return 0;
+        }
+        return next;
+      });
+    }, 250);
+    return () => clearInterval(timer);
+  }, [playing, seconds, speed]);
+
+  // Fixed pseudo-waveform; the played part is highlighted.
+  const bars = [6, 12, 18, 10, 22, 14, 8, 16, 24, 12, 7, 15, 20, 11, 6, 13, 19, 9, 14, 8, 17, 10];
+  const played = (elapsed / seconds) * bars.length;
+  const started = playing || elapsed > 0;
+  const fg = own ? '#53BDEB' : colors.secondary;
+  const dim = 'rgba(73,54,48,0.22)';
+
+  return (
+    <View className="flex-row items-center gap-2" style={{ width: 250 }}>
+      <Pressable
+        onPress={() => setPlaying((p) => !p)}
+        accessibilityRole="button"
+        accessibilityLabel={playing ? 'Pause voice note' : 'Play voice note'}
+        hitSlop={6}
+        className="h-9 w-8 items-center justify-center"
+      >
+        <Icon d={playing ? chatIcons.pause : chatIcons.play} color={chatMuted} size={20} />
+      </Pressable>
+      <View className="flex-1">
+        <View className="h-7 flex-row items-center gap-[2px]">
+          {bars.map((h, i) => (
+            <View
+              key={i}
+              className="flex-1 rounded-full"
+              style={{ height: h, backgroundColor: i < played ? fg : dim }}
+            />
+          ))}
+        </View>
+        <Text className="font-madefor text-[11px] text-primary/55">
+          {mmss(started ? elapsed : seconds)}
+        </Text>
+      </View>
+      {started ? (
+        <Pressable
+          onPress={() => setSpeed((v) => SPEEDS[(SPEEDS.indexOf(v) + 1) % SPEEDS.length])}
+          accessibilityRole="button"
+          accessibilityLabel={`Playback speed ${speed}x`}
+          className="h-[30px] min-w-[44px] items-center justify-center rounded-full bg-primary/50 px-2"
+        >
+          <Text className="font-madefor-bold text-[12px] text-white">{`${speed}×`}</Text>
+        </Pressable>
+      ) : (
+        <View>
+          <Avatar name={sender} size={44} />
+          <View
+            className="absolute -bottom-0.5 -left-1 h-[18px] w-[18px] items-center justify-center rounded-full"
+            style={{ backgroundColor: own ? '#FFE2D1' : '#FFFFFF' }}
+          >
+            <Icon d={chatIcons.mic} color={fg} size={12} />
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+export function MessageBubble({
+  message,
+  thread,
+  showAuthor,
+  onLongPress,
+  onReply,
+  onOpenPhoto,
+}: {
+  message: Exclude<ChatMessage, { kind: 'auto' }>;
+  thread: ChatThread;
+  /** First message in a run from the same person. */
+  showAuthor: boolean;
+  onLongPress: () => void;
+  onReply: () => void;
+  onOpenPhoto: (m: Extract<ChatMessage, { kind: 'photo' }>) => void;
+}) {
+  const own = message.senderId === null;
+  const author = memberById(thread, message.senderId);
+  const replied = message.replyTo
+    ? thread.messages.find((m) => m.id === message.replyTo)
+    : undefined;
+  const isPhoto = message.kind === 'photo' && !message.deleted;
+
+  const meta = (
+    <View
+      className={`flex-row items-center justify-end gap-1 ${isPhoto && !message.caption ? 'absolute bottom-2 right-2.5 rounded-full bg-black/35 px-2 py-0.5' : 'mt-1'}`}
+    >
+      <Text
+        className={`font-madefor text-[10px] ${isPhoto && !message.caption ? 'text-white/90' : 'text-primary/50'}`}
+      >
+        {timeOf(message.at)}
+      </Text>
+      {own ? <Ticks delivery={message.failed ? 'failed' : message.delivery} /> : null}
+    </View>
+  );
+
+  const reactions = message.deleted ? [] : (message.reactions ?? []);
+
+  return (
+    <SwipeToReply onReply={onReply} enabled={!message.deleted}>
+      <View
+        className={`flex-row px-3 ${own ? 'justify-end' : 'justify-start'} ${showAuthor ? 'mt-2.5' : 'mt-[3px]'} ${reactions.length ? 'mb-3' : ''}`}
+      >
+        {!own ? (
+          <View style={{ width: 30 }} className="mr-1.5 justify-start">
+            {showAuthor && author ? <Avatar name={author.name} size={30} /> : null}
+          </View>
+        ) : null}
+        <Pressable
+          onLongPress={message.deleted ? undefined : onLongPress}
+          delayLongPress={300}
+          accessibilityHint={message.deleted ? undefined : 'Long-press for options'}
+          className={`max-w-[80%] overflow-hidden rounded-[12px] ${isPhoto ? 'p-1' : 'px-2.5 pb-1.5 pt-1.5'} ${
+            showAuthor ? (own ? 'rounded-tr-[3px]' : 'rounded-tl-[3px]') : ''
+          }`}
+          style={{
+            backgroundColor: own ? ownBubble : '#FFFFFF',
+            shadowColor: '#000',
+            shadowOpacity: 0.06,
+            shadowRadius: 1.5,
+            shadowOffset: { width: 0, height: 1 },
+            elevation: 1,
+          }}
+        >
+          {!own && showAuthor && author ? (
+            <Text
+              className={`font-madefor-semibold text-[12px] ${isPhoto ? 'px-2 pt-1' : ''}`}
+              style={{ color: roleColor[author.role] }}
+            >
+              {`${author.name} · ${author.role}`}
+            </Text>
+          ) : null}
+
+          {replied && !message.deleted ? (
+            <View className={isPhoto ? 'px-1 pt-1' : ''}>
+              <ReplyQuote message={replied} thread={thread} own={own} />
+            </View>
+          ) : null}
+
+          {message.deleted ? (
+            <Text className="font-madefor-italic text-[14px] text-primary/50">
+              🚫 This message was deleted
+            </Text>
+          ) : message.kind === 'text' ? (
+            <Text className="font-madefor text-[15px] leading-[21px] text-primary">
+              {message.text}
+            </Text>
+          ) : message.kind === 'photo' ? (
+            <Pressable
+              onPress={() => onOpenPhoto(message)}
+              accessibilityRole="imagebutton"
+              accessibilityLabel="Open photo"
+            >
+              <Image
+                source={message.image}
+                contentFit="cover"
+                style={{ width: 230, height: 250, borderRadius: 14 }}
+              />
+              {message.caption ? (
+                <Text className="px-2 pt-1.5 font-madefor text-[15px] text-primary">
+                  {message.caption}
+                </Text>
+              ) : null}
+            </Pressable>
+          ) : message.kind === 'document' ? (
+            <Pressable
+              onPress={message.fileUrl ? () => openLink(message.fileUrl!) : undefined}
+              accessibilityRole={message.fileUrl ? 'link' : undefined}
+              accessibilityLabel={`Open ${message.name}`}
+              className={`flex-row items-center gap-3 rounded-[10px] px-2.5 py-2.5 ${own ? 'bg-black/[0.05]' : 'bg-primary/[0.05]'}`}
+              style={{ width: 230 }}
+            >
+              <View
+                className="h-10 w-9 items-center justify-center rounded-md"
+                style={{ backgroundColor: '#E5484D' }}
+              >
+                <Text className="font-sora-bold text-[9px] text-white">PDF</Text>
+              </View>
+              <View className="flex-1">
+                <Text numberOfLines={1} className="font-madefor-semibold text-[14px] text-primary">
+                  {message.name}
+                </Text>
+                <Text className="font-madefor text-[11px] text-primary/60">
+                  {[message.pages ? `${message.pages} pages` : null, message.size]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              </View>
+            </Pressable>
+          ) : (
+            <VoiceNote seconds={message.seconds} own={own} sender={author?.name ?? 'You'} />
+          )}
+
+          {isPhoto && !message.caption ? (
+            meta
+          ) : (
+            <View className={isPhoto ? 'px-2 pb-1' : ''}>{meta}</View>
+          )}
+        </Pressable>
+        {reactions.length ? (
+          <View
+            className={`absolute -bottom-3 flex-row gap-0.5 rounded-full border border-[#EFE7DE] bg-white px-1.5 py-0.5 ${own ? 'right-5' : 'left-[50px]'}`}
+            accessibilityLabel={`Reactions: ${reactions.map((x) => x.emoji).join(' ')}`}
+          >
+            {reactions.map((x) => (
+              <Text key={x.emoji} className="text-[13px]">
+                {x.emoji}
+                {x.count > 1 ? (
+                  <Text className="font-madefor text-[11px] text-primary/60">{` ${x.count}`}</Text>
+                ) : null}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    </SwipeToReply>
+  );
+}
+
+/* ----------------------------- Swipe to reply ----------------------------- */
+
+const REPLY_AT = 64;
+
+const tick = () =>
+  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+
+/** Drag a message right to reply, as in WhatsApp. */
+function SwipeToReply({
+  children,
+  onReply,
+  enabled = true,
+}: PropsWithChildren<{ onReply: () => void; enabled?: boolean }>) {
+  const x = useSharedValue(0);
+  const armed = useSharedValue(false);
+
+  const pan = usePanGesture({
+    enabled,
+    activeOffsetX: [-1000, 16],
+    failOffsetY: [-12, 12],
+    onUpdate: (e) => {
+      'worklet';
+      const t = Math.max(0, Math.min(e.translationX, 110));
+      x.value = t;
+      if (t > REPLY_AT && !armed.value) {
+        armed.value = true;
+        scheduleOnRN(tick);
+      } else if (t < REPLY_AT - 10 && armed.value) {
+        armed.value = false;
+      }
+    },
+    onDeactivate: () => {
+      'worklet';
+      if (armed.value) scheduleOnRN(onReply);
+    },
+    onFinalize: () => {
+      'worklet';
+      x.value = withSpring(0, { damping: 18, stiffness: 220 });
+      armed.value = false;
+    },
+  });
+
+  const rowStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  const iconStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(x.value, [12, REPLY_AT], [0, 1], Extrapolation.CLAMP),
+    transform: [{ scale: interpolate(x.value, [12, REPLY_AT], [0.5, 1], Extrapolation.CLAMP) }],
+  }));
+
+  return (
+    <GestureDetector gesture={pan}>
+      <View>
+        <Reanimated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              left: 14,
+              top: 0,
+              bottom: 0,
+              justifyContent: 'center',
+            },
+            iconStyle,
+          ]}
+        >
+          <View className="h-8 w-8 items-center justify-center rounded-full bg-white/90">
+            <Icon d={chatIcons.reply} color={chatMuted} size={16} />
+          </View>
+        </Reanimated.View>
+        <Reanimated.View style={rowStyle}>{children}</Reanimated.View>
+      </View>
+    </GestureDetector>
+  );
+}
+
+/* ------------------------------- Wallpaper -------------------------------- */
+
+// Furniture doodles tiled at low opacity, like WhatsApp's chat wallpaper.
+const doodles: { d: string; x: number; y: number; r: number; s: number }[] = [
+  {
+    d: 'M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0zM5 18v2M19 18v2',
+    x: 8,
+    y: 10,
+    r: -12,
+    s: 1.1,
+  },
+  { d: 'M9 2h6l3 7H6zM12 9v11M8 22h8', x: 78, y: 4, r: 10, s: 0.9 },
+  {
+    d: 'M12 22v-8M12 14c-4 0-6-3-6-7 4 0 6 3 6 7zM12 14c4 0 6-3 6-7-4 0-6 3-6 7M8 22h8',
+    x: 118,
+    y: 54,
+    r: -6,
+    s: 1,
+  },
+  { d: 'M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6', x: 40, y: 70, r: 8, s: 0.85 },
+  {
+    d: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+    x: 150,
+    y: 6,
+    r: 14,
+    s: 0.8,
+  },
+  { d: 'M4 21V10a8 8 0 0 1 16 0v11M4 15h16M9 21v-6M15 21v-6', x: 88, y: 112, r: -10, s: 0.85 },
+  { d: 'M5 12h14l-1.5 8h-11zM8 12V8a4 4 0 0 1 8 0v4', x: 8, y: 128, r: 6, s: 0.9 },
+  {
+    d: 'M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z',
+    x: 156,
+    y: 120,
+    r: 0,
+    s: 0.75,
+  },
+];
+
+export function ChatWallpaper() {
+  return (
+    <Svg
+      pointerEvents="none"
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+      width="100%"
+      height="100%"
+    >
+      <Defs>
+        <Pattern id="doodle" patternUnits="userSpaceOnUse" width={190} height={170}>
+          {doodles.map((g, i) => (
+            <G key={i} transform={`translate(${g.x} ${g.y}) rotate(${g.r} 12 12) scale(${g.s})`}>
+              <Path
+                d={g.d}
+                stroke="#493630"
+                strokeOpacity={0.07}
+                strokeWidth={1.5}
+                fill="none"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </G>
+          ))}
+        </Pattern>
+      </Defs>
+      <Rect x="0" y="0" width="100%" height="100%" fill="url(#doodle)" />
+    </Svg>
+  );
+}
+
+/* ---------------------------- Unread / scroll ---------------------------- */
+
+export function UnreadDivider({ count }: { count: number }) {
+  return (
+    <View className="my-2.5 items-center bg-white/70 py-1.5">
+      <Text
+        className="font-madefor-semibold text-[12px] uppercase tracking-[0.5px]"
+        style={{ color: chatMuted }}
+      >
+        {`${count} unread message${count === 1 ? '' : 's'}`}
+      </Text>
+    </View>
+  );
+}
+
+export function ScrollDownButton({ count, onPress }: { count: number; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={count ? `Scroll to latest, ${count} new` : 'Scroll to latest'}
+      className="h-11 w-11 items-center justify-center rounded-full bg-white active:opacity-80"
+      style={{
+        shadowColor: '#000',
+        shadowOpacity: 0.15,
+        shadowRadius: 6,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 4,
+      }}
+    >
+      <Icon d="m6 9 6 6 6-6" color={chatMuted} size={22} />
+      {count ? (
+        <View
+          className="absolute -top-1.5 -right-1 h-5 min-w-5 items-center justify-center rounded-full px-1"
+          style={{ backgroundColor: colors.secondary }}
+        >
+          <Text className="font-madefor-bold text-[11px] text-white">{count}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/* -------------------------------- Reactions ------------------------------- */
+
+export const REACTIONS = ['👍', '❤️', '😂', '😮', '🙏', '🔥'] as const;
+
+export function ReactionBar({
+  selected,
+  onPick,
+}: {
+  selected?: string;
+  onPick: (emoji: string) => void;
+}) {
+  return (
+    <View className="mb-3 flex-row items-center justify-between rounded-full bg-white px-3 py-2">
+      {REACTIONS.map((e) => (
+        <Pressable
+          key={e}
+          onPress={() => onPick(e)}
+          accessibilityRole="button"
+          accessibilityLabel={`React with ${e}`}
+          accessibilityState={{ selected: selected === e }}
+          className={`h-11 w-11 items-center justify-center rounded-full ${selected === e ? 'bg-primary/10' : ''}`}
+        >
+          <Text className="text-[26px]">{e}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/* --------------------------------- Lists ---------------------------------- */
+
+/** Overlapping member avatars with online dots. */
+export function FacePile({ members }: { members: ChatMember[] }) {
+  return (
+    <View className="flex-row">
+      {members.map((m, i) => (
+        <View key={m.id} style={{ marginLeft: i ? -6 : 0 }}>
+          <View className="rounded-full border-[1.5px] border-white">
+            <Avatar name={m.name} size={20} />
+          </View>
+          {m.online ? (
+            <View className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white bg-emerald-500" />
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/* ------------------------------ Typing bubble ----------------------------- */
+
+export function TypingBubble({ member }: { member: ChatMember }) {
+  const [dots] = useState(() => [0, 1, 2].map(() => new Animated.Value(0.3)));
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.stagger(
+        160,
+        dots.map((d) =>
+          Animated.sequence([
+            Animated.timing(d, {
+              toValue: 1,
+              duration: 280,
+              easing: Easing.out(Easing.quad),
+              useNativeDriver: true,
+            }),
+            Animated.timing(d, {
+              toValue: 0.3,
+              duration: 280,
+              easing: Easing.in(Easing.quad),
+              useNativeDriver: true,
+            }),
+          ]),
+        ),
+      ),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [dots]);
+
+  return (
+    <View className="mt-2 flex-row items-end px-3" accessibilityLabel={`${member.name} is typing`}>
+      <View className="mr-1.5">
+        <Avatar name={member.name} size={30} />
+      </View>
+      <View className="flex-row gap-1 rounded-[12px] rounded-tl-[3px] bg-white px-4 py-3.5">
+        {dots.map((d, i) => (
+          <Animated.View
+            key={i}
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor: 'rgba(73,54,48,0.6)',
+              opacity: d,
+            }}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/* --------------------------------- Sheets --------------------------------- */
+
+export function BottomSheet({
+  visible,
+  onClose,
+  children,
+}: PropsWithChildren<{ visible: boolean; onClose: () => void }>) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      <View className="flex-1 justify-end">
+        <Pressable
+          className="absolute inset-0"
+          style={{ backgroundColor: 'rgba(36,27,23,0.45)' }}
+          onPress={onClose}
+          accessibilityLabel="Close"
+        />
+        <View
+          className="rounded-t-[28px] px-5 pt-3"
+          style={{
+            backgroundColor: colors.background,
+            paddingBottom: Math.max(insets.bottom, 16) + 8,
+          }}
+        >
+          <View className="mb-4 h-1.5 w-11 self-center rounded-full bg-primary/15" />
+          {children}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export function SheetAction({
+  icon,
+  label,
+  onPress,
+  danger = false,
+}: {
+  icon: string;
+  label: string;
+  onPress: () => void;
+  danger?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      className="mb-2 flex-row items-center gap-3.5 rounded-[18px] bg-white px-4 py-3.5 active:opacity-80"
+    >
+      <Icon d={icon} color={danger ? '#DC2626' : colors.primary} size={20} />
+      <Text
+        className="font-madefor-semibold text-[15px]"
+        style={{ color: danger ? '#DC2626' : colors.primary }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function AttachOption({
+  icon,
+  label,
+  tint,
+  onPress,
+}: {
+  icon: string;
+  label: string;
+  tint: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      className="flex-1 items-center gap-2 active:opacity-70"
+    >
+      <View
+        className="h-14 w-14 items-center justify-center rounded-full"
+        style={{ backgroundColor: tint }}
+      >
+        <Icon d={icon} color="#FFFFFF" size={24} />
+      </View>
+      <Text className="font-madefor-medium text-[13px] text-primary">{label}</Text>
+    </Pressable>
+  );
+}
+
+export function PhotoViewer({
+  source,
+  onClose,
+}: {
+  source: ChatMessage | null;
+  onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const photo = source && source.kind === 'photo' ? source : null;
+  return (
+    <Modal
+      visible={!!photo}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      <View className="flex-1 bg-black">
+        {photo ? <Image source={photo.image} contentFit="contain" style={{ flex: 1 }} /> : null}
+        {photo?.caption ? (
+          <Text
+            className="absolute left-0 right-0 px-6 text-center font-madefor text-[15px] text-white"
+            style={{ bottom: insets.bottom + 24 }}
+          >
+            {photo.caption}
+          </Text>
+        ) : null}
+        <Pressable
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close photo"
+          className="absolute right-4 h-11 w-11 items-center justify-center rounded-full bg-white/15"
+          style={{ top: insets.top + 8 }}
+        >
+          <Icon d={chatIcons.close} color="#FFFFFF" size={20} />
+        </Pressable>
+      </View>
+    </Modal>
+  );
+}
+
+/* -------------------------------- Composer -------------------------------- */
+
+export function Composer({
+  replyingTo,
+  thread,
+  onCancelReply,
+  onSendText,
+  onSendVoice,
+  onAttach,
+  onCamera,
+  onTyping,
+  voiceSupported = true,
+}: {
+  replyingTo: ChatMessage | null;
+  thread: ChatThread;
+  onCancelReply: () => void;
+  onSendText: (text: string) => void;
+  onSendVoice: (seconds: number) => void;
+  onAttach: () => void;
+  onCamera: () => void;
+  onTyping?: () => void;
+  /** False until the app can record audio: the mic explains instead. */
+  voiceSupported?: boolean;
+}) {
+  const insets = useSafeAreaInsets();
+  const [text, setText] = useState('');
+  const [recording, setRecording] = useState<number | null>(null);
+  const [pulse] = useState(() => new Animated.Value(1));
+  const isRecording = recording !== null;
+
+  useEffect(() => {
+    if (!isRecording) return;
+    const timer = setInterval(() => setRecording((s) => (s === null ? s : s + 1)), 1000);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 0.3, duration: 600, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration: 600, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => {
+      clearInterval(timer);
+      loop.stop();
+    };
+  }, [isRecording, pulse]);
+
+  const author = replyingTo ? memberById(thread, replyingTo.senderId) : null;
+  const canSend = text.trim().length > 0;
+
+  return (
+    <Glass
+      fallback={chatCanvas}
+      style={{ paddingBottom: Math.max(insets.bottom, 8), paddingTop: 6, paddingHorizontal: 8 }}
+    >
+      <View className="flex-row items-end gap-1.5">
+        <View className="flex-1 overflow-hidden rounded-[24px] bg-white">
+          {replyingTo ? (
+            <View
+              className="mx-1.5 mt-1.5 flex-row items-center gap-2 rounded-[14px] border-l-[4px] bg-primary/[0.05] px-3 py-2"
+              style={{ borderLeftColor: author ? roleColor[author.role] : colors.secondary }}
+            >
+              <View className="flex-1">
+                <Text
+                  className="font-madefor-semibold text-[12px]"
+                  style={{ color: author ? roleColor[author.role] : colors.secondary }}
+                >
+                  {author ? author.name : 'You'}
+                </Text>
+                <Text numberOfLines={1} className="font-madefor text-[12px] text-primary/70">
+                  {previewOf(replyingTo)}
+                </Text>
+              </View>
+              <Pressable
+                onPress={onCancelReply}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel reply"
+                hitSlop={8}
+              >
+                <Icon d={chatIcons.close} color={chatMuted} size={18} />
+              </Pressable>
+            </View>
+          ) : null}
+
+          {isRecording ? (
+            <View className="min-h-12 flex-row items-center gap-3 px-3">
+              <Pressable
+                onPress={() => setRecording(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Discard recording"
+                hitSlop={8}
+              >
+                <Icon d={chatIcons.trash} color="#DC2626" size={20} />
+              </Pressable>
+              <Animated.View
+                style={{
+                  width: 10,
+                  height: 10,
+                  borderRadius: 5,
+                  backgroundColor: '#EF4444',
+                  opacity: pulse,
+                }}
+              />
+              <Text className="flex-1 font-madefor-medium text-[15px] text-primary">
+                {mmss(recording)}
+              </Text>
+              <Text className="font-madefor text-[12px] text-primary/50">Recording…</Text>
+            </View>
+          ) : (
+            <View className="min-h-12 flex-row items-end pl-4 pr-1.5">
+              <TextInput
+                value={text}
+                onChangeText={(t) => {
+                  setText(t);
+                  if (t.trim()) onTyping?.();
+                }}
+                placeholder="Message"
+                placeholderTextColor="rgba(73,54,48,0.45)"
+                multiline
+                maxLength={2000}
+                className="max-h-32 flex-1 py-3 font-madefor text-[16px] text-primary"
+                accessibilityLabel="Message"
+              />
+              <Pressable
+                onPress={onAttach}
+                accessibilityRole="button"
+                accessibilityLabel="Attach"
+                hitSlop={6}
+                className="h-12 w-10 items-center justify-center"
+              >
+                <Icon d={chatIcons.clip} color={chatMuted} size={21} />
+              </Pressable>
+              {canSend ? null : (
+                <Pressable
+                  onPress={onCamera}
+                  accessibilityRole="button"
+                  accessibilityLabel="Camera"
+                  hitSlop={6}
+                  className="h-12 w-10 items-center justify-center"
+                >
+                  <Icon d={chatIcons.camera} color={chatMuted} size={21} />
+                </Pressable>
+              )}
+            </View>
+          )}
+        </View>
+
+        <Pressable
+          onPress={() => {
+            if (isRecording) {
+              onSendVoice(Math.max(1, recording));
+              setRecording(null);
+            } else if (canSend) {
+              onSendText(text.trim());
+              setText('');
+            } else if (voiceSupported) {
+              setRecording(0);
+            } else {
+              Alert.alert('Voice notes', 'Voice notes are coming in the next app update.');
+            }
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={
+            isRecording ? 'Send voice note' : canSend ? 'Send message' : 'Record voice note'
+          }
+          className="h-12 w-12 items-center justify-center rounded-full active:opacity-80"
+          style={{ backgroundColor: colors.secondary }}
+        >
+          <Icon
+            d={isRecording || canSend ? chatIcons.send : chatIcons.mic}
+            color="#FFFFFF"
+            size={20}
+          />
+        </Pressable>
+      </View>
+    </Glass>
+  );
+}

@@ -10,13 +10,14 @@ import {
 import { TabPlaceholder } from '@/components/tab-placeholder';
 import { useClientProjects } from '@/lib/projects-api';
 import { useAppSelector } from '@/store';
+import { IS_DEMO } from '@/lib/demo';
 
 export default function ProjectScreen() {
   const isClient = useAppSelector((state) => state.auth.accountType === 'client');
   const projects = useClientProjects();
 
   // Project details are a client feature; team members get their screens later.
-  if (!isClient) return <TabPlaceholder title="Project" />;
+  if (!isClient || IS_DEMO) return <TabPlaceholder title="Project" />;
 
   // A single booking opens straight to its tracker.
   if (projects.data?.length === 1) return <ProjectTrackerScreen leadId={projects.data[0].id} />;

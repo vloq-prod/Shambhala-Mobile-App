@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } 
 
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
 import { MilestoneRow, ProjectTracker, UpdateBody } from '@/components/project-tracker';
-import { Chip, cardShadow, Icon, icons } from '@/components/project-ui';
+import { BrandMark, Chip, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import {
   type ClientProject,
@@ -51,6 +51,7 @@ export function ProjectListScreen<T>({
         keyExtractor={keyOf}
         renderItem={({ item }) => <View className="pb-3">{renderItem(item)}</View>}
         ListHeaderComponent={header}
+        ListFooterComponent={<BrandMark />}
         ListEmptyComponent={
           <View className="items-center pt-16">
             {query.isPending ? (
@@ -241,7 +242,7 @@ export function ProjectUpdatesScreen({ leadId, onBack }: { leadId: number | unde
     <View className="flex-1" style={{ backgroundColor: canvas }}>
       <ScrollView
         {...tabScrollProps}
-        contentContainerStyle={{ ...padding, paddingHorizontal: 16 }}
+        contentContainerStyle={{ ...padding, paddingHorizontal: 16, flexGrow: 1 }}
         refreshControl={
           <RefreshControl
             refreshing={updates.isRefetching}
@@ -306,6 +307,7 @@ export function ProjectUpdatesScreen({ leadId, onBack }: { leadId: number | unde
             onRetry={() => void updates.refetch()}
           />
         )}
+        <BrandMark />
       </ScrollView>
     </View>
   );

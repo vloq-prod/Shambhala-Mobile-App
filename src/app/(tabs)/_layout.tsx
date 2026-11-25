@@ -6,14 +6,23 @@ import { Platform } from 'react-native';
 
 import { FloatingTabBar, TabIcon } from '@/components/floating-tab-bar';
 import { colors } from '@/constants/theme';
+import { useChatUnreadTotal } from '@/lib/chat-api';
+import { chatUnreadTotal } from '@/lib/chat-mock';
+import { IS_DEMO } from '@/lib/demo';
 import { useAppSelector } from '@/store';
+
+/** Unread chat messages for the Chats tab badge (sample count in the demo build). */
+function useChatBadge() {
+  const live = useChatUnreadTotal();
+  return IS_DEMO ? chatUnreadTotal() : live;
+}
 
 // Signed-in area. iOS gets the system tab bar (Liquid Glass on iOS 26+);
 // Android gets the floating pill bar.
 export default function TabsLayout() {
   const signedIn = useAppSelector((state) => Boolean(state.auth.token));
 
-  if (!signedIn) return <Redirect href="/sign-in" />;
+  if (!signedIn && !IS_DEMO) return <Redirect href="/sign-in" />;
 
   return (
     <>
@@ -25,6 +34,7 @@ export default function TabsLayout() {
 }
 
 function IosTabs() {
+  const chatUnread = useChatBadge();
   return (
     <NativeTabs tintColor={colors.secondary}>
       <NativeTabs.Trigger name="home">
@@ -37,9 +47,17 @@ function IosTabs() {
         />
         <NativeTabs.Trigger.Label>Project</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="settings">
-        <NativeTabs.Trigger.Icon sf={{ default: 'gearshape', selected: 'gearshape.fill' }} />
-        <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="chats">
+        <NativeTabs.Trigger.Icon
+          sf={{
+            default: 'bubble.left.and.bubble.right',
+            selected: 'bubble.left.and.bubble.right.fill',
+          }}
+        />
+        <NativeTabs.Trigger.Label>Chats</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Badge hidden={!chatUnread}>
+          {String(chatUnread)}
+        </NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
         <NativeTabs.Trigger.Icon sf={{ default: 'person', selected: 'person.fill' }} />
@@ -50,6 +68,7 @@ function IosTabs() {
 }
 
 function AndroidTabs() {
+  const chatUnread = useChatBadge();
   return (
     <Tabs
       tabBar={(props) => <FloatingTabBar {...props} />}
@@ -70,10 +89,11 @@ function AndroidTabs() {
         }}
       />
       <Tabs.Screen
-        name="settings"
+        name="chats"
         options={{
-          title: 'Settings',
-          tabBarIcon: ({ color }) => <TabIcon name="settings" color={color} />,
+          title: 'Chats',
+          tabBarIcon: ({ color }) => <TabIcon name="chats" color={color} />,
+          tabBarBadge: chatUnread || undefined,
         }}
       />
       <Tabs.Screen

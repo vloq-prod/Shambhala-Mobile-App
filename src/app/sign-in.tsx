@@ -30,6 +30,7 @@ import {
   verifyClientOtp,
 } from '@/lib/auth-api';
 import { useAppDispatch, useAppSelector } from '@/store';
+import { IS_DEMO } from '@/lib/demo';
 import { type AccountType, setClientCredentials, setCredentials } from '@/store/auth-slice';
 import { setCustomPrivileges } from '@/store/custom-privileges-slice';
 
@@ -248,7 +249,7 @@ export default function SignInScreen() {
   });
 
   // Signing in (or a restored session) sets the token, which opens the main page.
-  if (signedIn) return <Redirect href="/home" />;
+  if (signedIn || IS_DEMO) return <Redirect href="/home" />;
 
   return (
     <GestureDetector gesture={swipeDownToDismiss}>

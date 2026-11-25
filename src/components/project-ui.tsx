@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -30,6 +31,29 @@ export function Chip({
   return (
     <View className={`rounded-full px-3 py-1 ${bg}`}>
       <Text className={`font-madefor-medium text-[12px] ${text}`}>{label}</Text>
+    </View>
+  );
+}
+
+/**
+ * Shambhala trademark shown at the end of every signed-in screen. It uses
+ * mt-auto, so on short screens (with flexGrow: 1 on the scroll content) it
+ * sits at the bottom of the screen.
+ */
+export function BrandMark({ className = '' }: { className?: string }) {
+  return (
+    <View className={`mt-auto w-full items-center pb-2 pt-12 ${className}`}>
+      <View className="mb-5 w-full flex-row items-center gap-3 px-6">
+        <View className="h-px flex-1 bg-primary/10" />
+        <View className="h-1.5 w-1.5 rotate-45 bg-secondary/60" />
+        <View className="h-px flex-1 bg-primary/10" />
+      </View>
+      <Image
+        source={require('@/assets/images/Shambhala-Logo-Web.avif')}
+        contentFit="contain"
+        accessibilityLabel="Shambhala"
+        style={{ width: 120, height: 28, opacity: 0.55 }}
+      />
     </View>
   );
 }
