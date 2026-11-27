@@ -2,6 +2,7 @@ import { isAxiosError } from 'axios';
 import { Platform } from 'react-native';
 
 import { apiClient } from '@/lib/apiClient';
+import { unregisterClientPush } from '@/lib/push';
 import type { AccountType, Client, ClientLead, User } from '@/store/auth-slice';
 
 // Endpoints served by the backend's furnixcrm-mobile-app module.
@@ -47,9 +48,11 @@ export async function verifyClientOtp(email: string, otp: string) {
 
 /**
  * Ends a system user's session on the server (the same `/auth/logout` the web uses).
- * Client tokens have no server session, so there is nothing to revoke for them.
+ * Client tokens have no server session; for them only the push token is removed.
  */
 export async function logoutSession(accountType: AccountType | null) {
+  // Stop chat pushes to this phone while the session can still authorise it.
+  if (accountType === 'client') await unregisterClientPush();
   if (accountType !== 'system_user') return;
   try {
     await apiClient.post('/auth/logout');

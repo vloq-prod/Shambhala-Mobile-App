@@ -1,8 +1,17 @@
 import { format, isToday, isYesterday, parseISO } from 'date-fns';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { type PropsWithChildren, useEffect, useState } from 'react';
-import { Alert, Animated, Easing, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { type PropsWithChildren, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Modal,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Reanimated, {
   Extrapolation,
@@ -29,6 +38,7 @@ import {
   type Delivery,
   memberById,
 } from '@/lib/chat-mock';
+import { type VoiceRecording, useVoicePlayback, useVoiceRecorder, waveformFor } from '@/lib/voice';
 
 // Chat building blocks: WhatsApp-style bubbles in the Shambhala palette.
 
@@ -54,6 +64,9 @@ export const chatIcons = {
   reply: 'M9 17 4 12l5-5M20 18v-2a4 4 0 0 0-4-4H4',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6',
   close: 'M18 6 6 18M6 6l12 12',
+  lock: 'M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z',
+  chevronUp: 'm18 15-6-6-6 6',
+  chevronLeft: 'm15 18-6-6 6-6',
   check: 'M20 6 9 17l-5-5',
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
   layers:
@@ -215,6 +228,11 @@ const autoMeta: Record<AutoKind, { icon: string; tint: string; bg: string }> = {
   visit: { icon: chatIcons.calendar, tint: '#4338CA', bg: '#E0E7FF' },
   dispatch: { icon: chatIcons.truck, tint: '#0F766E', bg: '#CCFBF1' },
   payment: { icon: chatIcons.check, tint: '#15803D', bg: '#DCFCE7' },
+  complaint: {
+    icon: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z',
+    tint: '#B9441A',
+    bg: '#FDE9DF',
+  },
 };
 
 export function AutoUpdateCard({
@@ -254,7 +272,7 @@ export function AutoUpdateCard({
         <Text className="mt-2 font-madefor text-[13px] leading-[19px]" style={{ color: '#6B5A54' }}>
           {message.body}
         </Text>
-        {onOpenTracker && message.auto !== 'payment' ? (
+        {onOpenTracker && message.auto !== 'payment' && message.auto !== 'complaint' ? (
           <Pressable
             onPress={onOpenTracker}
             accessibilityRole="link"
@@ -303,10 +321,41 @@ function ReplyQuote({
 
 const SPEEDS = [1, 1.5, 2] as const;
 
-function VoiceNote({ seconds, own, sender }: { seconds: number; own: boolean; sender: string }) {
+type VoiceProps = { id: string; seconds: number; own: boolean; sender: string; uri?: string };
+
+/** A voice note: real playback when it has a file, simulated for the demo's sample notes. */
+function VoiceNote(props: VoiceProps) {
+  return props.uri ? (
+    <RecordedVoiceNote {...props} uri={props.uri} />
+  ) : (
+    <SampleVoiceNote {...props} />
+  );
+}
+
+function RecordedVoiceNote({ id, seconds, own, sender, uri }: VoiceProps & { uri: string }) {
+  const voice = useVoicePlayback(uri, seconds);
+  return (
+    <VoiceNoteView
+      id={id}
+      own={own}
+      sender={sender}
+      playing={voice.playing}
+      loading={voice.loading}
+      started={voice.started}
+      position={voice.position}
+      duration={voice.duration}
+      speed={voice.rate}
+      onToggle={voice.toggle}
+      onSeek={voice.seek}
+      onSpeed={voice.setRate}
+    />
+  );
+}
+
+function SampleVoiceNote({ id, seconds, own, sender }: VoiceProps) {
   const [playing, setPlaying] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
+  const [speed, setSpeed] = useState(1);
 
   useEffect(() => {
     if (!playing) return;
@@ -323,41 +372,107 @@ function VoiceNote({ seconds, own, sender }: { seconds: number; own: boolean; se
     return () => clearInterval(timer);
   }, [playing, seconds, speed]);
 
-  // Fixed pseudo-waveform; the played part is highlighted.
-  const bars = [6, 12, 18, 10, 22, 14, 8, 16, 24, 12, 7, 15, 20, 11, 6, 13, 19, 9, 14, 8, 17, 10];
-  const played = (elapsed / seconds) * bars.length;
-  const started = playing || elapsed > 0;
-  const fg = own ? '#53BDEB' : colors.secondary;
+  return (
+    <VoiceNoteView
+      id={id}
+      own={own}
+      sender={sender}
+      playing={playing}
+      loading={false}
+      started={playing || elapsed > 0}
+      position={elapsed}
+      duration={seconds}
+      speed={speed}
+      onToggle={() => setPlaying((p) => !p)}
+      onSeek={(f) => setElapsed(f * seconds)}
+      onSpeed={setSpeed}
+    />
+  );
+}
+
+function VoiceNoteView({
+  id,
+  own,
+  sender,
+  playing,
+  loading,
+  started,
+  position,
+  duration,
+  speed,
+  onToggle,
+  onSeek,
+  onSpeed,
+}: {
+  id: string;
+  own: boolean;
+  sender: string;
+  playing: boolean;
+  loading: boolean;
+  started: boolean;
+  position: number;
+  duration: number;
+  speed: number;
+  onToggle: () => void;
+  onSeek: (fraction: number) => void;
+  onSpeed: (speed: number) => void;
+}) {
+  const [width, setWidth] = useState(0);
+  const bars = waveformFor(id);
+  const played = duration > 0 ? (position / duration) * bars.length : 0;
+  const fg = own ? readTick : colors.secondary;
   const dim = 'rgba(73,54,48,0.22)';
+  const seekAt = (x: number) => width > 0 && onSeek(x / width);
 
   return (
     <View className="flex-row items-center gap-2" style={{ width: 250 }}>
       <Pressable
-        onPress={() => setPlaying((p) => !p)}
+        onPress={onToggle}
         accessibilityRole="button"
         accessibilityLabel={playing ? 'Pause voice note' : 'Play voice note'}
         hitSlop={6}
         className="h-9 w-8 items-center justify-center"
       >
-        <Icon d={playing ? chatIcons.pause : chatIcons.play} color={chatMuted} size={20} />
+        {loading ? (
+          <ActivityIndicator size="small" color={chatMuted} />
+        ) : (
+          <Icon d={playing ? chatIcons.pause : chatIcons.play} color={chatMuted} size={20} />
+        )}
       </Pressable>
       <View className="flex-1">
-        <View className="h-7 flex-row items-center gap-[2px]">
+        <Pressable
+          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+          onPress={(e) => seekAt(e.nativeEvent.locationX)}
+          accessibilityRole="adjustable"
+          accessibilityLabel="Voice note position"
+          accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(position) }}
+          className="h-7 flex-row items-center gap-[2px]"
+        >
           {bars.map((h, i) => (
             <View
               key={i}
               className="flex-1 rounded-full"
-              style={{ height: h, backgroundColor: i < played ? fg : dim }}
+              style={{ height: 4 + h * 20, backgroundColor: i < played ? fg : dim }}
             />
           ))}
-        </View>
+          {started ? (
+            <View
+              pointerEvents="none"
+              className="absolute h-3 w-3 rounded-full"
+              style={{
+                left: Math.max(0, Math.min(width - 12, (played / bars.length) * width - 6)),
+                backgroundColor: fg,
+              }}
+            />
+          ) : null}
+        </Pressable>
         <Text className="font-madefor text-[11px] text-primary/55">
-          {mmss(started ? elapsed : seconds)}
+          {mmss(started ? position : duration)}
         </Text>
       </View>
       {started ? (
         <Pressable
-          onPress={() => setSpeed((v) => SPEEDS[(SPEEDS.indexOf(v) + 1) % SPEEDS.length])}
+          onPress={() => onSpeed(SPEEDS[(SPEEDS.indexOf(speed as never) + 1) % SPEEDS.length])}
           accessibilityRole="button"
           accessibilityLabel={`Playback speed ${speed}x`}
           className="h-[30px] min-w-[44px] items-center justify-center rounded-full bg-primary/50 px-2"
@@ -369,7 +484,7 @@ function VoiceNote({ seconds, own, sender }: { seconds: number; own: boolean; se
           <Avatar name={sender} size={44} />
           <View
             className="absolute -bottom-0.5 -left-1 h-[18px] w-[18px] items-center justify-center rounded-full"
-            style={{ backgroundColor: own ? '#FFE2D1' : '#FFFFFF' }}
+            style={{ backgroundColor: own ? ownBubble : '#FFFFFF' }}
           >
             <Icon d={chatIcons.mic} color={fg} size={12} />
           </View>
@@ -509,7 +624,13 @@ export function MessageBubble({
               </View>
             </Pressable>
           ) : (
-            <VoiceNote seconds={message.seconds} own={own} sender={author?.name ?? 'You'} />
+            <VoiceNote
+              id={message.id}
+              seconds={message.seconds}
+              own={own}
+              sender={author?.name ?? 'You'}
+              uri={message.fileUrl}
+            />
           )}
 
           {isPhoto && !message.caption ? (
@@ -962,6 +1083,13 @@ export function PhotoViewer({
 
 /* -------------------------------- Composer -------------------------------- */
 
+/** Slide this far left while holding the mic to throw the recording away. */
+const CANCEL_AT = 110;
+/** Slide this far up to lock recording (hands-free, send with the button). */
+const LOCK_AT = 80;
+/** A press shorter than this is a tap: show how to record instead. */
+const TAP_MS = 450;
+
 export function Composer({
   replyingTo,
   thread,
@@ -971,28 +1099,42 @@ export function Composer({
   onAttach,
   onCamera,
   onTyping,
-  voiceSupported = true,
 }: {
   replyingTo: ChatMessage | null;
   thread: ChatThread;
   onCancelReply: () => void;
   onSendText: (text: string) => void;
-  onSendVoice: (seconds: number) => void;
+  onSendVoice: (recording: VoiceRecording) => void;
   onAttach: () => void;
   onCamera: () => void;
   onTyping?: () => void;
-  /** False until the app can record audio: the mic explains instead. */
-  voiceSupported?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
-  const [recording, setRecording] = useState<number | null>(null);
+  const [locked, setLocked] = useState(false);
+  const [hint, setHint] = useState(false);
   const [pulse] = useState(() => new Animated.Value(1));
-  const isRecording = recording !== null;
+  const [drag] = useState(() => new Animated.ValueXY({ x: 0, y: 0 }));
+  const holding = useRef(false);
+  const lockedRef = useRef(false);
+  const pressedAt = useRef(0);
+  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const deliver = useCallback(
+    (rec: VoiceRecording | null) => {
+      lockedRef.current = false;
+      setLocked(false);
+      if (!rec) return;
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      onSendVoice(rec);
+    },
+    [onSendVoice],
+  );
+  const voice = useVoiceRecorder(deliver);
+  const isRecording = voice.phase !== 'idle';
 
   useEffect(() => {
     if (!isRecording) return;
-    const timer = setInterval(() => setRecording((s) => (s === null ? s : s + 1)), 1000);
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, { toValue: 0.3, duration: 600, useNativeDriver: true }),
@@ -1000,20 +1142,97 @@ export function Composer({
       ]),
     );
     loop.start();
-    return () => {
-      clearInterval(timer);
-      loop.stop();
-    };
+    return () => loop.stop();
   }, [isRecording, pulse]);
+
+  useEffect(
+    () => () => {
+      if (hintTimer.current) clearTimeout(hintTimer.current);
+    },
+    [],
+  );
+
+  const resetDrag = () =>
+    Animated.spring(drag, { toValue: { x: 0, y: 0 }, useNativeDriver: false }).start();
+
+  const showHint = () => {
+    setHint(true);
+    if (hintTimer.current) clearTimeout(hintTimer.current);
+    hintTimer.current = setTimeout(() => setHint(false), 2200);
+  };
+
+  const discard = () => {
+    holding.current = false;
+    lockedRef.current = false;
+    setLocked(false);
+    resetDrag();
+    void voice.cancel();
+  };
+
+  // Hold the mic to record; release to send, slide left to cancel, slide up to lock.
+  const hold = usePanGesture({
+    runOnJS: true,
+    minDistance: 0,
+    onBegin: () => {
+      holding.current = true;
+      lockedRef.current = false;
+      pressedAt.current = Date.now();
+      setHint(false);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      void voice.start().then((ok) => {
+        if (!ok) holding.current = false;
+      });
+    },
+    onUpdate: (e) => {
+      if (!holding.current || lockedRef.current) return;
+      const x = Math.min(0, e.translationX);
+      const y = Math.min(0, e.translationY);
+      drag.setValue({ x, y });
+      if (-x > CANCEL_AT) {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        discard();
+      } else if (-y > LOCK_AT) {
+        lockedRef.current = true;
+        setLocked(true);
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        resetDrag();
+      }
+    },
+    onFinalize: () => {
+      if (!holding.current) return;
+      holding.current = false;
+      if (lockedRef.current) return;
+      resetDrag();
+      if (Date.now() - pressedAt.current < TAP_MS) {
+        void voice.cancel();
+        showHint();
+        return;
+      }
+      void voice.stop().then(deliver);
+    },
+  });
 
   const author = replyingTo ? memberById(thread, replyingTo.senderId) : null;
   const canSend = text.trim().length > 0;
+  const holdingMic = isRecording && !locked;
+  const cancelOpacity = drag.x.interpolate({
+    inputRange: [-CANCEL_AT, 0],
+    outputRange: [0.2, 1],
+    extrapolate: 'clamp',
+  });
 
   return (
     <Glass
       fallback={chatCanvas}
       style={{ paddingBottom: Math.max(insets.bottom, 8), paddingTop: 6, paddingHorizontal: 8 }}
     >
+      {hint ? (
+        <View className="mb-1.5 self-end rounded-[12px] bg-primary px-3 py-2">
+          <Text className="font-madefor-medium text-[13px] text-white">
+            Hold to record, release to send
+          </Text>
+        </View>
+      ) : null}
       <View className="flex-row items-end gap-1.5">
         <View className="flex-1 overflow-hidden rounded-[24px] bg-white">
           {replyingTo ? (
@@ -1045,14 +1264,16 @@ export function Composer({
 
           {isRecording ? (
             <View className="min-h-12 flex-row items-center gap-3 px-3">
-              <Pressable
-                onPress={() => setRecording(null)}
-                accessibilityRole="button"
-                accessibilityLabel="Discard recording"
-                hitSlop={8}
-              >
-                <Icon d={chatIcons.trash} color="#DC2626" size={20} />
-              </Pressable>
+              {locked ? (
+                <Pressable
+                  onPress={discard}
+                  accessibilityRole="button"
+                  accessibilityLabel="Discard recording"
+                  hitSlop={8}
+                >
+                  <Icon d={chatIcons.trash} color="#DC2626" size={20} />
+                </Pressable>
+              ) : null}
               <Animated.View
                 style={{
                   width: 10,
@@ -1062,10 +1283,29 @@ export function Composer({
                   opacity: pulse,
                 }}
               />
-              <Text className="flex-1 font-madefor-medium text-[15px] text-primary">
-                {mmss(recording)}
+              <Text className="font-madefor-medium text-[15px] text-primary">
+                {mmss(voice.seconds)}
               </Text>
-              <Text className="font-madefor text-[12px] text-primary/50">Recording…</Text>
+              {locked ? (
+                <LiveWaveform levels={voice.levels} />
+              ) : (
+                <Animated.View
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 2,
+                    opacity: cancelOpacity,
+                    transform: [{ translateX: drag.x }],
+                  }}
+                >
+                  <Icon d={chatIcons.chevronLeft} color={chatMuted} size={16} />
+                  <Text className="font-madefor text-[14px]" style={{ color: chatMuted }}>
+                    Slide to cancel
+                  </Text>
+                </Animated.View>
+              )}
             </View>
           ) : (
             <View className="min-h-12 flex-row items-end pl-4 pr-1.5">
@@ -1106,34 +1346,82 @@ export function Composer({
           )}
         </View>
 
-        <Pressable
-          onPress={() => {
-            if (isRecording) {
-              onSendVoice(Math.max(1, recording));
-              setRecording(null);
-            } else if (canSend) {
-              onSendText(text.trim());
-              setText('');
-            } else if (voiceSupported) {
-              setRecording(0);
-            } else {
-              Alert.alert('Voice notes', 'Voice notes are coming in the next app update.');
-            }
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={
-            isRecording ? 'Send voice note' : canSend ? 'Send message' : 'Record voice note'
-          }
-          className="h-12 w-12 items-center justify-center rounded-full active:opacity-80"
-          style={{ backgroundColor: colors.secondary }}
-        >
-          <Icon
-            d={isRecording || canSend ? chatIcons.send : chatIcons.mic}
-            color="#FFFFFF"
-            size={20}
-          />
-        </Pressable>
+        {holdingMic ? (
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              right: 4,
+              bottom: 64,
+              width: 40,
+              paddingVertical: 10,
+              borderRadius: 20,
+              alignItems: 'center',
+              gap: 6,
+              backgroundColor: '#FFFFFF',
+              transform: [{ translateY: Animated.multiply(drag.y, 0.5) }],
+              shadowColor: '#000',
+              shadowOpacity: 0.12,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: 3,
+            }}
+          >
+            <Icon d={chatIcons.lock} color={chatMuted} size={18} />
+            <Icon d={chatIcons.chevronUp} color={chatMuted} size={16} />
+          </Animated.View>
+        ) : null}
+
+        {canSend || locked ? (
+          <Pressable
+            onPress={() => {
+              if (locked) {
+                void voice.stop().then(deliver);
+              } else {
+                onSendText(text.trim());
+                setText('');
+              }
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={locked ? 'Send voice note' : 'Send message'}
+            className="h-12 w-12 items-center justify-center rounded-full active:opacity-80"
+            style={{ backgroundColor: colors.secondary }}
+          >
+            <Icon d={chatIcons.send} color="#FFFFFF" size={20} />
+          </Pressable>
+        ) : (
+          <GestureDetector gesture={hold}>
+            <View
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel="Record voice note"
+              accessibilityHint="Hold to record, release to send"
+              className="h-12 w-12 items-center justify-center rounded-full"
+              style={{
+                backgroundColor: colors.secondary,
+                transform: [{ scale: holdingMic ? 1.3 : 1 }],
+              }}
+            >
+              <Icon d={chatIcons.mic} color="#FFFFFF" size={20} />
+            </View>
+          </GestureDetector>
+        )}
       </View>
     </Glass>
+  );
+}
+
+/** Microphone level over the last few seconds, newest on the right. */
+function LiveWaveform({ levels }: { levels: number[] }) {
+  return (
+    <View className="h-7 flex-1 flex-row items-center justify-end gap-[2px] overflow-hidden">
+      {levels.map((l, i) => (
+        <View
+          key={i}
+          className="w-[3px] rounded-full"
+          style={{ height: 3 + l * 22, backgroundColor: 'rgba(73,54,48,0.55)' }}
+        />
+      ))}
+    </View>
   );
 }

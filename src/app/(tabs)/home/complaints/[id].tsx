@@ -1,0 +1,316 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  RefreshControl,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import {
+  ChargesActionCard,
+  cIcons,
+  ClosedBanner,
+  CompletionCard,
+  ComplaintHero,
+  FeedbackCard,
+  FeedbackGiven,
+  Field,
+  InfoCard,
+  InspectionCard,
+  Journey,
+  MediaStrip,
+  MoreInfoCard,
+  PaymentDueCard,
+  PaymentsInfoCard,
+  PaySheet,
+  PrimaryButton,
+  QuotationCard,
+  ReviewCard,
+  ScreenHeader,
+  SecondaryButton,
+  Sheet,
+  useAction,
+  VisitCard,
+} from '@/components/complaints';
+import { body, muted, SectionTitle } from '@/components/dashboard';
+import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
+import { formatDay } from '@/components/project-tracker';
+import { BrandMark, Icon, icons } from '@/components/project-ui';
+import { colors } from '@/constants/theme';
+import { payableNow, payeeOf, useComplaint, useComplaintActions } from '@/lib/complaints';
+
+// One complaint, from registration to closure. Action cards appear at the top
+// when the client needs to do something; the rest is read-only.
+export default function ComplaintScreen() {
+  const padding = useTabScreenPadding();
+  const insets = useSafeAreaInsets();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { complaint, loading, error, refresh } = useComplaint(Number(id));
+  const actions = useComplaintActions();
+  const [payFor, setPayFor] = useState<string | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawReason, setWithdrawReason] = useState('');
+  const [withdrawBusy, runWithdraw] = useAction();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/home/complaints'));
+
+  if (!complaint) {
+    return (
+      <View
+        className="flex-1 px-5"
+        style={{ paddingTop: insets.top + 14, backgroundColor: colors.background }}
+      >
+        <ScreenHeader title="Complaint" onBack={back} />
+        {loading ? (
+          <ActivityIndicator className="mt-10" color={colors.secondary} />
+        ) : (
+          <>
+            <Text className="mt-10 text-center font-madefor text-[15px]" style={{ color: body }}>
+              {error ?? 'We couldn’t find this complaint.'}
+            </Text>
+            {error ? (
+              <Pressable
+                onPress={refresh}
+                accessibilityRole="button"
+                className="mt-3 items-center py-2"
+              >
+                <Text className="font-madefor-semibold text-[14px] text-secondary">Try again</Text>
+              </Pressable>
+            ) : null}
+          </>
+        )}
+      </View>
+    );
+  }
+
+  const c = complaint;
+  const payee = payeeOf(c);
+  const chargeToApprove =
+    c.status === 'charges_approval' ? c.charges.find((x) => !x.approved) : undefined;
+  const chargeToPay = payableNow(c);
+  const payCharge = c.charges.find((x) => x.id === payFor) ?? null;
+  // The client can withdraw until the complaint is approved.
+  const canWithdraw =
+    (c.status === 'under_review' || c.status === 'more_info') &&
+    (!c.review || c.review.outcome === 'more_info');
+
+  const done = (message: string) => Alert.alert('Done', message);
+
+  return (
+    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+      <KeyboardAwareScrollView
+        {...tabScrollProps}
+        bottomOffset={24}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ ...padding, paddingHorizontal: 20, flexGrow: 1 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            tintColor={colors.secondary}
+            onRefresh={() => {
+              setRefreshing(true);
+              refresh();
+              setTimeout(() => setRefreshing(false), 800);
+            }}
+          />
+        }
+      >
+        <View className="mx-auto w-full max-w-[520px] flex-1">
+          <ScreenHeader
+            title="Complaint"
+            subtitle={`${c.code} · ${c.project_name}`}
+            onBack={back}
+          />
+
+          <ComplaintHero complaint={c} />
+
+          {/* What the client needs to do now */}
+          <View className="mt-5 gap-4">
+            {c.status === 'more_info' || c.info_requests.length ? (
+              <MoreInfoCard
+                complaint={c}
+                onReply={async (text, media) => {
+                  await actions.reply(c.id, text, media);
+                  done('Thanks! Your reply has been sent to our team.');
+                }}
+              />
+            ) : null}
+            {chargeToApprove ? (
+              <ChargesActionCard
+                charge={chargeToApprove}
+                onApprove={async (pref) => {
+                  await actions.approveCharges(c.id, chargeToApprove.id, pref);
+                  if (pref === 'pay_now') setPayFor(chargeToApprove.id);
+                  else done('Charges approved. Please pay the team during the visit.');
+                }}
+              />
+            ) : null}
+            {chargeToPay ? (
+              <PaymentDueCard charge={chargeToPay} onPay={() => setPayFor(chargeToPay.id)} />
+            ) : null}
+            {c.status === 'quotation_shared' ? (
+              <QuotationCard
+                complaint={c}
+                onAccept={async (payment) => {
+                  await actions.acceptQuotation(c.id, payment);
+                  done(
+                    payment === 'pay_now'
+                      ? 'Quotation accepted. Please complete the payment to get started.'
+                      : 'Quotation accepted. We’ll schedule the work and keep you posted.',
+                  );
+                }}
+                onReject={async (reason) => {
+                  await actions.rejectQuotation(c.id, reason);
+                  done('Quotation rejected. Our team will get back to you.');
+                }}
+              />
+            ) : null}
+            {c.status === 'feedback_due' ? (
+              <FeedbackCard
+                onSubmit={async (satisfied, rating, remarks) => {
+                  await actions.giveFeedback(c.id, satisfied, rating, remarks);
+                  done(
+                    satisfied
+                      ? 'Thank you for your feedback! Your complaint is now closed.'
+                      : 'Thanks for letting us know. Our team will review and get back to you.',
+                  );
+                }}
+              />
+            ) : null}
+            <ClosedBanner complaint={c} />
+          </View>
+
+          {/* Updates */}
+          <View className="mt-4 gap-4">
+            <CompletionCard complaint={c} />
+            <FeedbackGiven complaint={c} />
+            {c.quotation && c.status !== 'quotation_shared' ? (
+              <QuotationCard
+                complaint={c}
+                onAccept={() => Promise.resolve()}
+                onReject={() => Promise.resolve()}
+              />
+            ) : null}
+            <InspectionCard complaint={c} />
+            <VisitCard complaint={c} />
+            <PaymentsInfoCard charges={c.charges} />
+            <ReviewCard complaint={c} />
+          </View>
+
+          <SectionTitle>Journey</SectionTitle>
+          <Journey complaint={c} />
+
+          <SectionTitle>Your complaint</SectionTitle>
+          <InfoCard icon={cIcons.alert} title={c.category}>
+            <Text className="mb-3 font-madefor text-[14px] leading-[21px] text-primary">
+              {c.description}
+            </Text>
+            <Field label="Product" value={[c.product, c.component].filter(Boolean).join(' · ')} />
+            <Field label="Preferred visit date" value={formatDay(c.preferred_visit_date)} />
+            <Field label="Alternate mobile" value={c.alternate_mobile} />
+            <Field label="Remarks" value={c.remarks} />
+            <MediaStrip media={c.media} />
+          </InfoCard>
+
+          {/* Help */}
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: '/chat/[projectId]',
+                params: { projectId: String(c.lead_id) },
+              })
+            }
+            accessibilityRole="button"
+            className="mt-6 flex-row items-center gap-3 rounded-[20px] border border-primary/10 bg-white p-4 active:opacity-80"
+          >
+            <View className="h-10 w-10 items-center justify-center rounded-full bg-secondary/10">
+              <Icon d={cIcons.user} color={colors.secondary} size={18} />
+            </View>
+            <View className="flex-1">
+              <Text className="font-sora-semibold text-[14px] text-primary">Have a question?</Text>
+              <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+                Message your project team in Chat
+              </Text>
+            </View>
+            <Icon d={icons.chevronRight} color={muted} size={18} />
+          </Pressable>
+
+          {canWithdraw ? (
+            <Pressable
+              onPress={() => setWithdrawing(true)}
+              accessibilityRole="button"
+              className="mt-4 items-center py-3"
+            >
+              <Text className="font-madefor-semibold text-[14px]" style={{ color: '#B91C1C' }}>
+                Withdraw complaint
+              </Text>
+            </Pressable>
+          ) : null}
+
+          <BrandMark />
+        </View>
+      </KeyboardAwareScrollView>
+
+      <PaySheet
+        visible={!!payCharge}
+        onClose={() => setPayFor(null)}
+        charge={payCharge}
+        code={c.code}
+        payee={payee}
+        onSubmitted={async (screenshot) => {
+          if (!payCharge) return;
+          await actions.submitPayment(c.id, payCharge.id, screenshot);
+          setPayFor(null);
+          done('Payment submitted. We’ll confirm it once our accounts team verifies it.');
+        }}
+      />
+
+      <Sheet
+        visible={withdrawing}
+        onClose={() => setWithdrawing(false)}
+        title="Withdraw complaint?"
+        subtitle={c.code}
+      >
+        <Text className="mb-3 font-madefor text-[14px] leading-[21px]" style={{ color: body }}>
+          Let us know why you’d like to withdraw it. You can always raise a new complaint later.
+        </Text>
+        <TextInput
+          value={withdrawReason}
+          onChangeText={setWithdrawReason}
+          placeholder="Reason (required)"
+          placeholderTextColor="rgba(73,54,48,0.4)"
+          multiline
+          maxLength={500}
+          className="min-h-[96px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
+          style={{ textAlignVertical: 'top' }}
+          accessibilityLabel="Reason for withdrawing"
+        />
+        <View className="mt-4 flex-row gap-2.5">
+          <SecondaryButton label="Keep it" onPress={() => setWithdrawing(false)} />
+          <PrimaryButton
+            label="Withdraw"
+            danger
+            flex
+            busy={withdrawBusy}
+            disabled={!withdrawReason.trim()}
+            onPress={() =>
+              void runWithdraw(() => actions.cancel(c.id, withdrawReason.trim())).then((ok) => {
+                if (!ok) return;
+                setWithdrawing(false);
+                setWithdrawReason('');
+              })
+            }
+          />
+        </View>
+      </Sheet>
+    </View>
+  );
+}

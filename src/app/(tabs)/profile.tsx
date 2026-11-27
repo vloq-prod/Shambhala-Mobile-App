@@ -7,6 +7,7 @@ import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-b
 import { BrandMark } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import { logoutSession } from '@/lib/auth-api';
+import { useComplaintProjects, useComplaints } from '@/lib/complaints';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { logout } from '@/store/auth-slice';
 
@@ -16,6 +17,10 @@ export default function ProfileScreen() {
   const dispatch = useAppDispatch();
   const accountType = useAppSelector((state) => state.auth.accountType);
   const [signingOut, setSigningOut] = useState(false);
+  const { complaints } = useComplaints();
+  const complaintProjects = useComplaintProjects();
+  const complaintsEnabled =
+    accountType === 'client' && (complaintProjects.enabled || complaints.length > 0);
 
   async function signOut() {
     setSigningOut(true);
@@ -43,11 +48,48 @@ export default function ProfileScreen() {
             <Text className="text-secondary">.</Text>
           </Text>
 
+          {complaintsEnabled ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="My complaints"
+              onPress={() => router.push('/home/complaints')}
+              className="mt-8 min-h-14 flex-row items-center gap-3.5 rounded-[20px] border border-primary/10 bg-white px-4 active:opacity-70"
+            >
+              <View className="h-10 w-10 items-center justify-center rounded-full bg-secondary/10">
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" accessible={false}>
+                  <Path
+                    d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
+                    stroke={colors.secondary}
+                    strokeWidth={1.6}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </Svg>
+              </View>
+              <View className="flex-1">
+                <Text className="font-sora-semibold text-[15px] text-primary">My Complaints</Text>
+                <Text className="mt-0.5 font-madefor text-[12px] text-primary/60">
+                  Raise and track complaints
+                </Text>
+              </View>
+              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" accessible={false}>
+                <Path
+                  d="m9 18 6-6-6-6"
+                  stroke={colors.primary}
+                  strokeOpacity={0.5}
+                  strokeWidth={1.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </Pressable>
+          ) : null}
+
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Settings"
             onPress={() => router.push('/settings')}
-            className="mt-8 min-h-14 flex-row items-center gap-3.5 rounded-[20px] border border-primary/10 bg-white px-4 active:opacity-70"
+            className={`${complaintsEnabled ? 'mt-3' : 'mt-8'} min-h-14 flex-row items-center gap-3.5 rounded-[20px] border border-primary/10 bg-white px-4 active:opacity-70`}
           >
             <View className="h-10 w-10 items-center justify-center rounded-full bg-secondary/10">
               <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" accessible={false}>

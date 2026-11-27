@@ -12,6 +12,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Provider as ReduxProvider } from 'react-redux';
 
+import { useClientPush } from '@/lib/push';
 import { loadSession, store } from '@/store';
 
 export function AppProviders({ children }: PropsWithChildren) {
@@ -52,12 +53,21 @@ export function AppProviders({ children }: PropsWithChildren) {
       <SafeAreaProvider>
         <KeyboardProvider>
           <ReduxProvider store={store}>
-            <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+            <QueryClientProvider client={queryClient}>
+              <PushNotifications />
+              {children}
+            </QueryClientProvider>
           </ReduxProvider>
         </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
+}
+
+/** Needs the store and query client, so it sits inside both providers. */
+function PushNotifications() {
+  useClientPush();
+  return null;
 }
 
 const styles = StyleSheet.create({ root: { flex: 1 } });

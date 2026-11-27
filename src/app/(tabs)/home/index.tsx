@@ -14,10 +14,12 @@ import {
   TeamCard,
   TimelineCard,
 } from '@/components/dashboard';
+import { ComplaintsHomeCard } from '@/components/complaints';
 import { DashboardSheets, type SheetKey } from '@/components/dashboard-sheets';
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
 import { BrandMark, Icon } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
+import { useComplaintProjects, useComplaints } from '@/lib/complaints';
 import { type DashboardData, useProjectDashboard } from '@/lib/dashboard-api';
 import {
   type ClientBooking,
@@ -50,6 +52,8 @@ export default function HomeScreen() {
   const [projectCount, setProjectCount] = useState<ProjectCount>(2);
 
   const isClient = auth.accountType === 'client';
+  const { complaints } = useComplaints();
+  const complaintsEnabled = useComplaintProjects().enabled || complaints.length > 0;
   const live = isClient && !IS_DEMO;
   const projects = useClientProjects();
 
@@ -163,6 +167,16 @@ export default function HomeScreen() {
           {data ? (
             <>
               <DashboardHero data={data} />
+
+              {complaintsEnabled ? (
+                <View className="mt-4">
+                  <ComplaintsHomeCard
+                    complaints={complaints}
+                    onOpen={() => router.push('/home/complaints')}
+                    onRaise={() => router.push('/home/complaints/new')}
+                  />
+                </View>
+              ) : null}
 
               {data.current ? (
                 <>

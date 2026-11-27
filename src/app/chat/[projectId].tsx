@@ -260,11 +260,10 @@ function ChatView({ chat }: { chat: ChatController }) {
             thread={thread}
             onCancelReply={() => setReplyTo(null)}
             onSendText={(text) => chat.sendText(text, reply())}
-            onSendVoice={(seconds) => chat.sendVoice(seconds, reply())}
+            onSendVoice={(rec) => chat.sendVoice(rec, reply())}
             onAttach={() => setSheet('attach')}
             onCamera={() => void pickPhoto(true)}
             onTyping={chat.onTyping}
-            voiceSupported={chat.voiceSupported}
           />
         </KeyboardAvoidingView>
       ) : (

@@ -1,0 +1,1112 @@
+import { addDays, format, parseISO } from 'date-fns';
+import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
+import { type ReactNode, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAwareScrollView,
+  type KeyboardAwareScrollViewRef,
+} from 'react-native-keyboard-controller';
+import Reanimated, {
+  FadeIn,
+  FadeInLeft,
+  FadeInRight,
+  useAnimatedStyle,
+  withTiming,
+  ZoomIn,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import {
+  cIcons,
+  pickedMedia,
+  PrimaryButton,
+  ScreenHeader,
+  useAction,
+} from '@/components/complaints';
+import { body, muted } from '@/components/dashboard';
+import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
+import { formatDay } from '@/components/project-tracker';
+import { BrandMark, cardShadow, Icon, icons } from '@/components/project-ui';
+import { colors } from '@/constants/theme';
+import { useComplaint, useComplaintActions, useComplaintProjects } from '@/lib/complaints';
+import type { ComplaintMedia, ComplaintProject, Component } from '@/lib/complaints-mock';
+
+// Raise a complaint in three short steps: what's wrong, show us, visit & review.
+// Project and contact details come from the CRM and can't be edited.
+
+const MAX_MEDIA = 5;
+const MIN_DESCRIPTION = 10;
+const STEPS = ['What’s wrong', 'Show us', 'Visit & review'] as const;
+
+const gi = {
+  door: 'M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18M15 12h.01',
+  drop: 'M12 2.7 17.7 8.4a8 8 0 1 1-11.4 0z',
+  handle: 'M4 12h3M17 12h3M7 9h10v6H7z',
+  layers: 'M12 2 2 7l10 5 10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
+  dots: 'M5 12h.01M12 12h.01M19 12h.01',
+  box: 'M3 3h18v18H3zM3 9h18M9 21V9',
+  basket: 'M3 8h18l-2 12H5zM8 8l4-5 4 5M9 13v3M15 13v3',
+  kitchen: 'M4 3h16v18H4zM4 10h16M8 6h.01M8 14v3M16 14v3',
+  pin: 'M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  phone:
+    'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z',
+  edit: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z',
+  chevronDown: 'm6 9 6 6 6-6',
+};
+
+/** Icon and a short hint for each category (the CRM's list; unknown ones get a default). */
+function categoryLook(name: string) {
+  const n = name.toLowerCase();
+  if (n.includes('shutter') || n.includes('gap'))
+    return { icon: gi.door, hint: 'Alignment, gaps, sagging' };
+  if (n.includes('hinge') || n.includes('channel'))
+    return { icon: cIcons.wrench, hint: 'Hinges, drawers, runners' };
+  if (n.includes('water') || n.includes('swell'))
+    return { icon: gi.drop, hint: 'Swelling, moisture marks' };
+  if (n.includes('handle') || n.includes('accessor'))
+    return { icon: gi.handle, hint: 'Handles, baskets, fittings' };
+  if (n.includes('surface') || n.includes('laminate'))
+    return { icon: gi.layers, hint: 'Peeling, scratches, chips' };
+  if (n.includes('light') || n.includes('profile'))
+    return { icon: cIcons.lightbulb, hint: 'LED, profiles, wiring' };
+  return { icon: gi.dots, hint: 'Something else' };
+}
+
+const PARTS: { key: Component; icon: string; hint: string }[] = [
+  { key: 'Shutter', icon: gi.door, hint: 'Doors & fronts' },
+  { key: 'Carcass', icon: gi.box, hint: 'Body & panels' },
+  { key: 'Hardware', icon: cIcons.wrench, hint: 'Hinges & channels' },
+  { key: 'Accessory', icon: gi.basket, hint: 'Baskets & fittings' },
+];
+
+const productIcon = (p: string) =>
+  /kitchen/i.test(p) ? gi.kitchen : /wardrobe|loft/i.test(p) ? gi.door : icons.armchair;
+
+export default function NewComplaintScreen() {
+  const padding = useTabScreenPadding();
+  const insets = useSafeAreaInsets();
+  const { projects, loading: projectsLoading, error: projectsError } = useComplaintProjects();
+  const actions = useComplaintActions();
+  const [submitting, runSubmit] = useAction();
+  const scroll = useRef<KeyboardAwareScrollViewRef>(null);
+
+  const [step, setStep] = useState(0);
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [createdId, setCreatedId] = useState<number | null>(null);
+
+  const [leadId, setLeadId] = useState<number | undefined>(undefined);
+  // The first eligible booking until the client picks another.
+  const project = projects.find((p) => p.lead_id === leadId) ?? projects[0];
+  const [category, setCategory] = useState<{ id: number; name: string } | null>(null);
+  const [product, setProduct] = useState<{ id: number; name: string } | null>(null);
+  const [component, setComponent] = useState<Component | null>(null);
+  const [description, setDescription] = useState('');
+  const [media, setMedia] = useState<ComplaintMedia[]>([]);
+  const [visitDate, setVisitDate] = useState<string | null>(null);
+  const [remarks, setRemarks] = useState('');
+  const [altMobile, setAltMobile] = useState('');
+
+  const hasPhoto = media.some((m) => m.kind === 'photo');
+  const altInvalid = altMobile.trim() !== '' && altMobile.replace(/\D/g, '').length < 10;
+  const canContinue = [
+    !!category,
+    hasPhoto && description.trim().length >= MIN_DESCRIPTION,
+    !altInvalid,
+  ][step];
+
+  const goTo = (next: number) => {
+    setDirection(next > step ? 1 : -1);
+    setStep(next);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+
+  const back = () => {
+    if (step > 0) goTo(step - 1);
+    else if (router.canGoBack()) router.back();
+    else router.replace('/home/complaints');
+  };
+
+  const submit = () => {
+    if (!project || !category) return;
+    void runSubmit(async () => {
+      const created = await actions.create({
+        lead_id: project.lead_id,
+        category_id: category.id,
+        category: category.name,
+        instance_id: product?.id ?? null,
+        product: product?.name ?? null,
+        component,
+        description: description.trim(),
+        remarks: remarks.trim() || null,
+        preferred_visit_date: visitDate,
+        alternate_mobile: altMobile.trim() || null,
+        media,
+      });
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setCreatedId(created.id);
+    });
+  };
+
+  if (createdId !== null) return <Submitted id={createdId} />;
+
+  if (!project && projectsLoading) {
+    return (
+      <View
+        className="flex-1 px-5"
+        style={{ paddingTop: insets.top + 14, backgroundColor: colors.background }}
+      >
+        <ScreenHeader title="Raise a complaint" onBack={back} />
+        <ActivityIndicator className="mt-10" color={colors.secondary} />
+      </View>
+    );
+  }
+
+  if (!project) {
+    return (
+      <View
+        className="flex-1 px-5"
+        style={{ paddingTop: insets.top + 14, backgroundColor: colors.background }}
+      >
+        <ScreenHeader title="Raise a complaint" onBack={back} />
+        <Text className="mt-10 text-center font-madefor text-[15px]" style={{ color: body }}>
+          {projectsError ?? 'You can raise a complaint once your project has been delivered.'}
+        </Text>
+      </View>
+    );
+  }
+
+  const entering = (direction === 1 ? FadeInRight : FadeInLeft).duration(260);
+
+  return (
+    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+      <KeyboardAwareScrollView
+        {...tabScrollProps}
+        ref={scroll}
+        bottomOffset={24}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ ...padding, paddingHorizontal: 20, flexGrow: 1 }}
+      >
+        <View className="mx-auto w-full max-w-[520px] flex-1">
+          <ScreenHeader
+            title="Raise a complaint"
+            subtitle={`Step ${step + 1} of 3 · ${STEPS[step]}`}
+            onBack={back}
+          />
+          <Progress step={step} />
+
+          <Reanimated.View key={step} entering={entering}>
+            {step === 0 ? (
+              <>
+                <Heading title="What’s wrong?" subtitle="Pick the option closest to your issue." />
+                {projects.length > 1 ? (
+                  <ProjectPicker
+                    projects={projects}
+                    value={project.lead_id}
+                    onChange={(id) => {
+                      setLeadId(id);
+                      setProduct(null);
+                      setCategory(null);
+                    }}
+                  />
+                ) : null}
+                <View className="flex-row flex-wrap justify-between gap-y-3">
+                  {project.categories.map((c) => {
+                    const look = categoryLook(c.name);
+                    return (
+                      <Tile
+                        key={c.id}
+                        title={c.name}
+                        hint={look.hint}
+                        icon={look.icon}
+                        selected={category?.id === c.id}
+                        onPress={() => setCategory(c)}
+                      />
+                    );
+                  })}
+                </View>
+
+                {project.products.length ? <SubHeading>Which product?</SubHeading> : null}
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 10 }}
+                >
+                  {project.products.map((p) => {
+                    const active = product?.id === p.id;
+                    return (
+                      <Pressable
+                        key={p.id}
+                        onPress={() => setProduct(active ? null : p)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: active }}
+                        className="w-[132px] rounded-[20px] border-[1.5px] p-3.5"
+                        style={{
+                          borderColor: active ? colors.secondary : 'rgba(73,54,48,0.1)',
+                          backgroundColor: active ? '#FFF4EE' : '#FFFFFF',
+                        }}
+                      >
+                        <View
+                          className="h-10 w-10 items-center justify-center rounded-[12px]"
+                          style={{
+                            backgroundColor: active ? colors.secondary : 'rgba(73,54,48,0.06)',
+                          }}
+                        >
+                          <Icon
+                            d={productIcon(`${p.type} ${p.name}`)}
+                            color={active ? '#FFFFFF' : colors.primary}
+                            size={20}
+                          />
+                        </View>
+                        <Text
+                          numberOfLines={2}
+                          className="mt-3 font-sora-semibold text-[13px] leading-[17px] text-primary"
+                        >
+                          {p.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+
+                <SubHeading>Which part?</SubHeading>
+                <View className="flex-row gap-2">
+                  {PARTS.map((p) => {
+                    const active = component === p.key;
+                    return (
+                      <Pressable
+                        key={p.key}
+                        onPress={() => setComponent(active ? null : p.key)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`${p.key}, ${p.hint}`}
+                        className="flex-1 items-center rounded-[18px] border-[1.5px] px-1 py-3"
+                        style={{
+                          borderColor: active ? colors.secondary : 'rgba(73,54,48,0.1)',
+                          backgroundColor: active ? '#FFF4EE' : '#FFFFFF',
+                        }}
+                      >
+                        <Icon
+                          d={p.icon}
+                          color={active ? colors.secondary : colors.primary}
+                          size={22}
+                        />
+                        <Text className="mt-1.5 font-madefor-semibold text-[12px] text-primary">
+                          {p.key}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text className="mt-2 px-1 font-madefor text-[12px]" style={{ color: muted }}>
+                  Not sure? Leave it — our team will check.
+                </Text>
+              </>
+            ) : null}
+
+            {step === 1 ? (
+              <>
+                <Heading
+                  title="Show us the issue"
+                  subtitle="Photos help us understand the problem without asking you again."
+                />
+                <PhotoArea media={media} onChange={setMedia} />
+                <View className="mt-3 flex-row items-start gap-2.5 rounded-[16px] bg-[#FFF8E6] px-3.5 py-3">
+                  <Icon d={cIcons.lightbulb} color="#B45309" size={16} />
+                  <Text
+                    className="flex-1 font-madefor text-[12px] leading-[17px]"
+                    style={{ color: '#92400E' }}
+                  >
+                    Add one wide photo showing where it is, and one close-up of the issue. Short
+                    videos work too.
+                  </Text>
+                </View>
+
+                <SubHeading>Describe the issue</SubHeading>
+                <View
+                  className="rounded-[20px] border border-primary/10 bg-white px-4 pb-2 pt-3"
+                  style={cardShadow}
+                >
+                  <TextInput
+                    value={description}
+                    onChangeText={setDescription}
+                    placeholder="What’s wrong, where exactly, and since when?"
+                    placeholderTextColor="rgba(73,54,48,0.4)"
+                    multiline
+                    maxLength={2000}
+                    className="min-h-[120px] font-madefor text-[15px] leading-[22px] text-primary"
+                    style={{ textAlignVertical: 'top' }}
+                    accessibilityLabel="Describe the issue"
+                  />
+                  <Text className="self-end font-madefor text-[11px]" style={{ color: muted }}>
+                    {description.trim().length < MIN_DESCRIPTION
+                      ? `${MIN_DESCRIPTION - description.trim().length} more characters`
+                      : `${description.length}/2000`}
+                  </Text>
+                </View>
+              </>
+            ) : null}
+
+            {step === 2 ? (
+              <>
+                <Heading
+                  title="Almost done"
+                  subtitle="Pick a visit date if you have one in mind, then check the details."
+                />
+
+                <SubHeading>Preferred visit date</SubHeading>
+                <DateStrip value={visitDate} onChange={setVisitDate} />
+
+                <SubHeading>Your details</SubHeading>
+                <DetailsCard
+                  project={project}
+                  altMobile={altMobile}
+                  onAltMobile={setAltMobile}
+                  altInvalid={altInvalid}
+                />
+
+                <SubHeading>Anything else? (optional)</SubHeading>
+                <TextInput
+                  value={remarks}
+                  onChangeText={setRemarks}
+                  placeholder="Best time to visit, gate pass, parking…"
+                  placeholderTextColor="rgba(73,54,48,0.4)"
+                  multiline
+                  maxLength={1000}
+                  className="min-h-[80px] rounded-[18px] border border-primary/10 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
+                  style={{ textAlignVertical: 'top' }}
+                  accessibilityLabel="Additional remarks"
+                />
+
+                <SubHeading>Summary</SubHeading>
+                <Summary
+                  category={category?.name ?? null}
+                  product={product?.name ?? null}
+                  component={component}
+                  description={description}
+                  media={media}
+                  visitDate={visitDate}
+                  onEdit={goTo}
+                />
+              </>
+            ) : null}
+          </Reanimated.View>
+
+          <View className="mt-6 flex-row items-center gap-3">
+            {step > 0 ? (
+              <Pressable
+                onPress={back}
+                accessibilityRole="button"
+                accessibilityLabel="Previous step"
+                className="h-[52px] w-[52px] items-center justify-center rounded-full border border-primary/15 bg-white active:opacity-70"
+              >
+                <Icon d={icons.chevronLeft} color={colors.primary} size={20} />
+              </Pressable>
+            ) : null}
+            <PrimaryButton
+              flex
+              label={step < 2 ? 'Continue' : 'Submit complaint'}
+              busy={submitting}
+              disabled={!canContinue}
+              onPress={() => (step < 2 ? goTo(step + 1) : submit())}
+            />
+          </View>
+          {!canContinue ? (
+            <Text className="mt-2 text-center font-madefor text-[12px]" style={{ color: muted }}>
+              {step === 0
+                ? 'Choose what the issue is about to continue'
+                : step === 1
+                  ? !hasPhoto
+                    ? 'Add at least one photo to continue'
+                    : 'Describe the issue in a sentence to continue'
+                  : 'Check the alternate mobile number'}
+            </Text>
+          ) : null}
+
+          <BrandMark />
+        </View>
+      </KeyboardAwareScrollView>
+    </View>
+  );
+}
+
+/* --------------------------------- Pieces --------------------------------- */
+
+function Progress({ step }: { step: number }) {
+  return (
+    <View className="mb-6 flex-row gap-1.5" accessibilityLabel={`Step ${step + 1} of 3`}>
+      {STEPS.map((s, i) => (
+        <Segment key={s} filled={i <= step} />
+      ))}
+    </View>
+  );
+}
+
+function Segment({ filled }: { filled: boolean }) {
+  const style = useAnimatedStyle(() => ({
+    width: withTiming(filled ? '100%' : '0%', { duration: 320 }),
+  }));
+  return (
+    <View className="h-1.5 flex-1 overflow-hidden rounded-full bg-primary/10">
+      <Reanimated.View
+        className="h-full rounded-full"
+        style={[{ backgroundColor: colors.secondary }, style]}
+      />
+    </View>
+  );
+}
+
+function Heading({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <View className="mb-5 px-1">
+      <Text className="font-sora-semibold text-[22px] tracking-[-0.5px] text-primary">{title}</Text>
+      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+        {subtitle}
+      </Text>
+    </View>
+  );
+}
+
+function SubHeading({ children }: { children: string }) {
+  return (
+    <Text className="mb-3 mt-7 px-1 font-sora-semibold text-[15px] text-primary">{children}</Text>
+  );
+}
+
+function Tile({
+  title,
+  hint,
+  icon,
+  selected,
+  onPress,
+}: {
+  title: string;
+  hint: string;
+  icon: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={() => {
+        void Haptics.selectionAsync();
+        onPress();
+      }}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      accessibilityLabel={`${title}, ${hint}`}
+      className="w-[48.5%] rounded-[22px] border-[1.5px] p-4"
+      style={[
+        selected ? undefined : cardShadow,
+        {
+          borderColor: selected ? colors.secondary : 'rgba(73,54,48,0.08)',
+          backgroundColor: selected ? '#FFF4EE' : '#FFFFFF',
+        },
+      ]}
+    >
+      <View className="flex-row items-start justify-between">
+        <View
+          className="h-11 w-11 items-center justify-center rounded-[14px]"
+          style={{ backgroundColor: selected ? colors.secondary : 'rgba(226,88,39,0.1)' }}
+        >
+          <Icon d={icon} color={selected ? '#FFFFFF' : colors.secondary} size={21} />
+        </View>
+        {selected ? (
+          <Reanimated.View
+            entering={ZoomIn.duration(180)}
+            style={{
+              width: 24,
+              height: 24,
+              borderRadius: 12,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: colors.secondary,
+            }}
+          >
+            <Icon d={cIcons.check} color="#FFFFFF" size={13} />
+          </Reanimated.View>
+        ) : null}
+      </View>
+      <Text
+        numberOfLines={2}
+        className="mt-3 font-sora-semibold text-[14px] leading-[18px] text-primary"
+      >
+        {title}
+      </Text>
+      <Text numberOfLines={1} className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+        {hint}
+      </Text>
+    </Pressable>
+  );
+}
+
+function ProjectPicker({
+  projects,
+  value,
+  onChange,
+}: {
+  projects: ComplaintProject[];
+  value: number | undefined;
+  onChange: (id: number) => void;
+}) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ gap: 8 }}
+      className="mb-5"
+    >
+      {projects.map((p) => {
+        const active = p.lead_id === value;
+        return (
+          <Pressable
+            key={p.lead_id}
+            onPress={() => onChange(p.lead_id)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: active }}
+            className={`rounded-full px-4 py-2.5 ${active ? 'bg-primary' : 'border border-primary/15 bg-white'}`}
+          >
+            <Text
+              className={`font-madefor-semibold text-[13px] ${active ? 'text-white' : 'text-primary'}`}
+            >
+              {p.project_name}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+/** Big photo area: two large buttons when empty, a grid once photos are added. */
+function PhotoArea({
+  media,
+  onChange,
+}: {
+  media: ComplaintMedia[];
+  onChange: (m: ComplaintMedia[]) => void;
+}) {
+  const add = async (camera: boolean) => {
+    if (camera) {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) return;
+    }
+    const opts: ImagePicker.ImagePickerOptions = {
+      mediaTypes: ['images', 'videos'],
+      quality: 0.8,
+      videoMaxDuration: 60,
+      ...(camera
+        ? {}
+        : { allowsMultipleSelection: true, selectionLimit: MAX_MEDIA - media.length }),
+    };
+    const res = camera
+      ? await ImagePicker.launchCameraAsync(opts)
+      : await ImagePicker.launchImageLibraryAsync(opts);
+    if (res.canceled) return;
+    onChange([...media, ...res.assets.map(pickedMedia)].slice(0, MAX_MEDIA));
+  };
+
+  if (!media.length) {
+    return (
+      <View className="rounded-[26px] border-[1.5px] border-dashed border-secondary/40 bg-[#FFF8F4] p-5">
+        <View className="items-center">
+          <View className="h-16 w-16 items-center justify-center rounded-full bg-secondary/15">
+            <Icon d={cIcons.camera} color={colors.secondary} size={28} />
+          </View>
+          <Text className="mt-3 font-sora-semibold text-[16px] text-primary">
+            Add photos or videos
+          </Text>
+          <Text className="mt-1 text-center font-madefor text-[13px]" style={{ color: muted }}>
+            {`At least 1 photo · up to ${MAX_MEDIA} files`}
+          </Text>
+        </View>
+        <View className="mt-5 flex-row gap-2.5">
+          <BigButton
+            icon={cIcons.camera}
+            label="Take photo"
+            primary
+            onPress={() => void add(true)}
+          />
+          <BigButton icon={cIcons.image} label="Gallery" onPress={() => void add(false)} />
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View>
+      <View className="flex-row flex-wrap gap-2.5">
+        {media.map((m, i) => (
+          <Reanimated.View
+            key={m.id}
+            entering={FadeIn.duration(200)}
+            style={{
+              width: '31.5%',
+              aspectRatio: 1,
+              borderRadius: 18,
+              overflow: 'hidden',
+              backgroundColor: 'rgba(73,54,48,0.1)',
+            }}
+          >
+            <Image source={m.source} contentFit="cover" style={{ flex: 1 }} accessible={false} />
+            {m.kind === 'video' ? (
+              <View className="absolute inset-0 items-center justify-center bg-black/30">
+                <Icon d={cIcons.play} color="#FFFFFF" size={24} />
+              </View>
+            ) : null}
+            {i === 0 ? (
+              <View className="absolute bottom-1.5 left-1.5 rounded-full bg-black/55 px-2 py-0.5">
+                <Text className="font-madefor-semibold text-[10px] text-white">Cover</Text>
+              </View>
+            ) : null}
+            <Pressable
+              onPress={() => onChange(media.filter((x) => x.id !== m.id))}
+              accessibilityRole="button"
+              accessibilityLabel="Remove"
+              hitSlop={6}
+              className="absolute right-1.5 top-1.5 h-7 w-7 items-center justify-center rounded-full bg-black/55"
+            >
+              <Icon d={cIcons.close} color="#FFFFFF" size={13} />
+            </Pressable>
+          </Reanimated.View>
+        ))}
+        {media.length < MAX_MEDIA ? (
+          <View style={{ width: '31.5%', aspectRatio: 1 }} className="gap-2">
+            <Pressable
+              onPress={() => void add(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Take photo"
+              className="flex-1 items-center justify-center rounded-[16px] bg-secondary active:opacity-85"
+            >
+              <Icon d={cIcons.camera} color="#FFFFFF" size={20} />
+            </Pressable>
+            <Pressable
+              onPress={() => void add(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Choose from gallery"
+              className="flex-1 items-center justify-center rounded-[16px] border-[1.5px] border-dashed border-primary/25 bg-white"
+            >
+              <Icon d={cIcons.image} color={colors.primary} size={20} />
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+      <Text className="mt-2 px-1 font-madefor text-[12px]" style={{ color: muted }}>
+        {`${media.length} of ${MAX_MEDIA} added`}
+      </Text>
+    </View>
+  );
+}
+
+function BigButton({
+  icon,
+  label,
+  onPress,
+  primary = false,
+}: {
+  icon: string;
+  label: string;
+  onPress: () => void;
+  primary?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      className={`min-h-[52px] flex-1 flex-row items-center justify-center gap-2 rounded-full active:opacity-85 ${
+        primary ? 'bg-secondary' : 'border border-primary/15 bg-white'
+      }`}
+    >
+      <Icon d={icon} color={primary ? '#FFFFFF' : colors.primary} size={18} />
+      <Text className={`font-sora-semibold text-[14px] ${primary ? 'text-white' : 'text-primary'}`}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** "No preference", then the next 14 days from tomorrow. */
+function DateStrip({
+  value,
+  onChange,
+}: {
+  value: string | null;
+  onChange: (v: string | null) => void;
+}) {
+  const days = Array.from({ length: 14 }, (_, i) => addDays(new Date(), i + 1));
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ gap: 8 }}
+    >
+      <Pressable
+        onPress={() => onChange(null)}
+        accessibilityRole="radio"
+        accessibilityState={{ selected: value === null }}
+        className="h-[78px] w-[78px] items-center justify-center rounded-[20px] border-[1.5px] px-2"
+        style={{
+          borderColor: value === null ? colors.primary : 'rgba(73,54,48,0.1)',
+          backgroundColor: value === null ? colors.primary : '#FFFFFF',
+        }}
+      >
+        <Text
+          className={`text-center font-madefor-semibold text-[12px] leading-[16px] ${value === null ? 'text-white' : 'text-primary'}`}
+        >
+          No preference
+        </Text>
+      </Pressable>
+      {days.map((d) => {
+        const key = format(d, 'yyyy-MM-dd');
+        const active = key === value;
+        const sunday = d.getDay() === 0;
+        return (
+          <Pressable
+            key={key}
+            onPress={() => onChange(active ? null : key)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={format(d, 'EEEE d MMMM')}
+            className="h-[78px] w-[60px] items-center justify-center rounded-[20px] border-[1.5px]"
+            style={{
+              borderColor: active ? colors.secondary : 'rgba(73,54,48,0.1)',
+              backgroundColor: active ? colors.secondary : '#FFFFFF',
+              opacity: sunday && !active ? 0.5 : 1,
+            }}
+          >
+            <Text
+              className={`font-madefor-medium text-[11px] uppercase ${active ? 'text-white/80' : 'text-primary/55'}`}
+            >
+              {format(d, 'EEE')}
+            </Text>
+            <Text
+              className={`font-sora-semibold text-[21px] ${active ? 'text-white' : 'text-primary'}`}
+            >
+              {format(d, 'd')}
+            </Text>
+            <Text
+              className={`font-madefor text-[10px] ${active ? 'text-white/80' : 'text-primary/55'}`}
+            >
+              {format(d, 'MMM')}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+/** Contact details from the CRM, with the editable alternate number. */
+function DetailsCard({
+  project,
+  altMobile,
+  onAltMobile,
+  altInvalid,
+}: {
+  project: ComplaintProject;
+  altMobile: string;
+  onAltMobile: (v: string) => void;
+  altInvalid: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View
+      className="overflow-hidden rounded-[22px] border border-primary/10 bg-white"
+      style={cardShadow}
+    >
+      <View className="p-4">
+        <Row
+          icon={cIcons.user}
+          title={project.client_name}
+          sub={`${project.project_name} · ${project.lead_code}`}
+        />
+        <Row icon={gi.phone} title={project.mobile} sub={project.email} />
+        <Row icon={gi.pin} title={project.site_address} />
+        {open ? (
+          <View className="mb-1 flex-row gap-3 rounded-[14px] bg-primary/[0.04] p-3">
+            <Mini label="Usable handover" value={formatDay(project.usable_handover)} />
+            <Mini label="Final handover" value={formatDay(project.final_handover)} />
+          </View>
+        ) : null}
+        <Pressable
+          onPress={() => setOpen((o) => !o)}
+          accessibilityRole="button"
+          className="mt-1 flex-row items-center gap-1 self-start"
+        >
+          <Text className="font-madefor-semibold text-[12px] text-secondary">
+            {open ? 'Show less' : 'Handover dates'}
+          </Text>
+          <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+            <Icon d={gi.chevronDown} color={colors.secondary} size={14} />
+          </View>
+        </Pressable>
+      </View>
+      <View className="border-t border-primary/10 bg-[#FCFAF8] p-4">
+        <Text className="mb-2 font-madefor-medium text-[12px]" style={{ color: muted }}>
+          Alternate mobile for the visit (optional)
+        </Text>
+        <TextInput
+          value={altMobile}
+          onChangeText={onAltMobile}
+          placeholder="e.g. 98200 12345"
+          placeholderTextColor="rgba(73,54,48,0.4)"
+          keyboardType="phone-pad"
+          maxLength={16}
+          className="min-h-12 rounded-[14px] border bg-white px-4 font-madefor text-[15px] text-primary"
+          style={{ borderColor: altInvalid ? '#DC2626' : 'rgba(73,54,48,0.15)' }}
+          accessibilityLabel="Alternate mobile"
+        />
+        {altInvalid ? (
+          <Text className="mt-1.5 font-madefor text-[12px]" style={{ color: '#B91C1C' }}>
+            Enter a valid 10-digit number.
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function Row({ icon, title, sub }: { icon: string; title: string; sub?: string }) {
+  return (
+    <View className="mb-3 flex-row items-start gap-3">
+      <View className="mt-0.5 h-8 w-8 items-center justify-center rounded-full bg-primary/[0.06]">
+        <Icon d={icon} color={colors.primary} size={15} />
+      </View>
+      <View className="flex-1">
+        <Text className="font-madefor-semibold text-[14px] leading-[19px] text-primary">
+          {title}
+        </Text>
+        {sub ? (
+          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+            {sub}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function Mini({ label, value }: { label: string; value: string | null }) {
+  return (
+    <View className="flex-1">
+      <Text className="font-madefor text-[11px]" style={{ color: muted }}>
+        {label}
+      </Text>
+      <Text className="mt-0.5 font-madefor-semibold text-[13px] text-primary">{value ?? '—'}</Text>
+    </View>
+  );
+}
+
+function Summary({
+  category,
+  product,
+  component,
+  description,
+  media,
+  visitDate,
+  onEdit,
+}: {
+  category: string | null;
+  product: string | null;
+  component: Component | null;
+  description: string;
+  media: ComplaintMedia[];
+  visitDate: string | null;
+  onEdit: (step: number) => void;
+}) {
+  return (
+    <View className="rounded-[22px] border border-primary/10 bg-white p-4" style={cardShadow}>
+      <SummaryRow
+        label="Issue"
+        value={[category, [product, component].filter(Boolean).join(' · ')]
+          .filter(Boolean)
+          .join('\n')}
+        onEdit={() => onEdit(0)}
+      />
+      <SummaryRow label="Description" value={description.trim()} onEdit={() => onEdit(1)}>
+        <View className="mt-2.5 flex-row gap-1.5">
+          {media.map((m) => (
+            <View key={m.id} className="h-11 w-11 overflow-hidden rounded-[10px] bg-primary/10">
+              <Image source={m.source} contentFit="cover" style={{ flex: 1 }} accessible={false} />
+            </View>
+          ))}
+        </View>
+      </SummaryRow>
+      <SummaryRow
+        label="Preferred visit"
+        value={visitDate ? format(parseISO(visitDate), 'EEEE, d MMM') : 'No preference'}
+        last
+      />
+    </View>
+  );
+}
+
+function SummaryRow({
+  label,
+  value,
+  onEdit,
+  last = false,
+  children,
+}: {
+  label: string;
+  value: string;
+  onEdit?: () => void;
+  last?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <View className={last ? '' : 'mb-3.5 border-b border-primary/[0.07] pb-3.5'}>
+      <View className="flex-row items-center justify-between">
+        <Text
+          className="font-madefor-medium text-[11px] uppercase tracking-[1px]"
+          style={{ color: muted }}
+        >
+          {label}
+        </Text>
+        {onEdit ? (
+          <Pressable
+            onPress={onEdit}
+            accessibilityRole="button"
+            accessibilityLabel={`Edit ${label}`}
+            hitSlop={8}
+            className="flex-row items-center gap-1"
+          >
+            <Icon d={gi.edit} color={colors.secondary} size={13} />
+            <Text className="font-madefor-semibold text-[12px] text-secondary">Edit</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <Text
+        numberOfLines={4}
+        className="mt-1 font-madefor-medium text-[14px] leading-[20px] text-primary"
+      >
+        {value}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+/* --------------------------------- Success -------------------------------- */
+
+const NEXT_STEPS = [
+  { icon: cIcons.doc, title: 'Our team reviews it', sub: 'Usually within one working day' },
+  {
+    icon: cIcons.calendar,
+    title: 'We plan a visit if needed',
+    sub: 'You’ll be told the date, and any charges first',
+  },
+  { icon: cIcons.check, title: 'We fix it and check with you', sub: 'Track every step in the app' },
+];
+
+function Submitted({ id }: { id: number }) {
+  const insets = useSafeAreaInsets();
+  const { complaint } = useComplaint(id);
+
+  return (
+    <View
+      className="flex-1 px-6"
+      style={{
+        backgroundColor: colors.background,
+        paddingTop: insets.top + 40,
+        paddingBottom: insets.bottom + 24,
+      }}
+    >
+      <View className="mx-auto w-full max-w-[520px] flex-1">
+        <View className="items-center">
+          <Reanimated.View
+            entering={ZoomIn.springify().damping(12)}
+            style={{
+              width: 96,
+              height: 96,
+              borderRadius: 48,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: '#DCFCE7',
+            }}
+          >
+            <View className="h-16 w-16 items-center justify-center rounded-full bg-[#22C55E]">
+              <Icon d={cIcons.check} color="#FFFFFF" size={32} />
+            </View>
+          </Reanimated.View>
+          <Text className="mt-6 text-center font-sora-semibold text-[24px] tracking-[-0.6px] text-primary">
+            Complaint registered
+          </Text>
+          {complaint ? (
+            <View className="mt-3 rounded-full bg-primary/[0.07] px-4 py-1.5">
+              <Text className="font-sora-semibold text-[14px] tracking-[0.5px] text-primary">
+                {complaint.code}
+              </Text>
+            </View>
+          ) : null}
+          <Text
+            className="mt-3 text-center font-madefor text-[14px] leading-[21px]"
+            style={{ color: body }}
+          >
+            We’ve received your complaint and will notify you at every update.
+          </Text>
+        </View>
+
+        <Reanimated.View
+          entering={FadeIn.delay(250).duration(300)}
+          style={[
+            cardShadow,
+            {
+              marginTop: 32,
+              borderRadius: 24,
+              borderWidth: 1,
+              borderColor: 'rgba(73,54,48,0.1)',
+              backgroundColor: '#FFFFFF',
+              padding: 20,
+            },
+          ]}
+        >
+          <Text
+            className="mb-4 font-madefor-medium text-[12px] uppercase tracking-[1px]"
+            style={{ color: muted }}
+          >
+            What happens next
+          </Text>
+          {NEXT_STEPS.map((n, i) => (
+            <View
+              key={n.title}
+              className={`flex-row gap-3.5 ${i < NEXT_STEPS.length - 1 ? 'mb-4' : ''}`}
+            >
+              <View className="h-9 w-9 items-center justify-center rounded-full bg-secondary/10">
+                <Icon d={n.icon} color={colors.secondary} size={17} />
+              </View>
+              <View className="flex-1">
+                <Text className="font-sora-semibold text-[14px] text-primary">{n.title}</Text>
+                <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+                  {n.sub}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </Reanimated.View>
+
+        <View className="mt-auto gap-3 pt-8">
+          <View className="flex-row">
+            <PrimaryButton
+              flex
+              label="Track my complaint"
+              onPress={() =>
+                router.replace({ pathname: '/home/complaints/[id]', params: { id: String(id) } })
+              }
+            />
+          </View>
+          <Pressable
+            onPress={() => router.dismissTo('/home')}
+            accessibilityRole="button"
+            className="min-h-[52px] items-center justify-center rounded-full border border-primary/15 active:opacity-70"
+          >
+            <Text className="font-sora-semibold text-[15px] text-primary">Back to home</Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
+}

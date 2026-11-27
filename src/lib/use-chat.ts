@@ -19,6 +19,8 @@ import {
   chatThreads,
   demoReplies,
 } from '@/lib/chat-mock';
+import { setActiveChat } from '@/lib/push';
+import type { VoiceRecording } from '@/lib/voice';
 
 // The conversation screen's data: a live controller backed by the chat API,
 // and a demo controller (sample data, simulated replies) for the demo build.
@@ -36,13 +38,12 @@ export interface ChatController {
   loadOlder: () => void;
   sendText: (text: string, replyTo?: string) => void;
   sendFile: (file: OutgoingFile, kind: 'photo' | 'document', replyTo?: string) => void;
-  sendVoice: (seconds: number, replyTo?: string) => void;
+  sendVoice: (recording: VoiceRecording, replyTo?: string) => void;
   remove: (message: ChatMessage) => void;
   react: (message: ChatMessage, emoji: string) => void;
   onTyping: () => void;
   /** Called when a team reply arrives (the screen counts them while scrolled up). */
   onIncoming: (listener: () => void) => () => void;
-  voiceSupported: boolean;
 }
 
 const WORKING_HOURS = 'The team usually replies between 10 AM and 7 PM';
@@ -138,14 +139,19 @@ export function useLiveChat(leadId: number): ChatController {
     void load();
   }, [load]);
 
-  // Poll while the chat is on screen and the app is in the foreground.
+  // Poll while the chat is on screen and the app is in the foreground. Pushes
+  // for this chat show no banner meanwhile; the message appears in the list.
   useFocusEffect(
     useCallback(() => {
+      setActiveChat(leadId);
       const timer = setInterval(() => {
         if (AppState.currentState === 'active') void poll();
       }, POLL_MS);
-      return () => clearInterval(timer);
-    }, [poll]),
+      return () => {
+        clearInterval(timer);
+        setActiveChat(null);
+      };
+    }, [poll, leadId]),
   );
 
   const loadOlder = useCallback(async () => {
@@ -229,6 +235,34 @@ export function useLiveChat(leadId: number): ChatController {
     [path, submit],
   );
 
+  const sendVoice = useCallback(
+    (rec: VoiceRecording, replyTo?: string) =>
+      void submit(
+        { ...draftBase(replyTo), kind: 'voice', seconds: rec.seconds, fileUrl: rec.uri },
+        async () => {
+          const form = new FormData();
+          form.append('file', {
+            uri: rec.uri,
+            name: `voice-note-${Date.now()}.m4a`,
+            type: 'audio/mp4',
+          } as unknown as Blob);
+          form.append(
+            'data',
+            JSON.stringify({
+              duration_sec: rec.seconds,
+              ...(replyTo ? { reply_to_id: Number(replyTo) } : {}),
+            }),
+          );
+          const { data } = await apiClient.post<{ data: ApiMessage }>(`${path}/messages`, form, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+            timeout: 120_000,
+          });
+          return data.data;
+        },
+      ),
+    [path, submit],
+  );
+
   const remove = useCallback(
     (message: ChatMessage) => {
       setMessages((prev) =>
@@ -303,12 +337,11 @@ export function useLiveChat(leadId: number): ChatController {
     loadOlder: () => void loadOlder(),
     sendText,
     sendFile,
-    sendVoice: () => undefined,
+    sendVoice,
     remove,
     react,
     onTyping,
     onIncoming,
-    voiceSupported: false,
   };
 }
 
@@ -407,7 +440,9 @@ export function useDemoChat(projectId: number): ChatController {
             },
         replyTo,
       ),
-    sendVoice: (seconds, replyTo) => send({ kind: 'voice', seconds }, replyTo),
+    // The demo keeps the recording on the phone, so it plays back for real.
+    sendVoice: (rec, replyTo) =>
+      send({ kind: 'voice', seconds: rec.seconds, fileUrl: rec.uri }, replyTo),
     remove: (message) => update(message.id, { deleted: true }),
     react: (message, emoji) =>
       setThread((t) => ({
@@ -428,7 +463,6 @@ export function useDemoChat(projectId: number): ChatController {
       })),
     onTyping: () => undefined,
     onIncoming,
-    voiceSupported: true,
   };
 }
 

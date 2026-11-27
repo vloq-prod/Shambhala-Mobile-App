@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { apiClient } from '@/lib/apiClient';
-import type { ChatMember, ChatMessage, ChatRole, Delivery } from '@/lib/chat-mock';
+import type { AutoKind, ChatMember, ChatMessage, ChatRole, Delivery } from '@/lib/chat-mock';
 import { IS_DEMO } from '@/lib/demo';
 import { useAppSelector } from '@/store';
 
@@ -32,7 +32,10 @@ export interface ApiMessage {
   text: string | null;
   file: { url: string; name: string | null; size: number | null; mime: string | null } | null;
   duration_sec: number | null;
-  auto: { kind: 'STAGE' | 'VISIT' | 'DISPATCH' | 'PAYMENT'; title: string | null } | null;
+  auto: {
+    kind: 'STAGE' | 'VISIT' | 'DISPATCH' | 'PAYMENT' | 'COMPLAINT';
+    title: string | null;
+  } | null;
   reply_to_id: number | null;
   deleted: boolean;
   reactions: { emoji: string; count: number; mine: boolean }[];
@@ -97,7 +100,7 @@ export function toUiMessage(m: ApiMessage): ChatMessage {
       return {
         ...base,
         kind: 'auto',
-        auto: (m.auto?.kind.toLowerCase() ?? 'stage') as 'stage' | 'visit' | 'dispatch' | 'payment',
+        auto: (m.auto?.kind.toLowerCase() ?? 'stage') as AutoKind,
         title: m.auto?.title ?? 'Project update',
         body: m.text ?? '',
       };

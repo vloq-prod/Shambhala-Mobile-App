@@ -19,7 +19,7 @@ export interface ChatMember {
 /** Sent -> delivered -> read, for the client's own messages. */
 export type Delivery = 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
 
-export type AutoKind = 'stage' | 'visit' | 'dispatch' | 'payment';
+export type AutoKind = 'stage' | 'visit' | 'dispatch' | 'payment' | 'complaint';
 
 interface Base {
   id: string;
