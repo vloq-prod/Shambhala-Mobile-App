@@ -87,3 +87,4 @@ The initial native identifiers are `com.furnixcrm.app`. Confirm ownership of the
 NativeWind is configured through `babel.config.js`, `metro.config.js`, `tailwind.config.js`, and `src/global.css`. Restart Metro with `bun run start --clear` after changing Babel or Metro configuration.
 
 The design tokens are primary `#493630`, secondary `#E25827`, and white foreground text. Use `bg-primary`, `bg-secondary`, and `text-foreground`. Sora and Wix Madefor Text font files are bundled locally via Expo Google Fonts and loaded before the splash screen hides. Use `font-sora`, `font-sora-medium`, `font-sora-semibold`, `font-sora-bold`, or the corresponding `font-madefor*` classes. `font-madefor-italic` is also available. Prefer explicit font-family classes rather than synthetic font weights. Native components can use `fonts` and `colors` from `src/constants/theme.ts`.
+# Shambhala-Mobile-App
