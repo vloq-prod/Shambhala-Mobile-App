@@ -47,6 +47,12 @@ export interface BookingConfirmation {
   documents: TrackerDocument[];
 }
 
+export interface FinalMeasurementSummary {
+  completed_at: string | null;
+  notes: string | null;
+  documents: TrackerDocument[];
+}
+
 export type StageKey =
   | 'BOOKING'
   | 'FINAL_MEASUREMENT'
@@ -124,6 +130,7 @@ export interface ProjectTrackerData {
   current: CurrentStage | null;
   stages: TrackerStage[];
   booking: BookingConfirmation | null;
+  final_measurement?: FinalMeasurementSummary | null;
   latest_update: TrackerUpdate | null;
 }
 

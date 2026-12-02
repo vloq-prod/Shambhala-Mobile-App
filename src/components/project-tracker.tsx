@@ -9,6 +9,7 @@ import { colors } from '@/constants/theme';
 import {
   type BookingConfirmation,
   type CurrentStage,
+  type FinalMeasurementSummary,
   formatINR,
   type ProjectTrackerData,
   type StageStatus,
@@ -95,9 +96,11 @@ function Card({ children, className = '' }: PropsWithChildren<{ className?: stri
 export function ProjectTracker({
   data,
   onOpenUpdates,
+  onOpenStage,
 }: {
   data: ProjectTrackerData;
   onOpenUpdates: () => void;
+  onOpenStage?: (stageKey: 'BOOKING' | 'FINAL_MEASUREMENT') => void;
 }) {
   const { current, project } = data;
   return (
@@ -113,16 +116,24 @@ export function ProjectTracker({
 
       <SectionHeading>Project journey</SectionHeading>
       <Card className="px-[18px] pb-1.5">
-        {data.stages.map((stage, index) => (
-          <Milestone
-            key={stage.key}
-            stage={stage}
-            current={stage.key === current?.key}
-            last={index === data.stages.length - 1}
-          >
-            {stage.key === 'BOOKING' && data.booking ? <BookingSummary booking={data.booking} /> : null}
-          </Milestone>
-        ))}
+        {data.stages.map((stage, index) => {
+          const onPress =
+            stage.key === 'BOOKING' && data.booking && onOpenStage
+              ? () => onOpenStage('BOOKING')
+              : stage.key === 'FINAL_MEASUREMENT' && data.final_measurement && onOpenStage
+                ? () => onOpenStage('FINAL_MEASUREMENT')
+                : undefined;
+
+          return (
+            <Milestone
+              key={stage.key}
+              stage={stage}
+              current={stage.key === current?.key}
+              last={index === data.stages.length - 1}
+              onPress={onPress}
+            />
+          );
+        })}
       </Card>
 
       <SectionHeading>Latest update</SectionHeading>
@@ -465,8 +476,13 @@ function Milestone({
   stage,
   current,
   last,
-  children,
-}: PropsWithChildren<{ stage: TrackerStage; current: boolean; last: boolean }>) {
+  onPress,
+}: {
+  stage: TrackerStage;
+  current: boolean;
+  last: boolean;
+  onPress?: () => void;
+}) {
   const done = stage.status === 'COMPLETED';
   const meta = statusMeta[stage.status];
   const caption = done
@@ -482,8 +498,28 @@ function Milestone({
       : meta.fg
     : muted;
 
+  const content = (
+    <View className="flex-row items-center justify-between gap-3">
+      <View className="flex-1">
+        <Text
+          className="font-sora-semibold text-[15px] leading-7"
+          style={{ color: !done && !current ? muted : colors.primary }}
+        >
+          {stage.name}
+        </Text>
+        <Text
+          className={`text-[13px] leading-[18px] ${current ? 'font-madefor-semibold' : 'font-madefor'}`}
+          style={{ color: captionColor }}
+        >
+          {caption}
+        </Text>
+      </View>
+      {onPress ? <Icon d={icons.chevronRight} color={muted} size={16} /> : null}
+    </View>
+  );
+
   return (
-    <View className="flex-row" accessible accessibilityLabel={`${stage.name}. ${caption}`}>
+    <View className="flex-row" accessible={!onPress} accessibilityLabel={`${stage.name}. ${caption}`}>
       <View className="w-7 items-center">
         {done ? (
           <View className="h-7 w-7 items-center justify-center rounded-full" style={{ backgroundColor: '#16A34A' }}>
@@ -510,52 +546,100 @@ function Milestone({
       </View>
 
       <View className={`ml-3.5 flex-1 ${last ? 'pb-4' : 'pb-[22px]'}`}>
-        <Text
-          className="font-sora-semibold text-[15px] leading-7"
-          style={{ color: !done && !current ? muted : colors.primary }}
-        >
-          {stage.name}
-        </Text>
-        <Text
-          className={`text-[13px] leading-[18px] ${current ? 'font-madefor-semibold' : 'font-madefor'}`}
-          style={{ color: captionColor }}
-        >
-          {caption}
-        </Text>
-        {children ? <View className="mt-2.5">{children}</View> : null}
+        {onPress ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${stage.name}. ${caption}. View details`}
+            onPress={onPress}
+            className="active:opacity-60"
+          >
+            {content}
+          </Pressable>
+        ) : (
+          content
+        )}
       </View>
     </View>
   );
 }
 
-function BookingSummary({ booking }: { booking: BookingConfirmation }) {
+export function BookingDetailsBody({ booking }: { booking: BookingConfirmation }) {
   const mrp = booking.mrp_value;
   const total = booking.total_booking_value;
   const savings = mrp !== null && total !== null && mrp > total ? mrp - total : 0;
+  const confirmedDay = booking.confirmed_at ? formatDay(booking.confirmed_at) : null;
 
   return (
-    <View className="gap-1.5 rounded-[14px] border border-primary/10 p-3">
-      {savings > 0 && mrp ? (
-        <Row label="MRP value" value={formatINR(mrp)} struck />
-      ) : null}
-      <Row label="Total booking value" value={total !== null ? formatINR(total) : '—'} strong />
-      <Row
-        label="Advance received"
-        value={booking.advance_received !== null ? formatINR(booking.advance_received) : '—'}
-        color="#15803D"
-      />
-      {savings > 0 && mrp ? (
-        <Text className="font-madefor-semibold text-[12px]" style={{ color: '#15803D' }}>
-          {`You save ${formatINR(savings)} (${Math.round((savings / mrp) * 100)}%)`}
-        </Text>
-      ) : null}
+    <View className="gap-4">
+      <Card className="gap-2 p-[18px]">
+        {confirmedDay ? <Row label="Confirmed on" value={confirmedDay} /> : null}
+        {savings > 0 && mrp ? (
+          <Row label="MRP value" value={formatINR(mrp)} struck />
+        ) : null}
+        <Row label="Total booking value" value={total !== null ? formatINR(total) : '—'} strong />
+        <Row
+          label="Advance received"
+          value={booking.advance_received !== null ? formatINR(booking.advance_received) : '—'}
+          color="#15803D"
+        />
+        {savings > 0 && mrp ? (
+          <Text className="pt-0.5 font-madefor-semibold text-[12px]" style={{ color: '#15803D' }}>
+            {`You save ${formatINR(savings)} (${Math.round((savings / mrp) * 100)}%)`}
+          </Text>
+        ) : null}
+      </Card>
+
       {booking.documents.length > 0 ? (
-        <View className="mt-1.5 border-t border-primary/5 pt-1">
-          {booking.documents.map((doc) => (
-            <DocumentRow key={doc.id} document={doc} />
-          ))}
+        <View>
+          <SectionHeading>Documents</SectionHeading>
+          <Card className="px-[18px] py-1.5">
+            {booking.documents.map((doc) => (
+              <DocumentRow key={doc.id} document={doc} />
+            ))}
+          </Card>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+export function FinalMeasurementDetailsBody({ fm }: { fm: FinalMeasurementSummary }) {
+  const completedDay = fm.completed_at ? formatDay(fm.completed_at) : null;
+
+  return (
+    <View className="gap-4">
+      {completedDay || fm.notes ? (
+        <Card className="gap-2.5 p-[18px]">
+          {completedDay ? <Row label="Completed on" value={completedDay} /> : null}
+          {fm.notes ? (
+            <View className={completedDay ? 'border-t border-primary/5 pt-2.5' : ''}>
+              <Text className="mb-1 font-madefor-medium text-[12px]" style={{ color: muted }}>
+                Measurement notes
+              </Text>
+              <Text className="font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+                {fm.notes}
+              </Text>
+            </View>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {fm.documents.length > 0 ? (
+        <View>
+          <SectionHeading>Documents &amp; site photos</SectionHeading>
+          <Card className="px-[18px] py-1.5">
+            {fm.documents.map((doc) => (
+              <DocumentRow key={doc.id} document={doc} />
+            ))}
+          </Card>
+        </View>
+      ) : (
+        <Card className="p-[18px]">
+          <Text className="font-madefor text-[14px] leading-[20px]" style={{ color: muted }}>
+            No measurement documents or site photos uploaded yet.
+          </Text>
+        </Card>
+      )}
     </View>
   );
 }

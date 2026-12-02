@@ -4,7 +4,13 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
-import { MilestoneRow, ProjectTracker, UpdateBody } from '@/components/project-tracker';
+import {
+  BookingDetailsBody,
+  FinalMeasurementDetailsBody,
+  MilestoneRow,
+  ProjectTracker,
+  UpdateBody,
+} from '@/components/project-tracker';
 import { BrandMark, Chip, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import {
@@ -210,6 +216,11 @@ export function ProjectTrackerScreen({
             onOpenUpdates={() =>
               router.push({ pathname: '/project/updates/[leadId]', params: { leadId: String(leadId) } })
             }
+            onOpenStage={(stageKey) => {
+              const pathname =
+                stageKey === 'BOOKING' ? '/project/booking/[leadId]' : '/project/final-measurement/[leadId]';
+              router.push({ pathname, params: { leadId: String(leadId) } });
+            }}
           />
         ) : (
           <LoadState
@@ -221,6 +232,111 @@ export function ProjectTrackerScreen({
         )}
       </ScrollView>
     </View>
+  );
+}
+
+function StageDetailShell({
+  leadId,
+  title,
+  onBack,
+  renderBody,
+}: {
+  leadId: number | undefined;
+  title: string;
+  onBack: () => void;
+  renderBody: (data: NonNullable<ReturnType<typeof useProjectTracker>['data']>) => React.ReactNode;
+}) {
+  const padding = useTabScreenPadding();
+  const tracker = useProjectTracker(leadId);
+  const project = tracker.data?.project;
+
+  return (
+    <View className="flex-1" style={{ backgroundColor: canvas }}>
+      <ScrollView
+        {...tabScrollProps}
+        contentContainerStyle={{ ...padding, paddingHorizontal: 16, flexGrow: 1 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={tracker.isRefetching}
+            onRefresh={() => void tracker.refetch()}
+            tintColor={colors.secondary}
+          />
+        }
+      >
+        <BackButton label="Back to project" onPress={onBack} />
+        <Text className="mt-3 font-sora-semibold text-[24px] tracking-[-0.8px] text-primary">
+          {title}
+          <Text className="text-secondary">.</Text>
+        </Text>
+        <Text className="mb-4 mt-1 font-madefor text-[14px] text-primary/60">
+          {project ? `${project.name} · ${project.lead_code}` : 'Project details'}
+        </Text>
+
+        {tracker.data ? (
+          <>
+            {renderBody(tracker.data)}
+            <BrandMark />
+          </>
+        ) : (
+          <LoadState
+            pending={tracker.isPending}
+            error={tracker.isError}
+            errorText="Couldn’t load details."
+            onRetry={() => void tracker.refetch()}
+          />
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Dedicated Booking confirmation details screen. */
+export function BookingDetailsScreen({ leadId, onBack }: { leadId: number | undefined; onBack: () => void }) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      title="Booking confirmed"
+      onBack={onBack}
+      renderBody={(data) =>
+        data.booking ? (
+          <BookingDetailsBody booking={data.booking} />
+        ) : (
+          <View className="rounded-[20px] bg-white p-[18px]" style={cardShadow}>
+            <Text className="font-madefor text-[14px] text-primary/60">
+              Booking details are not available yet.
+            </Text>
+          </View>
+        )
+      }
+    />
+  );
+}
+
+/** Dedicated Final measurement details screen. */
+export function FinalMeasurementDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      title="Final measurement"
+      onBack={onBack}
+      renderBody={(data) =>
+        data.final_measurement ? (
+          <FinalMeasurementDetailsBody fm={data.final_measurement} />
+        ) : (
+          <View className="rounded-[20px] bg-white p-[18px]" style={cardShadow}>
+            <Text className="font-madefor text-[14px] text-primary/60">
+              Final measurement details are not available yet.
+            </Text>
+          </View>
+        )
+      }
+    />
   );
 }
 

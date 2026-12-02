@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
@@ -13,7 +12,7 @@ import { IS_DEMO } from '@/lib/demo';
 import { useAppSelector } from '@/store';
 
 // Push notifications for signed-in clients: new team messages and project
-// updates in their chat. The backend sends them through Expo's push service.
+// updates in their chat. The backend sends them directly via Firebase FCM.
 
 const PUSH_PATH = '/furnixcrm-mobile-app/client/chats/push-token';
 const CHANNEL_ID = 'chat';
@@ -87,9 +86,9 @@ export async function registerClientPush() {
     if (status !== 'granted') ({ status } = await Notifications.requestPermissionsAsync());
     if (status !== 'granted') return;
 
-    const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-    const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
-    if (token === registeredToken) return;
+    const { data: token } = await Notifications.getDevicePushTokenAsync();
+    console.log('[FCM] Device push token:', token);
+    if (typeof token !== 'string' || !token || token === registeredToken) return;
     await apiClient.post(PUSH_PATH, { token, platform: Platform.OS });
     registeredToken = token;
   } catch (error) {
