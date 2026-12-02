@@ -25,7 +25,8 @@ import Svg, { Defs, G, Path, Pattern, Rect } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { Glass } from '@/components/glass';
-import { openLink } from '@/components/project-tracker';
+import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
+import { UniversalImageViewer } from '@/components/file-viewer/UniversalImageViewer';
 import { Icon } from '@/components/project-ui';
 import { projectPhoto } from '@/constants/dashboard-images';
 import { colors } from '@/constants/theme';
@@ -599,30 +600,7 @@ export function MessageBubble({
               ) : null}
             </Pressable>
           ) : message.kind === 'document' ? (
-            <Pressable
-              onPress={message.fileUrl ? () => openLink(message.fileUrl!) : undefined}
-              accessibilityRole={message.fileUrl ? 'link' : undefined}
-              accessibilityLabel={`Open ${message.name}`}
-              className={`flex-row items-center gap-3 rounded-[10px] px-2.5 py-2.5 ${own ? 'bg-black/[0.05]' : 'bg-primary/[0.05]'}`}
-              style={{ width: 230 }}
-            >
-              <View
-                className="h-10 w-9 items-center justify-center rounded-md"
-                style={{ backgroundColor: '#E5484D' }}
-              >
-                <Text className="font-sora-bold text-[9px] text-white">PDF</Text>
-              </View>
-              <View className="flex-1">
-                <Text numberOfLines={1} className="font-madefor-semibold text-[14px] text-primary">
-                  {message.name}
-                </Text>
-                <Text className="font-madefor text-[11px] text-primary/60">
-                  {[message.pages ? `${message.pages} pages` : null, message.size]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
-              </View>
-            </Pressable>
+            <ChatDocumentCard message={message} own={own} />
           ) : (
             <VoiceNote
               id={message.id}
@@ -1040,6 +1018,56 @@ export function AttachOption({
   );
 }
 
+function ChatDocumentCard({
+  message,
+  own,
+}: {
+  message: Extract<ChatMessage, { kind: 'document' }>;
+  own: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <Pressable
+        onPress={message.fileUrl ? () => setOpen(true) : undefined}
+        accessibilityRole={message.fileUrl ? 'button' : undefined}
+        accessibilityLabel={`Open ${message.name}`}
+        className={`flex-row items-center gap-3 rounded-[10px] px-2.5 py-2.5 ${own ? 'bg-black/[0.05]' : 'bg-primary/[0.05]'}`}
+        style={{ width: 230 }}
+      >
+        <View
+          className="h-10 w-9 items-center justify-center rounded-md"
+          style={{ backgroundColor: '#E5484D' }}
+        >
+          <Text className="font-sora-bold text-[9px] text-white">DOC</Text>
+        </View>
+        <View className="flex-1">
+          <Text numberOfLines={1} className="font-madefor-semibold text-[14px] text-primary">
+            {message.name}
+          </Text>
+          <Text className="font-madefor text-[11px] text-primary/60">
+            {[message.pages ? `${message.pages} pages` : null, message.size]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        </View>
+      </Pressable>
+      {message.fileUrl ? (
+        <UniversalDocumentViewer
+          visible={open}
+          file={{
+            name: message.name,
+            url: message.fileUrl,
+            size: message.size,
+          }}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+
 export function PhotoViewer({
   source,
   onClose,
@@ -1047,37 +1075,20 @@ export function PhotoViewer({
   source: ChatMessage | null;
   onClose: () => void;
 }) {
-  const insets = useSafeAreaInsets();
   const photo = source && source.kind === 'photo' ? source : null;
+  const uri =
+    photo && typeof photo.image === 'object' && 'uri' in photo.image
+      ? photo.image.uri
+      : typeof photo?.image === 'string'
+        ? photo.image
+        : null;
+
   return (
-    <Modal
-      visible={!!photo}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      statusBarTranslucent
-    >
-      <View className="flex-1 bg-black">
-        {photo ? <Image source={photo.image} contentFit="contain" style={{ flex: 1 }} /> : null}
-        {photo?.caption ? (
-          <Text
-            className="absolute left-0 right-0 px-6 text-center font-madefor text-[15px] text-white"
-            style={{ bottom: insets.bottom + 24 }}
-          >
-            {photo.caption}
-          </Text>
-        ) : null}
-        <Pressable
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="Close photo"
-          className="absolute right-4 h-11 w-11 items-center justify-center rounded-full bg-white/15"
-          style={{ top: insets.top + 8 }}
-        >
-          <Icon d={chatIcons.close} color="#FFFFFF" size={20} />
-        </Pressable>
-      </View>
-    </Modal>
+    <UniversalImageViewer
+      visible={Boolean(photo && uri)}
+      images={uri ? [{ uri, caption: photo?.caption }] : []}
+      onClose={onClose}
+    />
   );
 }
 

@@ -1,9 +1,11 @@
 import { format, parseISO } from 'date-fns';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
-import type { PropsWithChildren } from 'react';
+import { useState, type PropsWithChildren } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
+import { UniversalImageViewer } from '@/components/file-viewer/UniversalImageViewer';
 import { BrandMark, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import {
@@ -678,24 +680,46 @@ function Row({
 const kindLabels: Record<TrackerDocument['kind'], string> = { pdf: 'PDF', image: 'Image', video: 'Video', other: 'File' };
 
 function DocumentRow({ document }: { document: TrackerDocument }) {
+  const [open, setOpen] = useState(false);
+  const isImage = document.kind === 'image';
+
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={`Open ${document.name}`}
-      onPress={() => openLink(document.url)}
-      className="min-h-12 flex-row items-center gap-3 py-2 active:opacity-60"
-    >
-      <FileBadge pdf={document.kind === 'pdf'} />
-      <View className="flex-1">
-        <Text numberOfLines={1} className="font-madefor-medium text-[13px] text-primary">
-          {document.name}
-        </Text>
-        <Text className="font-madefor text-[11px]" style={{ color: muted }}>
-          {`${kindLabels[document.kind]} · ${formatDay(document.uploaded_at)}`}
-        </Text>
-      </View>
-      <Icon d={trackerIcons.external} color={muted} size={16} />
-    </Pressable>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${document.name}`}
+        onPress={() => setOpen(true)}
+        className="min-h-12 flex-row items-center gap-3 py-2 active:opacity-60"
+      >
+        <FileBadge pdf={document.kind === 'pdf'} />
+        <View className="flex-1">
+          <Text numberOfLines={1} className="font-madefor-medium text-[13px] text-primary">
+            {document.name}
+          </Text>
+          <Text className="font-madefor text-[11px]" style={{ color: muted }}>
+            {`${kindLabels[document.kind]} · ${formatDay(document.uploaded_at)}`}
+          </Text>
+        </View>
+        <Icon d={trackerIcons.external} color={muted} size={16} />
+      </Pressable>
+      {isImage ? (
+        <UniversalImageViewer
+          visible={open}
+          images={[{ uri: document.url, name: document.name }]}
+          onClose={() => setOpen(false)}
+        />
+      ) : (
+        <UniversalDocumentViewer
+          visible={open}
+          file={{
+            name: document.name,
+            url: document.url,
+            mimeType: document.kind === 'pdf' ? 'application/pdf' : undefined,
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -760,10 +784,14 @@ export function MilestoneRow({ update }: { update: TrackerUpdate }) {
 /** Title, text and attachments of a published update. */
 export function UpdateBody({ update, compact = false }: { update: TrackerUpdate; compact?: boolean }) {
   const media = update.files.filter((f) => f.media_type !== 'DOCUMENT');
+  const photos = media.filter((f) => f.media_type === 'PHOTO');
   const docs = update.files.filter((f) => f.media_type === 'DOCUMENT');
   const tone = kindTone[update.kind];
   const shown = compact ? media.slice(0, 3) : media;
   const extra = compact ? media.length - shown.length : 0;
+
+  const [photoIndex, setPhotoIndex] = useState<number | null>(null);
+  const [activeDoc, setActiveDoc] = useState<TrackerFile | null>(null);
 
   return (
     <View>
@@ -792,16 +820,28 @@ export function UpdateBody({ update, compact = false }: { update: TrackerUpdate;
       {shown.length > 0 ? (
         <View className="mt-3 flex-row flex-wrap gap-2">
           {shown.map((file, index) => (
-            <MediaTile key={file.id} file={file} more={index === shown.length - 1 && extra > 0 ? extra : 0} />
+            <MediaTile
+              key={file.id}
+              file={file}
+              more={index === shown.length - 1 && extra > 0 ? extra : 0}
+              onPress={() => {
+                if (file.media_type === 'VIDEO') {
+                  openLink(file.url);
+                } else {
+                  const idx = photos.findIndex((p) => p.id === file.id);
+                  setPhotoIndex(idx >= 0 ? idx : 0);
+                }
+              }}
+            />
           ))}
         </View>
       ) : null}
       {docs.map((file) => (
         <Pressable
           key={file.id}
-          accessibilityRole="link"
+          accessibilityRole="button"
           accessibilityLabel={`Open ${file.name}`}
-          onPress={() => openLink(file.url)}
+          onPress={() => setActiveDoc(file)}
           className="mt-3 min-h-14 flex-row items-center gap-3 rounded-[14px] border border-primary/10 px-3 py-2 active:opacity-60"
         >
           <FileBadge pdf />
@@ -816,17 +856,29 @@ export function UpdateBody({ update, compact = false }: { update: TrackerUpdate;
           <Icon d={trackerIcons.external} color={muted} size={18} />
         </Pressable>
       ))}
+
+      <UniversalImageViewer
+        visible={photoIndex !== null}
+        images={photos.map((p) => ({ uri: p.url, name: p.name }))}
+        initialIndex={photoIndex ?? 0}
+        onClose={() => setPhotoIndex(null)}
+      />
+      <UniversalDocumentViewer
+        visible={activeDoc !== null}
+        file={activeDoc ? { name: activeDoc.name, url: activeDoc.url } : null}
+        onClose={() => setActiveDoc(null)}
+      />
     </View>
   );
 }
 
-function MediaTile({ file, more }: { file: TrackerFile; more: number }) {
+function MediaTile({ file, more, onPress }: { file: TrackerFile; more: number; onPress: () => void }) {
   const video = file.media_type === 'VIDEO';
   return (
     <Pressable
       accessibilityRole="imagebutton"
       accessibilityLabel={`${video ? 'Play video' : 'Open photo'} ${file.name}`}
-      onPress={() => openLink(file.url)}
+      onPress={onPress}
       className="h-[92px] w-[31%] items-center justify-center overflow-hidden rounded-xl active:opacity-80"
       style={{ backgroundColor: '#EDE6E1' }}
     >

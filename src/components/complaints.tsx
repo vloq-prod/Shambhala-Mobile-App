@@ -22,6 +22,8 @@ import { body, Card, muted, PhotoBackdrop } from '@/components/dashboard';
 import { formatDateTime, formatDay } from '@/components/project-tracker';
 import { cardShadow, Icon, icons } from '@/components/project-ui';
 import { dashboardImages } from '@/constants/dashboard-images';
+import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
+import { UniversalImageViewer } from '@/components/file-viewer/UniversalImageViewer';
 import { colors } from '@/constants/theme';
 import {
   complaintError,
@@ -1175,37 +1177,49 @@ export function QuotationCard({
   );
 }
 
-/** A quotation document; opens in the browser / viewer. */
+/** A quotation document; opens in the in-app viewer. */
 function QuotationFile({ file }: { file: ComplaintFile }) {
+  const [open, setOpen] = useState(false);
   const image = file.mime.startsWith('image/');
   return (
-    <Pressable
-      onPress={() =>
-        Linking.openURL(file.url).catch(() =>
-          Alert.alert('Couldn’t open the file', 'Please try again in a moment.'),
-        )
-      }
-      accessibilityRole="link"
-      accessibilityLabel={`Open ${file.name}`}
-      className="flex-row items-center gap-3 rounded-[16px] border border-primary/10 bg-white p-3 active:opacity-70"
-    >
-      <View className="h-11 w-11 items-center justify-center overflow-hidden rounded-[12px] bg-[#E6EEF9]">
-        {image ? (
-          <Image source={{ uri: file.url }} contentFit="cover" style={{ width: 44, height: 44 }} />
-        ) : (
-          <Icon d={cIcons.doc} color="#1E4E8C" size={20} />
-        )}
-      </View>
-      <View className="flex-1">
-        <Text numberOfLines={1} className="font-madefor-semibold text-[14px] text-primary">
-          {file.name}
-        </Text>
-        <Text className="font-madefor text-[12px]" style={{ color: muted }}>
-          Tap to view the quotation
-        </Text>
-      </View>
-      <Icon d={icons.chevronRight} color={muted} size={16} />
-    </Pressable>
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${file.name}`}
+        className="flex-row items-center gap-3 rounded-[16px] border border-primary/10 bg-white p-3 active:opacity-70"
+      >
+        <View className="h-11 w-11 items-center justify-center overflow-hidden rounded-[12px] bg-[#E6EEF9]">
+          {image ? (
+            <Image source={{ uri: file.url }} contentFit="cover" style={{ width: 44, height: 44 }} />
+          ) : (
+            <Icon d={cIcons.doc} color="#1E4E8C" size={20} />
+          )}
+        </View>
+        <View className="flex-1">
+          <Text numberOfLines={1} className="font-madefor-semibold text-[14px] text-primary">
+            {file.name}
+          </Text>
+          <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+            Tap to view the quotation
+          </Text>
+        </View>
+        <Icon d={icons.chevronRight} color={muted} size={16} />
+      </Pressable>
+      {image ? (
+        <UniversalImageViewer
+          visible={open}
+          images={[{ uri: file.url, name: file.name }]}
+          onClose={() => setOpen(false)}
+        />
+      ) : (
+        <UniversalDocumentViewer
+          visible={open}
+          file={{ name: file.name, url: file.url, mimeType: file.mime }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
   );
 }
 
