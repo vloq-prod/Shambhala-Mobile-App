@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useState, type PropsWithChildren } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
 import { UniversalImageViewer } from '@/components/file-viewer/UniversalImageViewer';
@@ -565,31 +566,168 @@ function Milestone({
   );
 }
 
-export function BookingDetailsBody({ booking }: { booking: BookingConfirmation }) {
+export function BookingDetailsBody({
+  booking,
+  project,
+}: {
+  booking: BookingConfirmation;
+  project: ProjectTrackerData['project'];
+}) {
   const mrp = booking.mrp_value;
   const total = booking.total_booking_value;
+  const advance = booking.advance_received ?? 0;
+  const balance = total !== null ? Math.max(total - advance, 0) : null;
+  const paidPct = total && total > 0 ? Math.min(Math.max((advance / total) * 100, 0), 100) : 0;
   const savings = mrp !== null && total !== null && mrp > total ? mrp - total : 0;
   const confirmedDay = booking.confirmed_at ? formatDay(booking.confirmed_at) : null;
 
   return (
-    <View className="gap-4">
-      <Card className="gap-2 p-[18px]">
-        {confirmedDay ? <Row label="Confirmed on" value={confirmedDay} /> : null}
+    <View className="gap-5">
+      {/* Centered confirmation hero */}
+      <View className="items-center px-2 pt-2">
+        <View
+          className="mb-4 h-14 w-14 items-center justify-center rounded-full"
+          style={{ backgroundColor: '#E5F2E8' }}
+        >
+          <View
+            className="h-7 w-7 items-center justify-center rounded-full border-[1.8px]"
+            style={{ borderColor: '#3B6E4C' }}
+          >
+            <Icon d={trackerIcons.check} color="#3B6E4C" size={14} />
+          </View>
+        </View>
+        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+          Booking confirmed<Text className="text-secondary">.</Text>
+        </Text>
+        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: muted }}>
+          Your dream space is one step closer.
+        </Text>
+      </View>
+
+      {/* Main summary card — flat, borderless sections, edge-to-edge savings footer */}
+      <View className="overflow-hidden rounded-[22px] border border-primary/10 bg-white">
+        <View className="p-5">
+          <View className="flex-row items-center gap-3.5">
+            <View
+              className="h-14 w-14 items-center justify-center rounded-2xl"
+              style={{ backgroundColor: '#EFE7E0' }}
+            >
+              <Icon d={icons.armchair} color={colors.primary} size={24} />
+            </View>
+            <View className="flex-1">
+              <Text numberOfLines={1} className="font-sora-semibold text-[16px] text-primary">
+                {project.name}
+              </Text>
+              <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+                {project.lead_code}
+              </Text>
+              {confirmedDay ? (
+                <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: body }}>
+                  {`Confirmed on ${confirmedDay}`}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+
+          <View className="mt-5">
+            <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+              Total booking value
+            </Text>
+            <View className="mt-1 flex-row items-baseline justify-between gap-2">
+              <Text className="font-sora-semibold text-[28px] tracking-[-0.8px] text-primary">
+                {total !== null ? formatINR(total) : '—'}
+              </Text>
+              {savings > 0 && mrp ? (
+                <Text
+                  className="font-madefor text-[15px]"
+                  style={{ color: muted, textDecorationLine: 'line-through' }}
+                >
+                  {formatINR(mrp)}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+
+          <View className="mt-5">
+            <View className="flex-row justify-between gap-4">
+              <View className="flex-1">
+                <View className="flex-row items-center gap-1.5">
+                  <View
+                    className="h-5 w-5 items-center justify-center rounded-full"
+                    style={{ backgroundColor: '#E5F2E8' }}
+                  >
+                    <Icon d={trackerIcons.check} color="#2F6B43" size={11} />
+                  </View>
+                  <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+                    Advance paid
+                  </Text>
+                </View>
+                <Text className="mt-1.5 font-sora-semibold text-[20px]" style={{ color: '#2F6B43' }}>
+                  {booking.advance_received !== null ? formatINR(booking.advance_received) : '—'}
+                </Text>
+              </View>
+              <View className="flex-1">
+                <View className="flex-row items-center gap-1.5">
+                  <View
+                    className="h-5 w-5 items-center justify-center rounded-full"
+                    style={{ backgroundColor: '#EFE7E0' }}
+                  >
+                    <Icon d={trackerIcons.clock} color={colors.primary} size={11} />
+                  </View>
+                  <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+                    Balance amount
+                  </Text>
+                </View>
+                <Text className="mt-1.5 font-sora-semibold text-[20px] text-primary">
+                  {balance !== null ? formatINR(balance) : '—'}
+                </Text>
+              </View>
+            </View>
+
+            {total !== null && total > 0 ? (
+              <View className="mt-3.5">
+                <View className="h-1.5 overflow-hidden rounded-full bg-primary/10">
+                  <View
+                    className="h-full rounded-full"
+                    style={{ width: `${Math.max(paidPct, paidPct > 0 ? 3 : 0)}%`, backgroundColor: '#2F6B43' }}
+                  />
+                </View>
+                <Text className="mt-2 font-madefor text-[12px]" style={{ color: muted }}>
+                  {`${paidPct.toFixed(2).replace(/\.00$/, '')}% of booking value paid`}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+
         {savings > 0 && mrp ? (
-          <Row label="MRP value" value={formatINR(mrp)} struck />
+          <View className="relative flex-row items-center gap-2 px-5 py-2.5">
+            <Svg
+              width="100%"
+              height="100%"
+              preserveAspectRatio="none"
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+            >
+              <Defs>
+                <LinearGradient id="savingsGrad" x1="0" y1="0" x2="1" y2="0">
+                  <Stop offset="0" stopColor="#D7EEDF" stopOpacity="1" />
+                  <Stop offset="0.65" stopColor="#ECF7F0" stopOpacity="1" />
+                  <Stop offset="1" stopColor="#FFFFFF" stopOpacity="1" />
+                </LinearGradient>
+              </Defs>
+              <Rect x="0" y="0" width="100%" height="100%" fill="url(#savingsGrad)" />
+            </Svg>
+            <Icon
+              d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82zM7 7h.01"
+              color="#2F6B43"
+              size={13}
+            />
+            <Text className="font-madefor-semibold text-[12px]" style={{ color: '#2F6B43' }}>
+              {`You saved ${formatINR(savings)} (${Math.round((savings / mrp) * 100)}%)`}
+            </Text>
+          </View>
         ) : null}
-        <Row label="Total booking value" value={total !== null ? formatINR(total) : '—'} strong />
-        <Row
-          label="Advance received"
-          value={booking.advance_received !== null ? formatINR(booking.advance_received) : '—'}
-          color="#15803D"
-        />
-        {savings > 0 && mrp ? (
-          <Text className="pt-0.5 font-madefor-semibold text-[12px]" style={{ color: '#15803D' }}>
-            {`You save ${formatINR(savings)} (${Math.round((savings / mrp) * 100)}%)`}
-          </Text>
-        ) : null}
-      </Card>
+      </View>
 
       {booking.documents.length > 0 ? (
         <View>

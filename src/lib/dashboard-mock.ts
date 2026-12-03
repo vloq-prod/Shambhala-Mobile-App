@@ -108,7 +108,7 @@ export const dashboardMock: Record<PreviewScenario, DashboardData> = {
       expected_date: '2026-11-28',
     },
     next: {
-      key: 'TECH_CHECK',
+      key: 'CLIENT_APPROVAL',
       name: 'TechCheck & order login',
       status: 'PENDING',
       expected_date: null,

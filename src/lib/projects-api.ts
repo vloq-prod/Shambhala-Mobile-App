@@ -56,12 +56,16 @@ export interface FinalMeasurementSummary {
 export type StageKey =
   | 'BOOKING'
   | 'FINAL_MEASUREMENT'
-  | 'TECH_CHECK'
+  | 'CLIENT_DOCUMENTATION'
+  | 'CLIENT_APPROVAL'
   | 'PRODUCTION'
+  | 'READY_TO_DISPATCH'
+  | 'SITE_READINESS'
+  | 'DISPATCH_PLANNING'
   | 'DISPATCH'
-  | 'DELIVERY'
   | 'INSTALLATION'
-  | 'HANDOVER';
+  | 'HANDOVER'
+  | 'SERVICING';
 
 export type StageStatus = 'PENDING' | 'IN_PROGRESS' | 'ON_HOLD' | 'DELAYED' | 'COMPLETED';
 

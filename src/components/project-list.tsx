@@ -238,11 +238,13 @@ export function ProjectTrackerScreen({
 function StageDetailShell({
   leadId,
   title,
+  navTitle,
   onBack,
   renderBody,
 }: {
   leadId: number | undefined;
-  title: string;
+  title?: string;
+  navTitle?: string;
   onBack: () => void;
   renderBody: (data: NonNullable<ReturnType<typeof useProjectTracker>['data']>) => React.ReactNode;
 }) {
@@ -263,14 +265,38 @@ function StageDetailShell({
           />
         }
       >
-        <BackButton label="Back to project" onPress={onBack} />
-        <Text className="mt-3 font-sora-semibold text-[24px] tracking-[-0.8px] text-primary">
-          {title}
-          <Text className="text-secondary">.</Text>
-        </Text>
-        <Text className="mb-4 mt-1 font-madefor text-[14px] text-primary/60">
-          {project ? `${project.name} · ${project.lead_code}` : 'Project details'}
-        </Text>
+        {navTitle ? (
+          <View className="mb-3 flex-row items-center gap-3.5">
+            <Pressable
+              onPress={onBack}
+              accessibilityRole="button"
+              accessibilityLabel={`Back from ${navTitle}`}
+              hitSlop={8}
+              className="h-11 w-11 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-70"
+              style={cardShadow}
+            >
+              <Icon d={icons.chevronLeft} color={colors.primary} size={20} />
+            </Pressable>
+            <Text className="font-sora-semibold text-[18px] tracking-[-0.3px] text-primary">
+              {navTitle}
+            </Text>
+          </View>
+        ) : (
+          <>
+            <BackButton label="Back to project" onPress={onBack} />
+            {title ? (
+              <>
+                <Text className="mt-3 font-sora-semibold text-[24px] tracking-[-0.8px] text-primary">
+                  {title}
+                  <Text className="text-secondary">.</Text>
+                </Text>
+                <Text className="mb-4 mt-1 font-madefor text-[14px] text-primary/60">
+                  {project ? `${project.name} · ${project.lead_code}` : 'Project details'}
+                </Text>
+              </>
+            ) : null}
+          </>
+        )}
 
         {tracker.data ? (
           <>
@@ -295,11 +321,11 @@ export function BookingDetailsScreen({ leadId, onBack }: { leadId: number | unde
   return (
     <StageDetailShell
       leadId={leadId}
-      title="Booking confirmed"
+      navTitle="Booking details"
       onBack={onBack}
       renderBody={(data) =>
         data.booking ? (
-          <BookingDetailsBody booking={data.booking} />
+          <BookingDetailsBody booking={data.booking} project={data.project} />
         ) : (
           <View className="rounded-[20px] bg-white p-[18px]" style={cardShadow}>
             <Text className="font-madefor text-[14px] text-primary/60">
