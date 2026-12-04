@@ -1,9 +1,10 @@
 import { format, parseISO } from 'date-fns';
+import { File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
+import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
 import { useState, type PropsWithChildren } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 
 import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
 import { UniversalImageViewer } from '@/components/file-viewer/UniversalImageViewer';
@@ -13,7 +14,6 @@ import {
   type BookingConfirmation,
   type CurrentStage,
   type FinalMeasurementSummary,
-  formatINR,
   type ProjectTrackerData,
   type StageStatus,
   type TrackerDocument,
@@ -29,7 +29,10 @@ const muted = '#7A6862';
 const body = '#6B5A54';
 const canvas = '#F7F4F1';
 
-export const statusMeta: Record<StageStatus, { label: string; fg: string; bg: string; dot: string }> = {
+export const statusMeta: Record<
+  StageStatus,
+  { label: string; fg: string; bg: string; dot: string }
+> = {
   PENDING: { label: 'Pending', fg: '#57534E', bg: '#F1EFEC', dot: '#A8A29E' },
   IN_PROGRESS: { label: 'In progress', fg: '#1D4ED8', bg: '#DBEAFE', dot: '#2563EB' },
   ON_HOLD: { label: 'On hold', fg: '#92400E', bg: '#FEF3C7', dot: '#F59E0B' },
@@ -68,7 +71,9 @@ export function StatusChip({ status, onDark = false }: { status: StageStatus; on
       style={{ backgroundColor: meta.bg }}
       accessibilityLabel={`Status: ${meta.label}`}
     >
-      {onDark ? null : <View className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.dot }} />}
+      {onDark ? null : (
+        <View className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.dot }} />
+      )}
       <Text className="font-madefor-semibold text-[12px]" style={{ color: meta.fg }}>
         {meta.label}
       </Text>
@@ -90,7 +95,10 @@ export function SectionHeading({ children }: { children: string }) {
 
 function Card({ children, className = '' }: PropsWithChildren<{ className?: string }>) {
   return (
-    <View style={cardShadow} className={`rounded-[24px] border border-primary/10 bg-white p-5 ${className}`}>
+    <View
+      style={cardShadow}
+      className={`rounded-[24px] border border-primary/10 bg-white p-5 ${className}`}
+    >
       {children}
     </View>
   );
@@ -168,7 +176,10 @@ function Overview({ data }: { data: ProjectTrackerData }) {
         <Text className="font-madefor text-[12px] uppercase tracking-[1px] text-white/70">
           {`Booking · ${project.lead_code}`}
         </Text>
-        <StatusChip status={project.completed ? 'COMPLETED' : current?.status ?? 'PENDING'} onDark />
+        <StatusChip
+          status={project.completed ? 'COMPLETED' : (current?.status ?? 'PENDING')}
+          onDark
+        />
       </View>
       <Text
         accessibilityRole="header"
@@ -184,12 +195,17 @@ function Overview({ data }: { data: ProjectTrackerData }) {
 
       {project.completed ? (
         <View className="mt-5 flex-row items-center gap-3.5 border-t border-white/15 pt-[18px]">
-          <View className="h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: '#16A34A' }}>
+          <View
+            className="h-12 w-12 items-center justify-center rounded-full"
+            style={{ backgroundColor: '#16A34A' }}
+          >
             <Icon d={trackerIcons.check} color="#FFFFFF" size={24} />
           </View>
           <View className="flex-1">
             <Text className="font-sora-semibold text-[17px] text-white">
-              {project.completed_at ? `Handed over on ${formatDay(project.completed_at)}` : 'Handed over'}
+              {project.completed_at
+                ? `Handed over on ${formatDay(project.completed_at)}`
+                : 'Handed over'}
             </Text>
             <Text className="mt-0.5 font-madefor text-[13px] text-white/70">
               {`All ${project.milestones_total} milestones completed`}
@@ -200,7 +216,9 @@ function Overview({ data }: { data: ProjectTrackerData }) {
         <View className="mt-5 flex-row gap-4 border-t border-white/15 pt-[18px]">
           <View className="flex-1">
             <Text className="font-madefor text-[12px] text-white/70">Current stage</Text>
-            <Text className="mt-1 font-sora-semibold text-[17px] text-white">{current?.name ?? '—'}</Text>
+            <Text className="mt-1 font-sora-semibold text-[17px] text-white">
+              {current?.name ?? '—'}
+            </Text>
           </View>
           <View className="flex-1">
             <Text className="font-madefor text-[12px] text-white/70">Expected completion</Text>
@@ -242,7 +260,13 @@ function MilestoneBar({ data }: { data: ProjectTrackerData }) {
                     ? '#F87171'
                     : colors.secondary
                 : 'rgba(255,255,255,0.2)';
-          return <View key={stage.key} className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: color }} />;
+          return (
+            <View
+              key={stage.key}
+              className="h-1.5 flex-1 rounded-full"
+              style={{ backgroundColor: color }}
+            />
+          );
         })}
       </View>
       {project.completed ? null : (
@@ -268,7 +292,9 @@ function Detail({ label, children }: PropsWithChildren<{ label: string }>) {
 const DetailText = ({ children, struck = false }: { children: string; struck?: boolean }) => (
   <Text
     className="font-madefor-semibold text-[14px]"
-    style={struck ? { color: muted, textDecorationLine: 'line-through' } : { color: colors.primary }}
+    style={
+      struck ? { color: muted, textDecorationLine: 'line-through' } : { color: colors.primary }
+    }
   >
     {children}
   </Text>
@@ -278,12 +304,17 @@ function CurrentStageCard({ stage }: { stage: CurrentStage }) {
   return (
     <Card className="mt-4">
       <View className="flex-row items-center justify-between">
-        <Text className="font-madefor-medium text-[12px] uppercase tracking-[1px]" style={{ color: muted }}>
+        <Text
+          className="font-madefor-medium text-[12px] uppercase tracking-[1px]"
+          style={{ color: muted }}
+        >
           Current stage
         </Text>
         <StatusChip status={stage.status} />
       </View>
-      <Text className="mt-2 font-sora-semibold text-[22px] tracking-[-0.4px] text-primary">{stage.name}</Text>
+      <Text className="mt-2 font-sora-semibold text-[22px] tracking-[-0.4px] text-primary">
+        {stage.name}
+      </Text>
       <Text className="mt-1.5 font-madefor text-[14px] leading-[21px]" style={{ color: body }}>
         {stage.description}
       </Text>
@@ -310,7 +341,9 @@ function CurrentStageCard({ stage }: { stage: CurrentStage }) {
               </Text>
             ) : null}
           </View>
-          <Text className="mt-1.5 font-madefor text-[14px] leading-[21px] text-primary">{stage.remark}</Text>
+          <Text className="mt-1.5 font-madefor text-[14px] leading-[21px] text-primary">
+            {stage.remark}
+          </Text>
         </View>
       ) : null}
     </Card>
@@ -356,7 +389,10 @@ function ItemStatuses({ stage }: { stage: TrackerStage }) {
   if (!stage.items) return null;
   return (
     <View className="mt-[18px] border-t border-primary/10 pt-3.5">
-      <Text className="font-madefor-medium text-[12px] uppercase tracking-[1px]" style={{ color: muted }}>
+      <Text
+        className="font-madefor-medium text-[12px] uppercase tracking-[1px]"
+        style={{ color: muted }}
+      >
         Your items
       </Text>
       <View className="mt-2.5 gap-2.5">
@@ -378,13 +414,38 @@ function HoldCard({ stage }: { stage: CurrentStage }) {
   const hold = stage.hold!;
   const onHold = hold.status === 'ON_HOLD';
   const tone = onHold
-    ? { border: '#FCD34D', head: '#FFFBEB', line: '#FDE68A', icon: '#B45309', iconBg: '#FEF3C7', title: '#78350F', sub: '#92400E' }
-    : { border: '#FCA5A5', head: '#FEF2F2', line: '#FECACA', icon: '#B91C1C', iconBg: '#FEE2E2', title: '#7F1D1D', sub: '#991B1B' };
+    ? {
+        border: '#FCD34D',
+        head: '#FFFBEB',
+        line: '#FDE68A',
+        icon: '#B45309',
+        iconBg: '#FEF3C7',
+        title: '#78350F',
+        sub: '#92400E',
+      }
+    : {
+        border: '#FCA5A5',
+        head: '#FEF2F2',
+        line: '#FECACA',
+        icon: '#B91C1C',
+        iconBg: '#FEE2E2',
+        title: '#7F1D1D',
+        sub: '#991B1B',
+      };
 
   return (
-    <View className="mt-4 overflow-hidden rounded-[24px] border bg-white" style={[cardShadow, { borderColor: tone.border }]}>
-      <View className="flex-row items-center gap-3 border-b px-5 py-4" style={{ backgroundColor: tone.head, borderColor: tone.line }}>
-        <View className="h-10 w-10 items-center justify-center rounded-full" style={{ backgroundColor: tone.iconBg }}>
+    <View
+      className="mt-4 overflow-hidden rounded-[24px] border bg-white"
+      style={[cardShadow, { borderColor: tone.border }]}
+    >
+      <View
+        className="flex-row items-center gap-3 border-b px-5 py-4"
+        style={{ backgroundColor: tone.head, borderColor: tone.line }}
+      >
+        <View
+          className="h-10 w-10 items-center justify-center rounded-full"
+          style={{ backgroundColor: tone.iconBg }}
+        >
           <Icon d={onHold ? trackerIcons.pause : trackerIcons.clock} color={tone.icon} size={20} />
         </View>
         <View className="flex-1">
@@ -401,7 +462,10 @@ function HoldCard({ stage }: { stage: CurrentStage }) {
 
       <View className="gap-4 px-5 pb-5 pt-[18px]">
         {!onHold && stage.revised ? (
-          <View className="flex-row items-center justify-between rounded-2xl p-3.5" style={{ backgroundColor: canvas }}>
+          <View
+            className="flex-row items-center justify-between rounded-2xl p-3.5"
+            style={{ backgroundColor: canvas }}
+          >
             <View>
               <Text className="font-madefor text-[12px]" style={{ color: muted }}>
                 Original date
@@ -426,7 +490,10 @@ function HoldCard({ stage }: { stage: CurrentStage }) {
         <HoldText label={onHold ? 'What we’re doing' : 'Our action plan'} text={hold.action} />
 
         {onHold ? (
-          <View className="flex-row justify-between rounded-2xl p-3.5" style={{ backgroundColor: canvas }}>
+          <View
+            className="flex-row justify-between rounded-2xl p-3.5"
+            style={{ backgroundColor: canvas }}
+          >
             <View className="w-[47%]">
               <Text className="font-madefor text-[12px]" style={{ color: muted }}>
                 Expected to resume
@@ -439,7 +506,9 @@ function HoldCard({ stage }: { stage: CurrentStage }) {
               <Text className="font-madefor text-[12px]" style={{ color: muted }}>
                 Responsible team
               </Text>
-              <Text className="mt-1 font-madefor-bold text-[15px] text-primary">{stage.department}</Text>
+              <Text className="mt-1 font-madefor-bold text-[15px] text-primary">
+                {stage.department}
+              </Text>
             </View>
           </View>
         ) : null}
@@ -454,7 +523,10 @@ function HoldText({ label, text }: { label: string; text: string | null }) {
   if (!text) return null;
   return (
     <View>
-      <Text className="font-madefor-semibold text-[12px] uppercase tracking-[0.6px]" style={{ color: muted }}>
+      <Text
+        className="font-madefor-semibold text-[12px] uppercase tracking-[0.6px]"
+        style={{ color: muted }}
+      >
         {label}
       </Text>
       <Text className="mt-1 font-madefor text-[14px] leading-[21px] text-primary">{text}</Text>
@@ -467,8 +539,8 @@ function ReadOnlyNotice() {
     <View className="mt-3.5 flex-row items-start gap-2.5 rounded-2xl border border-primary/10 bg-white p-3.5">
       <Icon d={trackerIcons.lock} color={muted} size={18} />
       <Text className="flex-1 font-madefor text-[13px] leading-[19px]" style={{ color: body }}>
-        This project is complete and its tracker is now read-only. For any service need, please contact your
-        Shambhala team.
+        This project is complete and its tracker is now read-only. For any service need, please
+        contact your Shambhala team.
       </Text>
     </View>
   );
@@ -495,11 +567,7 @@ function Milestone({
       : stage.latest_expected_date
         ? `Expected ${formatDay(stage.latest_expected_date)}`
         : 'Date to be confirmed';
-  const captionColor = current
-    ? stage.status === 'IN_PROGRESS'
-      ? '#C2410C'
-      : meta.fg
-    : muted;
+  const captionColor = current ? (stage.status === 'IN_PROGRESS' ? '#C2410C' : meta.fg) : muted;
 
   const content = (
     <View className="flex-row items-center justify-between gap-3">
@@ -522,10 +590,17 @@ function Milestone({
   );
 
   return (
-    <View className="flex-row" accessible={!onPress} accessibilityLabel={`${stage.name}. ${caption}`}>
+    <View
+      className="flex-row"
+      accessible={!onPress}
+      accessibilityLabel={`${stage.name}. ${caption}`}
+    >
       <View className="w-7 items-center">
         {done ? (
-          <View className="h-7 w-7 items-center justify-center rounded-full" style={{ backgroundColor: '#16A34A' }}>
+          <View
+            className="h-7 w-7 items-center justify-center rounded-full"
+            style={{ backgroundColor: '#16A34A' }}
+          >
             <Icon d={trackerIcons.check} color="#FFFFFF" size={15} />
           </View>
         ) : current ? (
@@ -535,16 +610,24 @@ function Milestone({
           >
             <View
               className="h-2.5 w-2.5 rounded-full"
-              style={{ backgroundColor: stage.status === 'IN_PROGRESS' ? colors.secondary : meta.dot }}
+              style={{
+                backgroundColor: stage.status === 'IN_PROGRESS' ? colors.secondary : meta.dot,
+              }}
             />
           </View>
         ) : (
           <View className="h-7 w-7 items-center justify-center">
-            <View className="h-3.5 w-3.5 rounded-full border-2 bg-white" style={{ borderColor: '#CFC6C2' }} />
+            <View
+              className="h-3.5 w-3.5 rounded-full border-2 bg-white"
+              style={{ borderColor: '#CFC6C2' }}
+            />
           </View>
         )}
         {last ? null : (
-          <View className="my-1 w-0.5 flex-1 rounded-full" style={{ backgroundColor: done ? '#86EFAC' : '#E7E0DC', minHeight: 18 }} />
+          <View
+            className="my-1 w-0.5 flex-1 rounded-full"
+            style={{ backgroundColor: done ? '#86EFAC' : '#E7E0DC', minHeight: 18 }}
+          />
         )}
       </View>
 
@@ -573,12 +656,14 @@ export function BookingDetailsBody({
   booking: BookingConfirmation;
   project: ProjectTrackerData['project'];
 }) {
-  const mrp = booking.mrp_value;
-  const total = booking.total_booking_value;
-  const advance = booking.advance_received ?? 0;
-  const balance = total !== null ? Math.max(total - advance, 0) : null;
-  const paidPct = total && total > 0 ? Math.min(Math.max((advance / total) * 100, 0), 100) : 0;
-  const savings = mrp !== null && total !== null && mrp > total ? mrp - total : 0;
+  // Sensitive payment amounts (MRP, total booking value, advance, balance) are
+  // temporarily hidden until visibility rules are finalized.
+  // const mrp = booking.mrp_value;
+  // const total = booking.total_booking_value;
+  // const advance = booking.advance_received ?? 0;
+  // const balance = total !== null ? Math.max(total - advance, 0) : null;
+  // const paidPct = total && total > 0 ? Math.min(Math.max((advance / total) * 100, 0), 100) : 0;
+  // const savings = mrp !== null && total !== null && mrp > total ? mrp - total : 0;
   const confirmedDay = booking.confirmed_at ? formatDay(booking.confirmed_at) : null;
 
   return (
@@ -602,224 +687,201 @@ export function BookingDetailsBody({
         <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: muted }}>
           Your dream space is one step closer.
         </Text>
+
+        <View className="mt-4 items-center">
+          <View className="flex-row items-center gap-2">
+            <Icon d={icons.armchair} color={colors.secondary} size={16} />
+            <Text numberOfLines={1} className="font-sora-semibold text-[16px] text-primary">
+              {project.name}
+            </Text>
+          </View>
+          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+            {[project.lead_code, confirmedDay ? `Confirmed on ${confirmedDay}` : null].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
       </View>
 
-      {/* Main summary card — flat, borderless sections, edge-to-edge savings footer */}
-      <View className="overflow-hidden rounded-[22px] border border-primary/10 bg-white">
-        <View className="p-5">
-          <View className="flex-row items-center gap-3.5">
-            <View
-              className="h-14 w-14 items-center justify-center rounded-2xl"
-              style={{ backgroundColor: '#EFE7E0' }}
-            >
-              <Icon d={icons.armchair} color={colors.primary} size={24} />
-            </View>
-            <View className="flex-1">
-              <Text numberOfLines={1} className="font-sora-semibold text-[16px] text-primary">
-                {project.name}
-              </Text>
-              <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
-                {project.lead_code}
-              </Text>
-              {confirmedDay ? (
-                <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: body }}>
-                  {`Confirmed on ${confirmedDay}`}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-
-          <View className="mt-5">
-            <Text className="font-madefor text-[13px]" style={{ color: muted }}>
-              Total booking value
+      {/* Payment Milestone Card */}
+      <View className="rounded-[22px] border border-primary/10 bg-white p-5">
+        <View className="flex-row items-center justify-between">
+          <Text
+            className="font-madefor-medium text-[11px] uppercase tracking-[0.8px]"
+            style={{ color: muted }}
+          >
+            Payment status
+          </Text>
+          <View className="flex-row items-center gap-1.5">
+            <View className="h-2 w-2 rounded-full" style={{ backgroundColor: '#2F6B43' }} />
+            <Text className="font-madefor-semibold text-[12px]" style={{ color: '#2F6B43' }}>
+              Booking advance
             </Text>
-            <View className="mt-1 flex-row items-baseline justify-between gap-2">
-              <Text className="font-sora-semibold text-[28px] tracking-[-0.8px] text-primary">
-                {total !== null ? formatINR(total) : '—'}
-              </Text>
-              {savings > 0 && mrp ? (
-                <Text
-                  className="font-madefor text-[15px]"
-                  style={{ color: muted, textDecorationLine: 'line-through' }}
-                >
-                  {formatINR(mrp)}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-
-          <View className="mt-5">
-            <View className="flex-row justify-between gap-4">
-              <View className="flex-1">
-                <View className="flex-row items-center gap-1.5">
-                  <View
-                    className="h-5 w-5 items-center justify-center rounded-full"
-                    style={{ backgroundColor: '#E5F2E8' }}
-                  >
-                    <Icon d={trackerIcons.check} color="#2F6B43" size={11} />
-                  </View>
-                  <Text className="font-madefor text-[12px]" style={{ color: muted }}>
-                    Advance paid
-                  </Text>
-                </View>
-                <Text className="mt-1.5 font-sora-semibold text-[20px]" style={{ color: '#2F6B43' }}>
-                  {booking.advance_received !== null ? formatINR(booking.advance_received) : '—'}
-                </Text>
-              </View>
-              <View className="flex-1">
-                <View className="flex-row items-center gap-1.5">
-                  <View
-                    className="h-5 w-5 items-center justify-center rounded-full"
-                    style={{ backgroundColor: '#EFE7E0' }}
-                  >
-                    <Icon d={trackerIcons.clock} color={colors.primary} size={11} />
-                  </View>
-                  <Text className="font-madefor text-[12px]" style={{ color: muted }}>
-                    Balance amount
-                  </Text>
-                </View>
-                <Text className="mt-1.5 font-sora-semibold text-[20px] text-primary">
-                  {balance !== null ? formatINR(balance) : '—'}
-                </Text>
-              </View>
-            </View>
-
-            {total !== null && total > 0 ? (
-              <View className="mt-3.5">
-                <View className="h-1.5 overflow-hidden rounded-full bg-primary/10">
-                  <View
-                    className="h-full rounded-full"
-                    style={{ width: `${Math.max(paidPct, paidPct > 0 ? 3 : 0)}%`, backgroundColor: '#2F6B43' }}
-                  />
-                </View>
-                <Text className="mt-2 font-madefor text-[12px]" style={{ color: muted }}>
-                  {`${paidPct.toFixed(2).replace(/\.00$/, '')}% of booking value paid`}
-                </Text>
-              </View>
-            ) : null}
           </View>
         </View>
 
-        {savings > 0 && mrp ? (
-          <View className="relative flex-row items-center gap-2 px-5 py-2.5">
-            <Svg
-              width="100%"
-              height="100%"
-              preserveAspectRatio="none"
-              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-            >
-              <Defs>
-                <LinearGradient id="savingsGrad" x1="0" y1="0" x2="1" y2="0">
-                  <Stop offset="0" stopColor="#D7EEDF" stopOpacity="1" />
-                  <Stop offset="0.65" stopColor="#ECF7F0" stopOpacity="1" />
-                  <Stop offset="1" stopColor="#FFFFFF" stopOpacity="1" />
-                </LinearGradient>
-              </Defs>
-              <Rect x="0" y="0" width="100%" height="100%" fill="url(#savingsGrad)" />
-            </Svg>
-            <Icon
-              d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82zM7 7h.01"
-              color="#2F6B43"
-              size={13}
-            />
-            <Text className="font-madefor-semibold text-[12px]" style={{ color: '#2F6B43' }}>
-              {`You saved ${formatINR(savings)} (${Math.round((savings / mrp) * 100)}%)`}
+        <View className="mt-4 flex-row items-end justify-between">
+          <View>
+            <Text className="font-sora-semibold text-[34px] leading-[38px] tracking-[-1px]" style={{ color: '#2F6B43' }}>
+              10%
+            </Text>
+            <Text className="mt-0.5 font-madefor-medium text-[13px]" style={{ color: body }}>
+              Payment completed
             </Text>
           </View>
-        ) : null}
+
+          <View className="items-end">
+            <Text className="font-sora-semibold text-[22px] leading-[28px] tracking-[-0.6px] text-primary">
+              90%
+            </Text>
+            <Text className="mt-0.5 font-madefor text-[13px]" style={{ color: muted }}>
+              Pending
+            </Text>
+          </View>
+        </View>
+
+        <View className="mt-4 h-2 overflow-hidden rounded-full" style={{ backgroundColor: '#EFE7E0' }}>
+          <View className="h-full rounded-full" style={{ width: '10%', backgroundColor: '#2F6B43' }} />
+        </View>
+
+        <Text className="mt-3 font-madefor text-[12px] leading-[18px]" style={{ color: muted }}>
+          Booking advance received. Remaining balance will follow your project milestones.
+        </Text>
       </View>
+
+      {/*
+        Sensitive MRP / Booking Value UI (commented out until visibility check):
+        - Total booking value & MRP value
+        - Advance paid & Balance amount
+        - You saved gradient footer
+      */}
 
       {booking.documents.length > 0 ? (
         <View>
           <SectionHeading>Documents</SectionHeading>
-          <Card className="px-[18px] py-1.5">
+          <View className="gap-2.5">
             {booking.documents.map((doc) => (
               <DocumentRow key={doc.id} document={doc} />
             ))}
-          </Card>
+          </View>
         </View>
       ) : null}
     </View>
   );
 }
 
-export function FinalMeasurementDetailsBody({ fm }: { fm: FinalMeasurementSummary }) {
+export function FinalMeasurementDetailsBody({
+  fm,
+  project,
+}: {
+  fm: FinalMeasurementSummary;
+  project: ProjectTrackerData['project'];
+}) {
   const completedDay = fm.completed_at ? formatDay(fm.completed_at) : null;
 
   return (
-    <View className="gap-4">
-      {completedDay || fm.notes ? (
-        <Card className="gap-2.5 p-[18px]">
-          {completedDay ? <Row label="Completed on" value={completedDay} /> : null}
-          {fm.notes ? (
-            <View className={completedDay ? 'border-t border-primary/5 pt-2.5' : ''}>
-              <Text className="mb-1 font-madefor-medium text-[12px]" style={{ color: muted }}>
-                Measurement notes
-              </Text>
-              <Text className="font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
-                {fm.notes}
-              </Text>
-            </View>
-          ) : null}
-        </Card>
+    <View className="gap-5">
+      {/* Centered completion hero + clean project info */}
+      <View className="items-center px-2 pt-2">
+        <View
+          className="mb-4 h-14 w-14 items-center justify-center rounded-full"
+          style={{ backgroundColor: '#E5F2E8' }}
+        >
+          <View
+            className="h-7 w-7 items-center justify-center rounded-full border-[1.8px]"
+            style={{ borderColor: '#3B6E4C' }}
+          >
+            <Icon d={trackerIcons.check} color="#3B6E4C" size={14} />
+          </View>
+        </View>
+        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+          Final measurement done<Text className="text-secondary">.</Text>
+        </Text>
+        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: muted }}>
+          Your site dimensions and photos are captured.
+        </Text>
+
+        <View className="mt-4 items-center">
+          <View className="flex-row items-center gap-2">
+            <Icon d={icons.armchair} color={colors.secondary} size={16} />
+            <Text numberOfLines={1} className="font-sora-semibold text-[16px] text-primary">
+              {project.name}
+            </Text>
+          </View>
+          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+            {[project.lead_code, completedDay ? `Completed on ${completedDay}` : null].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
+      </View>
+
+      {fm.notes ? (
+        <View className="rounded-[22px] border border-primary/10 bg-white p-5">
+          <Text className="mb-1.5 font-madefor-medium text-[12px]" style={{ color: muted }}>
+            Measurement notes
+          </Text>
+          <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: body }}>
+            {fm.notes}
+          </Text>
+        </View>
       ) : null}
 
       {fm.documents.length > 0 ? (
         <View>
           <SectionHeading>Documents &amp; site photos</SectionHeading>
-          <Card className="px-[18px] py-1.5">
+          <View className="gap-2.5">
             {fm.documents.map((doc) => (
               <DocumentRow key={doc.id} document={doc} />
             ))}
-          </Card>
+          </View>
         </View>
       ) : (
-        <Card className="p-[18px]">
+        <View className="rounded-[22px] border border-primary/10 bg-white p-5">
           <Text className="font-madefor text-[14px] leading-[20px]" style={{ color: muted }}>
             No measurement documents or site photos uploaded yet.
           </Text>
-        </Card>
+        </View>
       )}
     </View>
   );
 }
 
-function Row({
-  label,
-  value,
-  strong = false,
-  struck = false,
-  color,
-}: {
-  label: string;
-  value: string;
-  strong?: boolean;
-  struck?: boolean;
-  color?: string;
-}) {
-  return (
-    <View className="flex-row items-center justify-between">
-      <Text className="font-madefor text-[13px]" style={{ color: body }}>
-        {label}
-      </Text>
-      <Text
-        className={strong ? 'font-sora-semibold text-[14px]' : 'font-madefor-semibold text-[13px]'}
-        style={{
-          color: color ?? (struck ? muted : colors.primary),
-          textDecorationLine: struck ? 'line-through' : 'none',
-        }}
-      >
-        {value}
-      </Text>
-    </View>
-  );
-}
+const kindLabels: Record<TrackerDocument['kind'], string> = {
+  pdf: 'PDF',
+  image: 'Image',
+  video: 'Video',
+  other: 'File',
+};
 
-const kindLabels: Record<TrackerDocument['kind'], string> = { pdf: 'PDF', image: 'Image', video: 'Video', other: 'File' };
+const DOC_ACTION_ICONS = {
+  eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
+  pdfDoc: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4',
+} as const;
 
 function DocumentRow({ document }: { document: TrackerDocument }) {
   const [open, setOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const isImage = document.kind === 'image';
+
+  const handleDownload = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const safeName = document.name.replace(/[/\\]/g, '_');
+      const dest = new File(Paths.document, safeName);
+      await File.downloadFileAsync(document.url, dest);
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(dest.uri, {
+          mimeType: document.kind === 'pdf' ? 'application/pdf' : undefined,
+          dialogTitle: `Save ${document.name}`,
+        });
+      } else {
+        Alert.alert('Saved', `Saved ${safeName} to app documents.`);
+      }
+    } catch {
+      Alert.alert('Download failed', 'Couldn’t save this file. Please try again.');
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <>
@@ -827,18 +889,44 @@ function DocumentRow({ document }: { document: TrackerDocument }) {
         accessibilityRole="button"
         accessibilityLabel={`Open ${document.name}`}
         onPress={() => setOpen(true)}
-        className="min-h-12 flex-row items-center gap-3 py-2 active:opacity-60"
+        className="flex-row items-center gap-3 rounded-2xl border border-primary/10 bg-white px-3.5 py-3 active:opacity-80"
       >
-        <FileBadge pdf={document.kind === 'pdf'} />
+        <FileBadge kind={document.kind} />
         <View className="flex-1">
           <Text numberOfLines={1} className="font-madefor-medium text-[13px] text-primary">
             {document.name}
           </Text>
-          <Text className="font-madefor text-[11px]" style={{ color: muted }}>
+          <Text className="mt-0.5 font-madefor text-[11px]" style={{ color: muted }}>
             {`${kindLabels[document.kind]} · ${formatDay(document.uploaded_at)}`}
           </Text>
         </View>
-        <Icon d={trackerIcons.external} color={muted} size={16} />
+        <View className="flex-row items-center gap-1.5">
+          <Pressable
+            onPress={() => setOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`View ${document.name}`}
+            hitSlop={6}
+            className="h-9 w-9 items-center justify-center rounded-full active:opacity-60"
+            style={{ backgroundColor: '#F7F4F1' }}
+          >
+            <Icon d={DOC_ACTION_ICONS.eye} color={colors.primary} size={16} />
+          </Pressable>
+          <Pressable
+            onPress={() => void handleDownload()}
+            disabled={downloading}
+            accessibilityRole="button"
+            accessibilityLabel={`Download ${document.name}`}
+            hitSlop={6}
+            className="h-9 w-9 items-center justify-center rounded-full active:opacity-60"
+            style={{ backgroundColor: '#F7F4F1' }}
+          >
+            {downloading ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <Icon d={DOC_ACTION_ICONS.download} color={colors.primary} size={16} />
+            )}
+          </Pressable>
+        </View>
       </Pressable>
       {isImage ? (
         <UniversalImageViewer
@@ -861,19 +949,23 @@ function DocumentRow({ document }: { document: TrackerDocument }) {
   );
 }
 
-function FileBadge({ pdf }: { pdf: boolean }) {
+function FileBadge({ kind, pdf }: { kind?: TrackerDocument['kind']; pdf?: boolean }) {
+  const resolved: TrackerDocument['kind'] = kind ?? (pdf ? 'pdf' : 'other');
+  const palette =
+    resolved === 'pdf'
+      ? { bg: '#FEE2E2', fg: '#B91C1C', icon: DOC_ACTION_ICONS.pdfDoc }
+      : resolved === 'image'
+        ? { bg: '#E6EEF9', fg: '#1E4E8C', icon: trackerIcons.image }
+        : resolved === 'video'
+          ? { bg: '#EFE7E0', fg: colors.primary, icon: trackerIcons.play }
+          : { bg: '#EFE7E0', fg: colors.secondary, icon: trackerIcons.file };
+
   return (
     <View
-      className="h-10 w-10 items-center justify-center rounded-[10px]"
-      style={{ backgroundColor: pdf ? '#FEE2E2' : 'rgba(226,88,39,0.1)' }}
+      className="h-10 w-10 items-center justify-center rounded-xl"
+      style={{ backgroundColor: palette.bg }}
     >
-      {pdf ? (
-        <Text className="font-sora-bold text-[11px]" style={{ color: '#B91C1C' }}>
-          PDF
-        </Text>
-      ) : (
-        <Icon d={trackerIcons.file} color={colors.secondary} size={18} />
-      )}
+      <Icon d={palette.icon} color={palette.fg} size={18} />
     </View>
   );
 }
@@ -885,7 +977,9 @@ function ViewAllButton({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       className="mt-4 min-h-[46px] flex-row items-center justify-center gap-1.5 rounded-full border border-primary/15 active:opacity-70"
     >
-      <Text className="font-madefor-semibold text-[14px] text-primary">View all project updates</Text>
+      <Text className="font-madefor-semibold text-[14px] text-primary">
+        View all project updates
+      </Text>
       <Icon d={icons.chevronRight} color={colors.primary} size={16} />
     </Pressable>
   );
@@ -906,7 +1000,10 @@ export function MilestoneRow({ update }: { update: TrackerUpdate }) {
       className="flex-row items-center gap-3 rounded-2xl border border-dashed px-3.5 py-3"
       style={{ borderColor: 'rgba(73,54,48,0.18)' }}
     >
-      <View className="h-8 w-8 items-center justify-center rounded-full" style={{ backgroundColor: tone.bg }}>
+      <View
+        className="h-8 w-8 items-center justify-center rounded-full"
+        style={{ backgroundColor: tone.bg }}
+      >
         <Icon d={tone.icon} color={tone.fg} size={16} />
       </View>
       <View className="flex-1">
@@ -920,7 +1017,13 @@ export function MilestoneRow({ update }: { update: TrackerUpdate }) {
 }
 
 /** Title, text and attachments of a published update. */
-export function UpdateBody({ update, compact = false }: { update: TrackerUpdate; compact?: boolean }) {
+export function UpdateBody({
+  update,
+  compact = false,
+}: {
+  update: TrackerUpdate;
+  compact?: boolean;
+}) {
   const media = update.files.filter((f) => f.media_type !== 'DOCUMENT');
   const photos = media.filter((f) => f.media_type === 'PHOTO');
   const docs = update.files.filter((f) => f.media_type === 'DOCUMENT');
@@ -934,9 +1037,15 @@ export function UpdateBody({ update, compact = false }: { update: TrackerUpdate;
   return (
     <View>
       <View className="flex-row items-center justify-between gap-2">
-        <View className="flex-row items-center gap-1.5 rounded-md px-2 py-[3px]" style={{ backgroundColor: tone?.bg ?? '#F1EBE7' }}>
+        <View
+          className="flex-row items-center gap-1.5 rounded-md px-2 py-[3px]"
+          style={{ backgroundColor: tone?.bg ?? '#F1EBE7' }}
+        >
           {tone ? <Icon d={tone.icon} color={tone.fg} size={11} /> : null}
-          <Text className="font-madefor-semibold text-[11px]" style={{ color: tone?.fg ?? colors.primary }}>
+          <Text
+            className="font-madefor-semibold text-[11px]"
+            style={{ color: tone?.fg ?? colors.primary }}
+          >
             {update.stage_name}
           </Text>
         </View>
@@ -944,7 +1053,9 @@ export function UpdateBody({ update, compact = false }: { update: TrackerUpdate;
           {formatDateTime(update.at)}
         </Text>
       </View>
-      <Text className="mt-2.5 font-sora-semibold text-[16px] leading-[22px] text-primary">{update.title}</Text>
+      <Text className="mt-2.5 font-sora-semibold text-[16px] leading-[22px] text-primary">
+        {update.title}
+      </Text>
       {update.description ? (
         <Text
           numberOfLines={compact ? 3 : undefined}
@@ -1010,7 +1121,15 @@ export function UpdateBody({ update, compact = false }: { update: TrackerUpdate;
   );
 }
 
-function MediaTile({ file, more, onPress }: { file: TrackerFile; more: number; onPress: () => void }) {
+function MediaTile({
+  file,
+  more,
+  onPress,
+}: {
+  file: TrackerFile;
+  more: number;
+  onPress: () => void;
+}) {
   const video = file.media_type === 'VIDEO';
   return (
     <Pressable

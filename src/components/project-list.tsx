@@ -349,13 +349,13 @@ export function FinalMeasurementDetailsScreen({
   return (
     <StageDetailShell
       leadId={leadId}
-      title="Final measurement"
+      navTitle="Final measurement"
       onBack={onBack}
       renderBody={(data) =>
         data.final_measurement ? (
-          <FinalMeasurementDetailsBody fm={data.final_measurement} />
+          <FinalMeasurementDetailsBody fm={data.final_measurement} project={data.project} />
         ) : (
-          <View className="rounded-[20px] bg-white p-[18px]" style={cardShadow}>
+          <View className="rounded-[22px] border border-primary/10 bg-white p-5">
             <Text className="font-madefor text-[14px] text-primary/60">
               Final measurement details are not available yet.
             </Text>
