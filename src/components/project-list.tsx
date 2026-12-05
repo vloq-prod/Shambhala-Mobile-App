@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } 
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
 import {
   BookingDetailsBody,
+  ClientApprovalDetailsBody,
   FinalMeasurementDetailsBody,
   MilestoneRow,
   ProjectTracker,
@@ -218,7 +219,11 @@ export function ProjectTrackerScreen({
             }
             onOpenStage={(stageKey) => {
               const pathname =
-                stageKey === 'BOOKING' ? '/project/booking/[leadId]' : '/project/final-measurement/[leadId]';
+                stageKey === 'BOOKING'
+                  ? '/project/booking/[leadId]'
+                  : stageKey === 'FINAL_MEASUREMENT'
+                    ? '/project/final-measurement/[leadId]'
+                    : '/project/client-approval/[leadId]';
               router.push({ pathname, params: { leadId: String(leadId) } });
             }}
           />
@@ -358,6 +363,34 @@ export function FinalMeasurementDetailsScreen({
           <View className="rounded-[22px] border border-primary/10 bg-white p-5">
             <Text className="font-madefor text-[14px] text-primary/60">
               Final measurement details are not available yet.
+            </Text>
+          </View>
+        )
+      }
+    />
+  );
+}
+
+/** Dedicated Client approval documents screen (PPT & Quotation). */
+export function ClientApprovalDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      navTitle="Client approval"
+      onBack={onBack}
+      renderBody={(data) =>
+        data.client_approval ? (
+          <ClientApprovalDetailsBody approval={data.client_approval} project={data.project} />
+        ) : (
+          <View className="rounded-[22px] border border-primary/10 bg-white p-5">
+            <Text className="font-madefor text-[14px] text-primary/60">
+              Client approval documents are not available yet.
             </Text>
           </View>
         )

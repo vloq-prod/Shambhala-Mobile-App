@@ -50,7 +50,15 @@ export interface BookingConfirmation {
 export interface FinalMeasurementSummary {
   completed_at: string | null;
   notes: string | null;
-  documents: TrackerDocument[];
+  measurement_documents: TrackerDocument[];
+  site_photos: TrackerDocument[];
+}
+
+export interface ClientApprovalSummary {
+  approved: boolean;
+  stage_reached_at: string | null;
+  ppt_documents: TrackerDocument[];
+  quote_documents: TrackerDocument[];
 }
 
 export type StageKey =
@@ -135,6 +143,7 @@ export interface ProjectTrackerData {
   stages: TrackerStage[];
   booking: BookingConfirmation | null;
   final_measurement?: FinalMeasurementSummary | null;
+  client_approval?: ClientApprovalSummary | null;
   latest_update: TrackerUpdate | null;
 }
 

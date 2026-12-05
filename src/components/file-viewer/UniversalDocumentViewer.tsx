@@ -182,8 +182,8 @@ export function UniversalDocumentViewer({
   visible,
   file,
   onClose,
-  allowDownload = true,
-  allowShare = true,
+  allowDownload = false,
+  allowShare = false,
 }: UniversalDocumentViewerProps) {
   const insets = useSafeAreaInsets();
   const dark = useColorScheme() === 'dark';

@@ -1,10 +1,8 @@
 import { format, parseISO } from 'date-fns';
-import { File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
-import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
 import { useState, type PropsWithChildren } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
 import { UniversalImageViewer } from '@/components/file-viewer/UniversalImageViewer';
@@ -12,6 +10,7 @@ import { BrandMark, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import {
   type BookingConfirmation,
+  type ClientApprovalSummary,
   type CurrentStage,
   type FinalMeasurementSummary,
   type ProjectTrackerData,
@@ -111,7 +110,7 @@ export function ProjectTracker({
 }: {
   data: ProjectTrackerData;
   onOpenUpdates: () => void;
-  onOpenStage?: (stageKey: 'BOOKING' | 'FINAL_MEASUREMENT') => void;
+  onOpenStage?: (stageKey: 'BOOKING' | 'FINAL_MEASUREMENT' | 'CLIENT_APPROVAL') => void;
 }) {
   const { current, project } = data;
   return (
@@ -133,7 +132,9 @@ export function ProjectTracker({
               ? () => onOpenStage('BOOKING')
               : stage.key === 'FINAL_MEASUREMENT' && data.final_measurement && onOpenStage
                 ? () => onOpenStage('FINAL_MEASUREMENT')
-                : undefined;
+                : stage.key === 'CLIENT_APPROVAL' && data.client_approval && onOpenStage
+                  ? () => onOpenStage('CLIENT_APPROVAL')
+                  : undefined;
 
           return (
             <Milestone
@@ -776,6 +777,7 @@ export function FinalMeasurementDetailsBody({
   project: ProjectTrackerData['project'];
 }) {
   const completedDay = fm.completed_at ? formatDay(fm.completed_at) : null;
+  const hasAnyDocs = fm.measurement_documents.length > 0 || fm.site_photos.length > 0;
 
   return (
     <View className="gap-5">
@@ -823,22 +825,114 @@ export function FinalMeasurementDetailsBody({
         </View>
       ) : null}
 
-      {fm.documents.length > 0 ? (
+      {fm.measurement_documents.length > 0 ? (
         <View>
-          <SectionHeading>Documents &amp; site photos</SectionHeading>
+          <SectionHeading>Required documents</SectionHeading>
           <View className="gap-2.5">
-            {fm.documents.map((doc) => (
+            {fm.measurement_documents.map((doc) => (
               <DocumentRow key={doc.id} document={doc} />
             ))}
           </View>
         </View>
-      ) : (
+      ) : null}
+
+      {fm.site_photos.length > 0 ? (
+        <View>
+          <SectionHeading>Current site photos</SectionHeading>
+          <View className="gap-2.5">
+            {fm.site_photos.map((doc) => (
+              <DocumentRow key={doc.id} document={doc} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {!hasAnyDocs ? (
         <View className="rounded-[22px] border border-primary/10 bg-white p-5">
           <Text className="font-madefor text-[14px] leading-[20px]" style={{ color: muted }}>
             No measurement documents or site photos uploaded yet.
           </Text>
         </View>
-      )}
+      ) : null}
+    </View>
+  );
+}
+
+export function ClientApprovalDetailsBody({
+  approval,
+  project,
+}: {
+  approval: ClientApprovalSummary;
+  project: ProjectTrackerData['project'];
+}) {
+  const reachedDay = approval.stage_reached_at ? formatDay(approval.stage_reached_at) : null;
+  const hasAnyDocs = approval.ppt_documents.length > 0 || approval.quote_documents.length > 0;
+
+  return (
+    <View className="gap-5">
+      <View className="items-center px-2 pt-2">
+        <View
+          className="mb-4 h-14 w-14 items-center justify-center rounded-full"
+          style={{ backgroundColor: approval.approved ? '#E5F2E8' : '#FEF3C7' }}
+        >
+          <Icon
+            d={approval.approved ? trackerIcons.check : trackerIcons.clock}
+            color={approval.approved ? '#3B6E4C' : '#B45309'}
+            size={22}
+          />
+        </View>
+        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+          {approval.approved ? 'Designs approved' : 'Ready for review'}
+          <Text className="text-secondary">.</Text>
+        </Text>
+        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: muted }}>
+          {approval.approved
+            ? 'Your approved presentation and quotation are below.'
+            : 'Review the presentation and quotation shared by your design team.'}
+        </Text>
+
+        <View className="mt-4 items-center">
+          <View className="flex-row items-center gap-2">
+            <Icon d={icons.armchair} color={colors.secondary} size={16} />
+            <Text numberOfLines={1} className="font-sora-semibold text-[16px] text-primary">
+              {project.name}
+            </Text>
+          </View>
+          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+            {[project.lead_code, reachedDay ? `Shared on ${reachedDay}` : null].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
+      </View>
+
+      {approval.ppt_documents.length > 0 ? (
+        <View>
+          <SectionHeading>Presentation (PPT)</SectionHeading>
+          <View className="gap-2.5">
+            {approval.ppt_documents.map((doc) => (
+              <DocumentRow key={doc.id} document={doc} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {approval.quote_documents.length > 0 ? (
+        <View>
+          <SectionHeading>Quotation</SectionHeading>
+          <View className="gap-2.5">
+            {approval.quote_documents.map((doc) => (
+              <DocumentRow key={doc.id} document={doc} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {!hasAnyDocs ? (
+        <View className="rounded-[22px] border border-primary/10 bg-white p-5">
+          <Text className="font-madefor text-[14px] leading-[20px]" style={{ color: muted }}>
+            No presentation or quotation documents have been shared yet.
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -852,42 +946,18 @@ const kindLabels: Record<TrackerDocument['kind'], string> = {
 
 const DOC_ACTION_ICONS = {
   eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
-  download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
   pdfDoc: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4',
 } as const;
 
 function DocumentRow({ document }: { document: TrackerDocument }) {
   const [open, setOpen] = useState(false);
-  const [downloading, setDownloading] = useState(false);
   const isImage = document.kind === 'image';
-
-  const handleDownload = async () => {
-    if (downloading) return;
-    setDownloading(true);
-    try {
-      const safeName = document.name.replace(/[/\\]/g, '_');
-      const dest = new File(Paths.document, safeName);
-      await File.downloadFileAsync(document.url, dest);
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(dest.uri, {
-          mimeType: document.kind === 'pdf' ? 'application/pdf' : undefined,
-          dialogTitle: `Save ${document.name}`,
-        });
-      } else {
-        Alert.alert('Saved', `Saved ${safeName} to app documents.`);
-      }
-    } catch {
-      Alert.alert('Download failed', 'Couldn’t save this file. Please try again.');
-    } finally {
-      setDownloading(false);
-    }
-  };
 
   return (
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Open ${document.name}`}
+        accessibilityLabel={`View ${document.name}`}
         onPress={() => setOpen(true)}
         className="flex-row items-center gap-3 rounded-2xl border border-primary/10 bg-white px-3.5 py-3 active:opacity-80"
       >
@@ -900,38 +970,18 @@ function DocumentRow({ document }: { document: TrackerDocument }) {
             {`${kindLabels[document.kind]} · ${formatDay(document.uploaded_at)}`}
           </Text>
         </View>
-        <View className="flex-row items-center gap-1.5">
-          <Pressable
-            onPress={() => setOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel={`View ${document.name}`}
-            hitSlop={6}
-            className="h-9 w-9 items-center justify-center rounded-full active:opacity-60"
-            style={{ backgroundColor: '#F7F4F1' }}
-          >
-            <Icon d={DOC_ACTION_ICONS.eye} color={colors.primary} size={16} />
-          </Pressable>
-          <Pressable
-            onPress={() => void handleDownload()}
-            disabled={downloading}
-            accessibilityRole="button"
-            accessibilityLabel={`Download ${document.name}`}
-            hitSlop={6}
-            className="h-9 w-9 items-center justify-center rounded-full active:opacity-60"
-            style={{ backgroundColor: '#F7F4F1' }}
-          >
-            {downloading ? (
-              <ActivityIndicator size="small" color={colors.primary} />
-            ) : (
-              <Icon d={DOC_ACTION_ICONS.download} color={colors.primary} size={16} />
-            )}
-          </Pressable>
+        <View
+          className="h-9 w-9 items-center justify-center rounded-full"
+          style={{ backgroundColor: '#F7F4F1' }}
+        >
+          <Icon d={DOC_ACTION_ICONS.eye} color={colors.primary} size={16} />
         </View>
       </Pressable>
       {isImage ? (
         <UniversalImageViewer
           visible={open}
           images={[{ uri: document.url, name: document.name }]}
+          allowDownload={false}
           onClose={() => setOpen(false)}
         />
       ) : (
@@ -942,6 +992,7 @@ function DocumentRow({ document }: { document: TrackerDocument }) {
             url: document.url,
             mimeType: document.kind === 'pdf' ? 'application/pdf' : undefined,
           }}
+          allowDownload={false}
           onClose={() => setOpen(false)}
         />
       )}

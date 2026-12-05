@@ -240,8 +240,8 @@ export function UniversalImageViewer({
   images,
   initialIndex = 0,
   onClose,
-  allowDownload = true,
-  allowShare = true,
+  allowDownload = false,
+  allowShare = false,
 }: UniversalImageViewerProps) {
   const insets = useSafeAreaInsets();
   const { width, height } = Dimensions.get('window');
