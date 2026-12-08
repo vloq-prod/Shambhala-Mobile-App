@@ -2,6 +2,8 @@ import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { FloatingTabBar, TabIcon } from '@/components/floating-tab-bar';
@@ -21,6 +23,12 @@ function useChatBadge() {
 // Android gets the floating pill bar.
 export default function TabsLayout() {
   const signedIn = useAppSelector((state) => Boolean(state.auth.token));
+
+  useEffect(() => {
+    if (Platform.OS === 'android') {
+      void SystemUI.setBackgroundColorAsync(colors.background);
+    }
+  }, []);
 
   if (!signedIn && !IS_DEMO) return <Redirect href="/sign-in" />;
 
