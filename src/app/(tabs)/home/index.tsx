@@ -76,7 +76,7 @@ export default function HomeScreen() {
   const displayName = IS_DEMO ? DEMO_CLIENT_NAME : name;
 
   const openTracker = () =>
-    IS_DEMO || activeId === undefined
+    activeId === undefined
       ? router.navigate('/project')
       : router.navigate({ pathname: '/project/[leadId]', params: { leadId: String(activeId) } });
   const openPayments = () =>

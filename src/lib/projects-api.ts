@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { apiClient } from '@/lib/apiClient';
+import { IS_DEMO } from '@/lib/demo';
+import { demoClientProjects, demoProjectTracker, demoProjectUpdates } from '@/lib/projects-mock';
 import { useAppSelector } from '@/store';
 
 // Client-only endpoints from the backend's furnixcrm-mobile-app module.
@@ -22,10 +24,11 @@ export function useClientProjects() {
   return useQuery({
     queryKey: ['client-projects'],
     queryFn: async () => {
+      if (IS_DEMO) return demoClientProjects;
       const { data } = await apiClient.get<{ projects: ClientProject[] }>(PROJECTS_PATH);
       return data.projects;
     },
-    enabled: isClient,
+    enabled: isClient || IS_DEMO,
   });
 }
 
@@ -154,6 +157,7 @@ export function useProjectTracker(leadId: number | undefined) {
   return useQuery({
     queryKey: ['client-project-tracker', leadId],
     queryFn: async () => {
+      if (IS_DEMO) return demoProjectTracker(leadId);
       const { data } = await apiClient.get<ProjectTrackerData>(`${PROJECTS_PATH}/${leadId}/tracker`);
       return data;
     },
@@ -166,6 +170,7 @@ export function useProjectUpdates(leadId: number | undefined) {
   return useQuery({
     queryKey: ['client-project-updates', leadId],
     queryFn: async () => {
+      if (IS_DEMO) return demoProjectUpdates(leadId);
       const { data } = await apiClient.get<{ updates: TrackerUpdate[] }>(
         `${PROJECTS_PATH}/${leadId}/updates`,
       );
