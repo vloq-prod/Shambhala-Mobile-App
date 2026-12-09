@@ -444,8 +444,9 @@ export function ProjectUpdatesScreen({ leadId, onBack }: { leadId: number | unde
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={{ flexGrow: 0, flexShrink: 0 }}
             className="-mx-4 mt-4"
-            contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 8, alignItems: 'center' }}
           >
             <FilterChip label="All" active={filter === 'ALL'} onPress={() => setFilter('ALL')} />
             {stagesWithUpdates.map((s) => (
@@ -508,7 +509,7 @@ function FilterChip({ label, active, onPress }: { label: string; active: boolean
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       onPress={onPress}
-      className={`min-h-9 justify-center rounded-full border px-3.5 active:opacity-70 ${active ? 'border-primary bg-primary' : 'border-primary/15 bg-white'}`}
+      className={`h-9 items-center justify-center rounded-full border px-4 active:opacity-70 ${active ? 'border-primary bg-primary' : 'border-primary/15 bg-white'}`}
     >
       <Text className={`font-madefor-semibold text-[13px] ${active ? 'text-white' : 'text-primary'}`}>{label}</Text>
     </Pressable>

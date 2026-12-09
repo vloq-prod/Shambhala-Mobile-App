@@ -9,6 +9,7 @@ import { colors } from '@/constants/theme';
 import { useProjectDashboard } from '@/lib/dashboard-api';
 import { dashboardMock, mockDashboard, type PreviewScenario } from '@/lib/dashboard-mock';
 import { IS_DEMO } from '@/lib/demo';
+import { useProjectTracker } from '@/lib/projects-api';
 
 // My Payments for one booking: what's been paid against the booking value.
 // Shares the dashboard query, so it opens instantly from Home.
@@ -22,6 +23,7 @@ export default function MyPaymentsScreen() {
   const validId = Number.isInteger(leadId) && leadId > 0 ? leadId : undefined;
 
   const dashboard = useProjectDashboard(validId, !IS_DEMO);
+  const tracker = useProjectTracker(validId);
   const data = IS_DEMO
     ? mockDashboard(scenario && scenario in dashboardMock ? scenario : 'production', validId)
     : dashboard.data;
@@ -36,7 +38,10 @@ export default function MyPaymentsScreen() {
           IS_DEMO ? undefined : (
             <RefreshControl
               refreshing={dashboard.isRefetching}
-              onRefresh={() => void dashboard.refetch()}
+              onRefresh={() => {
+                void dashboard.refetch();
+                void tracker.refetch();
+              }}
               tintColor={colors.secondary}
             />
           )
@@ -72,10 +77,14 @@ export default function MyPaymentsScreen() {
 
           {data ? (
             <>
-              <PaymentsSummary payments={data.payments} />
+              <PaymentsSummary payments={data.payments} stages={tracker.data?.stages} />
 
               <SectionTitle>Payment history</SectionTitle>
-              <PaymentHistory receipts={data.payments.receipts} />
+              <PaymentHistory
+                receipts={data.payments.receipts}
+                bookingValue={data.payments.booking_value}
+                stages={tracker.data?.stages}
+              />
 
               <View className="mt-6">
                 <PaymentHelpCard

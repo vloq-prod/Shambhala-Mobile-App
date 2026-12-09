@@ -51,7 +51,7 @@ export function AppProviders({ children }: PropsWithChildren) {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <KeyboardProvider>
+        <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
           <ReduxProvider store={store}>
             <QueryClientProvider client={queryClient}>
               <PushNotifications />

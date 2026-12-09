@@ -30,7 +30,7 @@ import {
   type ProjectCount,
 } from '@/lib/dashboard-mock';
 import { DEMO_CLIENT_NAME, IS_DEMO } from '@/lib/demo';
-import { projectTitle, useClientProjects } from '@/lib/projects-api';
+import { projectTitle, useClientProjects, useProjectTracker } from '@/lib/projects-api';
 import { useAppSelector } from '@/store';
 
 // Client Home dashboard. Signed-in clients see their bookings from the CRM;
@@ -68,6 +68,7 @@ export default function HomeScreen() {
   const activeId = bookings.some((b) => b.id === selectedId) ? selectedId : bookings[0]?.id;
 
   const dashboard = useProjectDashboard(activeId, live);
+  const tracker = useProjectTracker(activeId);
   const data: DashboardData | undefined = IS_DEMO
     ? mockDashboard(scenario, activeId)
     : dashboard.data;
@@ -89,6 +90,7 @@ export default function HomeScreen() {
   const refresh = () => {
     void projects.refetch();
     void dashboard.refetch();
+    void tracker.refetch();
   };
 
   // What to show below the greeting while there is no dashboard yet.
@@ -206,7 +208,11 @@ export default function HomeScreen() {
               ) : null}
 
               <SectionTitle>Payments</SectionTitle>
-              <PaymentsCard payments={data.payments} onViewAll={openPayments} />
+              <PaymentsCard
+                payments={data.payments}
+                stages={tracker.data?.stages}
+                onViewAll={openPayments}
+              />
 
               {data.team.length ? (
                 <>

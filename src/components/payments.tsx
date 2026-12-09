@@ -13,8 +13,13 @@ import { formatDay } from '@/components/project-tracker';
 import { Icon } from '@/components/project-ui';
 import { dashboardImages } from '@/constants/dashboard-images';
 import { colors } from '@/constants/theme';
-import type { DashboardPayments, PaymentReceipt, TeamMember } from '@/lib/dashboard-api';
-import { formatINR } from '@/lib/projects-api';
+import {
+  computeMilestonePayments,
+  type DashboardPayments,
+  type PaymentReceipt,
+  type TeamMember,
+} from '@/lib/dashboard-api';
+import type { TrackerStage } from '@/lib/projects-api';
 
 // Building blocks of the My Payments screen. Read-only for the client. The
 // CRM records payments as they are received, so this shows what's paid.
@@ -26,12 +31,22 @@ export const payIcons = {
 
 /* -------------------------------- Summary -------------------------------- */
 
-export function PaymentsSummary({ payments }: { payments: DashboardPayments }) {
-  const hasValue = payments.booking_value > 0;
-  const pct = hasValue
-    ? Math.min(100, Math.round((payments.paid / payments.booking_value) * 100))
-    : 0;
-  const count = payments.receipts.length;
+export function PaymentsSummary({
+  payments,
+  stages,
+}: {
+  payments: DashboardPayments;
+  stages?: TrackerStage[];
+}) {
+  const milestone = computeMilestonePayments(stages);
+  const hasValue = milestone !== null || payments.booking_value > 0;
+  const pct = milestone
+    ? milestone.paidPct
+    : payments.booking_value > 0
+      ? Math.min(100, Math.round((payments.paid / payments.booking_value) * 100))
+      : 0;
+  const remainingPct = milestone ? milestone.remainingPct : hasValue ? Math.max(0, 100 - pct) : 0;
+  const count = milestone ? milestone.receipts.length : payments.receipts.length;
 
   return (
     <View className="overflow-hidden rounded-[28px] bg-primary px-5 pb-5 pt-[22px]">
@@ -43,11 +58,11 @@ export function PaymentsSummary({ payments }: { payments: DashboardPayments }) {
             Total paid
           </Text>
           <Text className="mt-1 font-sora-semibold text-[30px] leading-[36px] tracking-[-0.5px] text-white">
-            {formatINR(payments.paid)}
+            {hasValue ? `${pct}%` : '—'}
           </Text>
           {hasValue ? (
             <Text className="mt-1 font-madefor text-[13px] text-white/70">
-              {`of ${formatINR(payments.booking_value)} booking value`}
+              of total payment
             </Text>
           ) : null}
         </View>
@@ -66,7 +81,7 @@ export function PaymentsSummary({ payments }: { payments: DashboardPayments }) {
 
       {hasValue ? (
         <View className="mt-5">
-          <PaidBar paid={payments.paid} total={payments.booking_value} dark />
+          <PaidBar paid={pct} total={100} dark />
         </View>
       ) : null}
 
@@ -74,7 +89,7 @@ export function PaymentsSummary({ payments }: { payments: DashboardPayments }) {
         {hasValue ? (
           <Stat
             label="Remaining"
-            value={payments.remaining === 0 ? 'Fully paid' : formatINR(payments.remaining)}
+            value={remainingPct === 0 ? 'Fully paid' : `${remainingPct}%`}
           />
         ) : null}
         <Stat label="Payments" value={`${count} received`} />
@@ -94,7 +109,17 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 /* -------------------------------- History -------------------------------- */
 
-function ReceiptRow({ receipt, last }: { receipt: PaymentReceipt; last: boolean }) {
+function ReceiptRow({
+  label,
+  date,
+  pct,
+  last,
+}: {
+  label: string;
+  date: string | null;
+  pct: number | null;
+  last: boolean;
+}) {
   return (
     <View
       className={`flex-row items-center gap-3 py-3.5 ${last ? '' : 'border-b border-primary/10'}`}
@@ -106,20 +131,45 @@ function ReceiptRow({ receipt, last }: { receipt: PaymentReceipt; last: boolean 
         <Icon d={dashIcons.check} color="#15803D" size={18} />
       </View>
       <View className="flex-1">
-        <Text className="font-sora-semibold text-[14px] text-primary">{receipt.label}</Text>
+        <Text className="font-sora-semibold text-[14px] text-primary">{label}</Text>
         <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
-          {`Received ${formatDay(receipt.date)}`}
+          {date ? `Received ${formatDay(date)}` : 'Payment received'}
         </Text>
       </View>
-      <Text className="font-sora-semibold text-[15px]" style={{ color: '#15803D' }}>
-        {`+${formatINR(receipt.amount)}`}
-      </Text>
+      {pct !== null ? (
+        <Text className="font-sora-semibold text-[15px]" style={{ color: '#15803D' }}>
+          {`+${pct}%`}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
-export function PaymentHistory({ receipts }: { receipts: PaymentReceipt[] }) {
-  if (!receipts.length) {
+export function PaymentHistory({
+  receipts,
+  bookingValue = 0,
+  stages,
+}: {
+  receipts: PaymentReceipt[];
+  bookingValue?: number;
+  stages?: TrackerStage[];
+}) {
+  const milestone = computeMilestonePayments(stages);
+  const items = milestone
+    ? milestone.receipts.map((m) => ({
+        key: m.id,
+        label: m.label,
+        date: m.date,
+        pct: m.percent,
+      }))
+    : receipts.map((r) => ({
+        key: String(r.id),
+        label: r.label,
+        date: r.date,
+        pct: bookingValue > 0 ? Math.round((r.amount / bookingValue) * 100) : null,
+      }));
+
+  if (!items.length) {
     return (
       <Card className="items-center p-6">
         <Icon d={payIcons.receipt} color={muted} size={26} />
@@ -131,8 +181,14 @@ export function PaymentHistory({ receipts }: { receipts: PaymentReceipt[] }) {
   }
   return (
     <Card className="px-[18px] py-1">
-      {receipts.map((r, i) => (
-        <ReceiptRow key={r.id} receipt={r} last={i === receipts.length - 1} />
+      {items.map((item, i) => (
+        <ReceiptRow
+          key={item.key}
+          label={item.label}
+          date={item.date}
+          pct={item.pct}
+          last={i === items.length - 1}
+        />
       ))}
     </Card>
   );

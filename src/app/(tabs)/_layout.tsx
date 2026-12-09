@@ -1,3 +1,4 @@
+import { NavigationBar } from 'expo-navigation-bar';
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { NativeTabs } from 'expo-router/native-tabs';
@@ -34,8 +35,9 @@ export default function TabsLayout() {
 
   return (
     <>
-      {/* Dark status bar text on the white tab screens. */}
+      {/* Dark status/navigation bar text on the cream tab screens. */}
       <StatusBar style="dark" />
+      {Platform.OS === 'android' ? <NavigationBar style="dark" /> : null}
       {Platform.OS === 'ios' ? <IosTabs /> : <AndroidTabs />}
     </>
   );

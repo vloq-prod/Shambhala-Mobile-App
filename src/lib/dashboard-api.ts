@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { apiClient } from '@/lib/apiClient';
-import type { StageKey, StageStatus } from '@/lib/projects-api';
+import type { StageKey, StageStatus, TrackerStage } from '@/lib/projects-api';
 
 // Home dashboard for one booking: GET /furnixcrm-mobile-app/client/projects/:leadId/dashboard.
 
@@ -62,6 +62,50 @@ export interface DashboardData {
   prepare: { title: string; points: string[] } | null;
   team: TeamMember[];
   payments: DashboardPayments;
+}
+
+export interface MilestoneReceipt {
+  id: StageKey;
+  label: string;
+  date: string | null;
+  percent: number;
+}
+
+const PAYMENT_MILESTONES: { key: StageKey; label: string; percent: number }[] = [
+  { key: 'BOOKING', label: 'Booking payment', percent: 10 },
+  { key: 'CLIENT_APPROVAL', label: 'Design approval payment', percent: 60 },
+  { key: 'READY_TO_DISPATCH', label: 'Ready to dispatch payment', percent: 30 },
+];
+
+/**
+ * Computes received payment percentages from stage completion:
+ * Booking = 10%, Client approval = 60%, Ready to dispatch = 30%.
+ */
+export function computeMilestonePayments(stages?: TrackerStage[]) {
+  if (!stages?.length) return null;
+  const byKey = new Map(stages.map((s) => [s.key, s]));
+  const received: MilestoneReceipt[] = [];
+  let paidPct = 0;
+
+  for (const m of PAYMENT_MILESTONES) {
+    const stage = byKey.get(m.key);
+    if (stage?.status === 'COMPLETED') {
+      paidPct += m.percent;
+      received.push({
+        id: m.key,
+        label: m.label,
+        date: stage.completed_at ?? stage.started_at,
+        percent: m.percent,
+      });
+    }
+  }
+
+  return {
+    paidPct: Math.min(100, paidPct),
+    remainingPct: Math.max(0, 100 - paidPct),
+    /** Newest milestone first. */
+    receipts: received.reverse(),
+  };
 }
 
 export function useProjectDashboard(leadId: number | undefined, enabled = true) {

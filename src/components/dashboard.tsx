@@ -8,9 +8,15 @@ import { formatDay, StatusChip } from '@/components/project-tracker';
 import { cardShadow, Icon } from '@/components/project-ui';
 import { dashboardImages, projectPhoto } from '@/constants/dashboard-images';
 import { colors } from '@/constants/theme';
-import type { DashboardData, DashboardStage, NextStage, TeamMember } from '@/lib/dashboard-api';
+import {
+  computeMilestonePayments,
+  type DashboardData,
+  type DashboardStage,
+  type NextStage,
+  type TeamMember,
+} from '@/lib/dashboard-api';
 import type { ClientBooking } from '@/lib/dashboard-mock';
-import { formatINR } from '@/lib/projects-api';
+import type { TrackerStage } from '@/lib/projects-api';
 
 // Home dashboard building blocks. Read-only for the client.
 
@@ -430,13 +436,40 @@ export function PaidBar({
 /** Home card: paid so far against the booking value, and the latest payment. */
 export function PaymentsCard({
   payments,
+  stages,
   onViewAll,
 }: {
   payments: DashboardData['payments'];
+  stages?: TrackerStage[];
   onViewAll: () => void;
 }) {
-  const latest = payments.receipts[0];
-  const settled = payments.booking_value > 0 && payments.remaining === 0;
+  const milestone = computeMilestonePayments(stages);
+  const latestMilestone = milestone?.receipts[0];
+  const latestFallback = payments.receipts[0];
+  const hasValue = milestone !== null || payments.booking_value > 0;
+  const paidPct = milestone
+    ? milestone.paidPct
+    : payments.booking_value > 0
+      ? Math.min(100, Math.round((payments.paid / payments.booking_value) * 100))
+      : 0;
+  const remainingPct = milestone ? milestone.remainingPct : hasValue ? Math.max(0, 100 - paidPct) : 0;
+  const latest = latestMilestone
+    ? {
+        label: latestMilestone.label,
+        date: latestMilestone.date,
+        pct: latestMilestone.percent,
+      }
+    : latestFallback
+      ? {
+          label: latestFallback.label,
+          date: latestFallback.date,
+          pct:
+            payments.booking_value > 0
+              ? Math.round((latestFallback.amount / payments.booking_value) * 100)
+              : null,
+        }
+      : null;
+  const settled = hasValue && remainingPct === 0;
   return (
     <Card className="p-[18px]">
       <View className="flex-row items-start justify-between gap-3">
@@ -445,11 +478,11 @@ export function PaymentsCard({
             Paid so far
           </Text>
           <Text className="mt-1 font-sora-semibold text-[26px] tracking-[-0.5px] text-primary">
-            {formatINR(payments.paid)}
+            {hasValue ? `${paidPct}%` : '—'}
           </Text>
-          {payments.booking_value > 0 ? (
+          {hasValue ? (
             <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
-              {`of ${formatINR(payments.booking_value)} booking value`}
+              of total payment
             </Text>
           ) : null}
         </View>
@@ -465,12 +498,12 @@ export function PaymentsCard({
         ) : null}
       </View>
 
-      {payments.booking_value > 0 ? (
+      {hasValue ? (
         <View className="mt-4">
-          <PaidBar paid={payments.paid} total={payments.booking_value} />
+          <PaidBar paid={paidPct} total={100} />
           {settled ? null : (
             <Text className="mt-2 font-madefor text-[12px]" style={{ color: muted }}>
-              {`${formatINR(payments.remaining)} remaining`}
+              {`${remainingPct}% remaining`}
             </Text>
           )}
         </View>
@@ -489,12 +522,14 @@ export function PaymentsCard({
               Latest payment
             </Text>
             <Text numberOfLines={1} className="mt-0.5 font-sora-semibold text-[14px] text-primary">
-              {`${latest.label} · ${formatDay(latest.date)}`}
+              {latest.date ? `${latest.label} · ${formatDay(latest.date)}` : latest.label}
             </Text>
           </View>
-          <Text className="font-sora-semibold text-[14px]" style={{ color: '#15803D' }}>
-            {formatINR(latest.amount)}
-          </Text>
+          {latest.pct !== null ? (
+            <Text className="font-sora-semibold text-[14px]" style={{ color: '#15803D' }}>
+              {`+${latest.pct}%`}
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
