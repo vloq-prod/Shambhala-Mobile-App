@@ -20,8 +20,11 @@ import {
   Composer,
   DateChip,
   dayLabel,
+  MediaAlbumBubble,
   MessageBubble,
   PhotoViewer,
+  type PhotoMsg,
+  type PhotoViewerSource,
   ProjectAvatar,
   ReactionBar,
   roleColor,
@@ -47,7 +50,8 @@ type Row =
   | { type: 'hours'; key: string }
   | { type: 'typing'; key: string; member: ChatMember }
   | { type: 'unread'; key: string; count: number }
-  | { type: 'msg'; key: string; message: ChatMessage; showAuthor: boolean };
+  | { type: 'msg'; key: string; message: ChatMessage; showAuthor: boolean }
+  | { type: 'album'; key: string; messages: PhotoMsg[]; showAuthor: boolean };
 
 const HEADER_HEIGHT = 62;
 
@@ -72,7 +76,7 @@ function ChatView({ chat }: { chat: ChatController }) {
   const { thread, typing, unreadFrom } = chat;
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [actionsFor, setActionsFor] = useState<ChatMessage | null>(null);
-  const [photo, setPhoto] = useState<ChatMessage | null>(null);
+  const [photo, setPhoto] = useState<PhotoViewerSource>(null);
   const [sheet, setSheet] = useState<'attach' | 'team' | null>(null);
   const list = useRef<FlatList<Row>>(null);
   const [awayFromBottom, setAwayFromBottom] = useState(false);
@@ -105,22 +109,42 @@ function ChatView({ chat }: { chat: ChatController }) {
         return;
       }
     }
-    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8 };
+    const options: ImagePicker.ImagePickerOptions = camera
+      ? { mediaTypes: ['images', 'videos'], quality: 0.8 }
+      : {
+          mediaTypes: ['images', 'videos'],
+          allowsMultipleSelection: true,
+          selectionLimit: 10,
+          quality: 0.8,
+        };
     const result = camera
       ? await ImagePicker.launchCameraAsync(options)
       : await ImagePicker.launchImageLibraryAsync(options);
-    const asset = result.canceled ? null : result.assets[0];
-    if (!asset) return;
-    chat.sendFile(
-      {
-        uri: asset.uri,
-        name: asset.fileName ?? `photo-${Date.now()}.jpg`,
-        mimeType: asset.mimeType ?? 'image/jpeg',
-        size: asset.fileSize,
-      },
-      'photo',
-      reply(),
-    );
+    if (result.canceled || !result.assets.length) return;
+
+    const maxBytes = 25 * 1024 * 1024;
+    const valid = result.assets.filter((a) => !a.fileSize || a.fileSize <= maxBytes);
+    if (valid.length < result.assets.length) {
+      Alert.alert('File too large', 'Files larger than 25 MB were skipped.');
+    }
+    if (!valid.length) return;
+
+    const replyId = reply();
+    valid.forEach((asset, index) => {
+      const isVideo = asset.type === 'video' || asset.mimeType?.startsWith('video/');
+      const fallbackExt = isVideo ? 'mp4' : 'jpg';
+      const fallbackMime = isVideo ? 'video/mp4' : 'image/jpeg';
+      chat.sendFile(
+        {
+          uri: asset.uri,
+          name: asset.fileName ?? `${isVideo ? 'video' : 'photo'}-${Date.now()}-${index}.${fallbackExt}`,
+          mimeType: asset.mimeType ?? fallbackMime,
+          size: asset.fileSize,
+        },
+        'photo',
+        index === 0 ? replyId : undefined,
+      );
+    });
   };
 
   const pickDocument = async () => {
@@ -154,7 +178,11 @@ function ChatView({ chat }: { chat: ChatController }) {
     const out: Row[] = [{ type: 'hours', key: 'hours' }];
     let lastDay = '';
     let lastSender: number | null | undefined;
-    for (const m of thread.messages) {
+    const isGroupableMedia = (m: ChatMessage): m is PhotoMsg =>
+      m.kind === 'photo' && !m.deleted && !m.caption && !m.replyTo;
+
+    for (let i = 0; i < thread.messages.length; i++) {
+      const m = thread.messages[i];
       const day = dayLabel(m.at);
       if (day !== lastDay) {
         out.push({ type: 'date', key: `d-${m.id}`, label: day });
@@ -164,6 +192,34 @@ function ChatView({ chat }: { chat: ChatController }) {
       if (unreadFrom?.id === m.id) {
         out.push({ type: 'unread', key: 'unread', count: unreadFrom.count });
         lastSender = undefined;
+      }
+      if (isGroupableMedia(m)) {
+        const album: PhotoMsg[] = [m];
+        const baseTime = new Date(m.at).getTime();
+        while (i + 1 < thread.messages.length) {
+          const next = thread.messages[i + 1];
+          if (
+            !isGroupableMedia(next) ||
+            next.senderId !== m.senderId ||
+            dayLabel(next.at) !== day ||
+            unreadFrom?.id === next.id ||
+            Math.abs(new Date(next.at).getTime() - baseTime) > 2 * 60 * 1000
+          ) {
+            break;
+          }
+          album.push(next);
+          i++;
+        }
+        if (album.length >= 2) {
+          out.push({
+            type: 'album',
+            key: `album-${album[0].id}`,
+            messages: album,
+            showAuthor: m.senderId !== lastSender,
+          });
+          lastSender = m.senderId;
+          continue;
+        }
       }
       const sender = m.kind === 'auto' ? undefined : m.senderId;
       out.push({ type: 'msg', key: m.id, message: m, showAuthor: sender !== lastSender });
@@ -222,6 +278,24 @@ function ChatView({ chat }: { chat: ChatController }) {
                 if (item.type === 'hours') return <WorkingHoursNote text={thread.workingHours} />;
                 if (item.type === 'typing') return <TypingBubble member={item.member} />;
                 if (item.type === 'unread') return <UnreadDivider count={item.count} />;
+                if (item.type === 'album') {
+                  const first = item.messages[0];
+                  const row = (
+                    <MediaAlbumBubble
+                      messages={item.messages}
+                      thread={thread}
+                      showAuthor={item.showAuthor}
+                      onLongPress={(target) => setActionsFor(target)}
+                      onReply={() => setReplyTo(first)}
+                      onOpenItem={(index) => setPhoto({ items: item.messages, index })}
+                    />
+                  );
+                  return new Date(first.at).getTime() > openedAt ? (
+                    <Reanimated.View entering={FadeInDown.duration(220)}>{row}</Reanimated.View>
+                  ) : (
+                    row
+                  );
+                }
                 const m = item.message;
                 const row =
                   m.kind === 'auto' ? (

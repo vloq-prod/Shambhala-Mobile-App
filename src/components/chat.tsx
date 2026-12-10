@@ -15,14 +15,18 @@ import {
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Reanimated, {
   Extrapolation,
+  FadeIn,
+  FadeInDown,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, G, Path, Pattern, Rect } from 'react-native-svg';
+import { WebView } from 'react-native-webview';
 import { scheduleOnRN } from 'react-native-worklets';
+
+import { FurnitureWallpaper } from '@/components/furniture-wallpaper';
 
 import { Glass } from '@/components/glass';
 import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
@@ -586,13 +590,22 @@ export function MessageBubble({
             <Pressable
               onPress={() => onOpenPhoto(message)}
               accessibilityRole="imagebutton"
-              accessibilityLabel="Open photo"
+              accessibilityLabel={message.isVideo ? 'Open video' : 'Open photo'}
             >
-              <Image
-                source={message.image}
-                contentFit="cover"
-                style={{ width: 230, height: 250, borderRadius: 14 }}
-              />
+              <View style={{ width: 230, height: 250, borderRadius: 14, overflow: 'hidden', backgroundColor: '#1E1815' }}>
+                <Image
+                  source={message.image}
+                  contentFit="cover"
+                  style={{ width: 230, height: 250 }}
+                />
+                {message.isVideo ? (
+                  <View className="absolute inset-0 items-center justify-center bg-black/25">
+                    <View className="h-12 w-12 items-center justify-center rounded-full bg-black/60 pl-0.5">
+                      <Icon d={chatIcons.play} color="#FFFFFF" size={22} />
+                    </View>
+                  </View>
+                ) : null}
+              </View>
               {message.caption ? (
                 <Text className="px-2 pt-1.5 font-madefor text-[15px] text-primary">
                   {message.caption}
@@ -632,6 +645,137 @@ export function MessageBubble({
             ))}
           </View>
         ) : null}
+      </View>
+    </SwipeToReply>
+  );
+}
+
+export type PhotoMsg = Extract<ChatMessage, { kind: 'photo' }>;
+
+function MediaTile({
+  item,
+  width,
+  height,
+  extraCount,
+  onPress,
+}: {
+  item: PhotoMsg;
+  width: number;
+  height: number;
+  extraCount?: number;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="imagebutton"
+      accessibilityLabel={item.isVideo ? 'Open video' : 'Open photo'}
+      style={{ width, height, borderRadius: 10, overflow: 'hidden', backgroundColor: '#1E1815' }}
+    >
+      <Image source={item.image} contentFit="cover" style={{ width, height }} />
+      {item.isVideo && !extraCount ? (
+        <View className="absolute inset-0 items-center justify-center bg-black/25">
+          <View className="h-10 w-10 items-center justify-center rounded-full bg-black/60 pl-0.5">
+            <Icon d={chatIcons.play} color="#FFFFFF" size={18} />
+          </View>
+        </View>
+      ) : null}
+      {extraCount ? (
+        <View className="absolute inset-0 items-center justify-center bg-black/55">
+          <Text className="font-madefor-bold text-[22px] text-white">{`+${extraCount}`}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** WhatsApp-style grouped media album bubble (2, 3, or 4+ photos/videos). */
+export function MediaAlbumBubble({
+  messages,
+  thread,
+  showAuthor,
+  onLongPress,
+  onReply,
+  onOpenItem,
+}: {
+  messages: PhotoMsg[];
+  thread: ChatThread;
+  showAuthor: boolean;
+  onLongPress: (m: PhotoMsg) => void;
+  onReply: () => void;
+  onOpenItem: (index: number) => void;
+}) {
+  const first = messages[0];
+  const last = messages[messages.length - 1];
+  const own = first.senderId === null;
+  const author = memberById(thread, first.senderId);
+  const visible = messages.slice(0, 4);
+  const extra = messages.length > 4 ? messages.length - 4 : 0;
+
+  return (
+    <SwipeToReply onReply={onReply} enabled>
+      <View className={`flex-row px-3 ${own ? 'justify-end' : 'justify-start'} ${showAuthor ? 'mt-2.5' : 'mt-[3px]'}`}>
+        {!own ? (
+          <View style={{ width: 30 }} className="mr-1.5 justify-start">
+            {showAuthor && author ? <Avatar name={author.name} size={30} /> : null}
+          </View>
+        ) : null}
+        <Pressable
+          onLongPress={() => onLongPress(last)}
+          delayLongPress={300}
+          className={`overflow-hidden rounded-[12px] p-1 ${showAuthor ? (own ? 'rounded-tr-[3px]' : 'rounded-tl-[3px]') : ''}`}
+          style={{
+            backgroundColor: own ? ownBubble : '#FFFFFF',
+            shadowColor: '#000',
+            shadowOpacity: 0.06,
+            shadowRadius: 1.5,
+            shadowOffset: { width: 0, height: 1 },
+            elevation: 1,
+          }}
+        >
+          {!own && showAuthor && author ? (
+            <Text className="px-2 pt-1 pb-1 font-madefor-semibold text-[12px]" style={{ color: roleColor[author.role] }}>
+              {`${author.name} · ${author.role}`}
+            </Text>
+          ) : null}
+
+          {messages.length === 2 ? (
+            <View className="flex-row gap-[3px]">
+              <MediaTile item={visible[0]} width={120} height={170} onPress={() => onOpenItem(0)} />
+              <MediaTile item={visible[1]} width={120} height={170} onPress={() => onOpenItem(1)} />
+            </View>
+          ) : messages.length === 3 ? (
+            <View className="flex-row gap-[3px]">
+              <MediaTile item={visible[0]} width={120} height={183} onPress={() => onOpenItem(0)} />
+              <View className="gap-[3px]">
+                <MediaTile item={visible[1]} width={120} height={90} onPress={() => onOpenItem(1)} />
+                <MediaTile item={visible[2]} width={120} height={90} onPress={() => onOpenItem(2)} />
+              </View>
+            </View>
+          ) : (
+            <View className="gap-[3px]">
+              <View className="flex-row gap-[3px]">
+                <MediaTile item={visible[0]} width={120} height={120} onPress={() => onOpenItem(0)} />
+                <MediaTile item={visible[1]} width={120} height={120} onPress={() => onOpenItem(1)} />
+              </View>
+              <View className="flex-row gap-[3px]">
+                <MediaTile item={visible[2]} width={120} height={120} onPress={() => onOpenItem(2)} />
+                <MediaTile
+                  item={visible[3]}
+                  width={120}
+                  height={120}
+                  extraCount={extra}
+                  onPress={() => onOpenItem(3)}
+                />
+              </View>
+            </View>
+          )}
+
+          <View className="absolute bottom-2 right-2.5 flex-row items-center gap-1 rounded-full bg-black/45 px-2 py-0.5">
+            <Text className="font-madefor text-[10px] text-white/95">{timeOf(last.at)}</Text>
+            {own ? <Ticks delivery={last.failed ? 'failed' : last.delivery} /> : null}
+          </View>
+        </Pressable>
       </View>
     </SwipeToReply>
   );
@@ -713,70 +857,8 @@ function SwipeToReply({
 
 /* ------------------------------- Wallpaper -------------------------------- */
 
-// Furniture doodles tiled at low opacity, like WhatsApp's chat wallpaper.
-const doodles: { d: string; x: number; y: number; r: number; s: number }[] = [
-  {
-    d: 'M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0zM5 18v2M19 18v2',
-    x: 8,
-    y: 10,
-    r: -12,
-    s: 1.1,
-  },
-  { d: 'M9 2h6l3 7H6zM12 9v11M8 22h8', x: 78, y: 4, r: 10, s: 0.9 },
-  {
-    d: 'M12 22v-8M12 14c-4 0-6-3-6-7 4 0 6 3 6 7zM12 14c4 0 6-3 6-7-4 0-6 3-6 7M8 22h8',
-    x: 118,
-    y: 54,
-    r: -6,
-    s: 1,
-  },
-  { d: 'M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6', x: 40, y: 70, r: 8, s: 0.85 },
-  {
-    d: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
-    x: 150,
-    y: 6,
-    r: 14,
-    s: 0.8,
-  },
-  { d: 'M4 21V10a8 8 0 0 1 16 0v11M4 15h16M9 21v-6M15 21v-6', x: 88, y: 112, r: -10, s: 0.85 },
-  { d: 'M5 12h14l-1.5 8h-11zM8 12V8a4 4 0 0 1 8 0v4', x: 8, y: 128, r: 6, s: 0.9 },
-  {
-    d: 'M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z',
-    x: 156,
-    y: 120,
-    r: 0,
-    s: 0.75,
-  },
-];
-
 export function ChatWallpaper() {
-  return (
-    <Svg
-      pointerEvents="none"
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-      width="100%"
-      height="100%"
-    >
-      <Defs>
-        <Pattern id="doodle" patternUnits="userSpaceOnUse" width={190} height={170}>
-          {doodles.map((g, i) => (
-            <G key={i} transform={`translate(${g.x} ${g.y}) rotate(${g.r} 12 12) scale(${g.s})`}>
-              <Path
-                d={g.d}
-                stroke="#493630"
-                strokeOpacity={0.07}
-                strokeWidth={1.5}
-                fill="none"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </G>
-          ))}
-        </Pattern>
-      </Defs>
-      <Rect x="0" y="0" width="100%" height="100%" fill="url(#doodle)" />
-    </Svg>
-  );
+  return <FurnitureWallpaper />;
 }
 
 /* ---------------------------- Unread / scroll ---------------------------- */
@@ -936,18 +1018,21 @@ export function BottomSheet({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="none"
       onRequestClose={onClose}
       statusBarTranslucent
     >
       <View className="flex-1 justify-end">
-        <Pressable
-          className="absolute inset-0"
-          style={{ backgroundColor: 'rgba(36,27,23,0.45)' }}
-          onPress={onClose}
-          accessibilityLabel="Close"
-        />
-        <View
+        <Reanimated.View entering={FadeIn.duration(180)} className="absolute inset-0">
+          <Pressable
+            className="flex-1"
+            style={{ backgroundColor: 'rgba(36,27,23,0.45)' }}
+            onPress={onClose}
+            accessibilityLabel="Close"
+          />
+        </Reanimated.View>
+        <Reanimated.View
+          entering={FadeInDown.duration(220)}
           className="rounded-t-[28px] px-5 pt-3"
           style={{
             backgroundColor: colors.background,
@@ -956,7 +1041,7 @@ export function BottomSheet({
         >
           <View className="mb-4 h-1.5 w-11 self-center rounded-full bg-primary/15" />
           {children}
-        </View>
+        </Reanimated.View>
       </View>
     </Modal>
   );
@@ -1068,25 +1153,69 @@ function ChatDocumentCard({
   );
 }
 
+export type PhotoViewerSource =
+  | ChatMessage
+  | { items: PhotoMsg[]; index: number }
+  | null;
+
+const photoUriOf = (photo: PhotoMsg) =>
+  typeof photo.image === 'object' && 'uri' in photo.image
+    ? photo.image.uri
+    : typeof photo.image === 'string'
+      ? photo.image
+      : null;
+
 export function PhotoViewer({
   source,
   onClose,
 }: {
-  source: ChatMessage | null;
+  source: PhotoViewerSource;
   onClose: () => void;
 }) {
-  const photo = source && source.kind === 'photo' ? source : null;
-  const uri =
-    photo && typeof photo.image === 'object' && 'uri' in photo.image
-      ? photo.image.uri
-      : typeof photo?.image === 'string'
-        ? photo.image
-        : null;
+  const insets = useSafeAreaInsets();
+  const album = source && 'items' in source ? source : null;
+  const single = source && !('items' in source) && source.kind === 'photo' ? source : null;
+  const selected = album ? album.items[album.index] : single;
+  const selectedUri = selected ? photoUriOf(selected) : null;
+
+  if (selected?.isVideo && selectedUri) {
+    const html = `<!DOCTYPE html><html><body style="margin:0;background:#000;display:flex;align-items:center;justify-content:center;height:100vh;"><video src="${selectedUri.replace(/"/g, '&quot;')}" controls autoplay playsinline style="max-width:100%;max-height:100%;width:100%;"></video></body></html>`;
+    return (
+      <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+        <View className="flex-1 bg-black">
+          <WebView source={{ html }} allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false} style={{ flex: 1, backgroundColor: '#000' }} />
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Close video"
+            className="absolute right-4 h-10 w-10 items-center justify-center rounded-full bg-black/60"
+            style={{ top: Math.max(insets.top, 16) + 8 }}
+          >
+            <Icon d={chatIcons.close} color="#FFFFFF" size={20} />
+          </Pressable>
+        </View>
+      </Modal>
+    );
+  }
+
+  const imageItems = album
+    ? album.items.filter((m) => !m.isVideo)
+    : single && !single.isVideo
+      ? [single]
+      : [];
+  const images = imageItems
+    .map((m) => {
+      const uri = photoUriOf(m);
+      return uri ? { uri, caption: m.caption } : null;
+    })
+    .filter((x): x is { uri: string; caption: string | undefined } => Boolean(x));
+  const initialIndex = selected ? Math.max(0, imageItems.findIndex((m) => m.id === selected.id)) : 0;
 
   return (
     <UniversalImageViewer
-      visible={Boolean(photo && uri)}
-      images={uri ? [{ uri, caption: photo?.caption }] : []}
+      visible={Boolean(images.length)}
+      images={images}
+      initialIndex={initialIndex}
       onClose={onClose}
     />
   );

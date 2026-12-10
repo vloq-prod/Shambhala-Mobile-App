@@ -39,7 +39,7 @@ interface Base {
 
 export type ChatMessage =
   | (Base & { kind: 'text'; text: string })
-  | (Base & { kind: 'photo'; image: ImageSource | number; caption?: string })
+  | (Base & { kind: 'photo'; image: ImageSource | number; caption?: string; isVideo?: boolean })
   | (Base & { kind: 'document'; name: string; size: string; pages?: number })
   | (Base & { kind: 'voice'; seconds: number })
   | (Base & { kind: 'auto'; auto: AutoKind; title: string; body: string });

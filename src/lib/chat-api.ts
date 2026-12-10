@@ -110,6 +110,7 @@ export function toUiMessage(m: ApiMessage): ChatMessage {
         kind: 'photo',
         image: m.file ? { uri: m.file.url } : { uri: '' },
         caption: m.text ?? undefined,
+        isVideo: Boolean(m.file?.mime?.startsWith('video/')),
       };
     case 'DOCUMENT':
       return {
