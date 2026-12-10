@@ -60,6 +60,13 @@
         }
       ],
       [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow FurnixCRM to show recent photos and videos in chat.",
+          "savePhotosPermission": "Allow FurnixCRM to save photos from chat."
+        }
+      ],
+      [
         "expo-audio",
         {
           "microphonePermission": "Allow FurnixCRM to record voice notes for your project chat.",
