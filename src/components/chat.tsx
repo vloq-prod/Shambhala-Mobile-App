@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Animated,
   Easing,
+  Linking,
   Modal,
   Pressable,
   Text,
@@ -499,6 +500,160 @@ function VoiceNoteView({
   );
 }
 
+const URL_PART_RE = /(https?:\/\/[^\s<>"']+|\bwww\.[^\s<>"']+)/gi;
+
+function splitTrailingPunctuation(raw: string): { url: string; trailing: string } {
+  const match = raw.match(/^(.*?)([.,!?;:)\]]+)$/);
+  return match ? { url: match[1], trailing: match[2] } : { url: raw, trailing: '' };
+}
+
+function toOpenableUrl(raw: string): string {
+  const clean = splitTrailingPunctuation(raw).url.trim();
+  return /^https?:\/\//i.test(clean) ? clean : `https://${clean}`;
+}
+
+function firstUrlIn(text: string): string | null {
+  const match = text.match(URL_PART_RE);
+  return match?.[0] ? toOpenableUrl(match[0]) : null;
+}
+
+function openExternalUrl(raw: string) {
+  void Linking.openURL(toOpenableUrl(raw)).catch(() => undefined);
+}
+
+type LinkMeta = {
+  url: string;
+  host: string;
+  title?: string;
+  description?: string;
+  image?: string;
+};
+
+const linkMetaCache = new Map<string, LinkMeta>();
+
+function decodeHtmlEntities(s: string) {
+  return s
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+function extractMeta(html: string, key: string): string | undefined {
+  const re1 = new RegExp(`<meta[^>]+(?:property|name)=["']${key}["'][^>]+content=["']([^"']+)["']`, 'i');
+  const re2 = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${key}["']`, 'i');
+  const raw = html.match(re1)?.[1] ?? html.match(re2)?.[1];
+  return raw ? decodeHtmlEntities(raw.trim()) : undefined;
+}
+
+function LinkPreviewCard({ url, own }: { url: string; own: boolean }) {
+  const host = (() => {
+    try {
+      return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      return url;
+    }
+  })();
+
+  const [meta, setMeta] = useState<LinkMeta | null>(() => linkMetaCache.get(url) ?? null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (linkMetaCache.has(url)) {
+      setMeta(linkMetaCache.get(url)!);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    fetch(url, { signal: controller.signal, headers: { Accept: 'text/html' } })
+      .then((res) => (res.ok ? res.text() : ''))
+      .then((html) => {
+        if (!html) return;
+        const snippet = html.slice(0, 32_000);
+        const title =
+          extractMeta(snippet, 'og:title') ??
+          extractMeta(snippet, 'twitter:title') ??
+          decodeHtmlEntities(snippet.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() ?? '');
+        const description =
+          extractMeta(snippet, 'og:description') ??
+          extractMeta(snippet, 'description') ??
+          extractMeta(snippet, 'twitter:description');
+        const rawImage = extractMeta(snippet, 'og:image') ?? extractMeta(snippet, 'twitter:image');
+        const image = rawImage && /^https?:\/\//i.test(rawImage) ? rawImage : undefined;
+        const parsed: LinkMeta = { url, host, title: title || undefined, description, image };
+        linkMetaCache.set(url, parsed);
+        if (!cancelled) setMeta(parsed);
+      })
+      .catch(() => {
+        const fallback: LinkMeta = { url, host };
+        linkMetaCache.set(url, fallback);
+        if (!cancelled) setMeta(fallback);
+      })
+      .finally(() => clearTimeout(timer));
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [url, host]);
+
+  const title = meta?.title ?? host;
+  const subtitle = meta?.description ?? url;
+
+  return (
+    <Pressable
+      onPress={() => openExternalUrl(url)}
+      accessibilityRole="link"
+      accessibilityLabel={`Open ${host}`}
+      className="mb-1.5 overflow-hidden rounded-[8px] active:opacity-80"
+      style={{ backgroundColor: own ? 'rgba(0,0,0,0.06)' : 'rgba(0,0,0,0.045)' }}
+    >
+      {meta?.image ? (
+        <Image source={{ uri: meta.image }} contentFit="cover" style={{ width: '100%', height: 115 }} />
+      ) : null}
+      <View className="px-2.5 py-2">
+        <Text className="font-madefor-semibold text-[13px] text-primary" numberOfLines={2}>
+          {title}
+        </Text>
+        <Text className="mt-0.5 font-madefor text-[12px] text-primary/65" numberOfLines={2}>
+          {subtitle}
+        </Text>
+        <Text className="mt-0.5 font-madefor text-[11px] text-primary/45" numberOfLines={1}>
+          {host}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function LinkedText({ text, className }: { text: string; className: string }) {
+  const parts = text.split(URL_PART_RE);
+  return (
+    <Text className={className}>
+      {parts.map((part, idx) => {
+        if (!part) return null;
+        if (idx % 2 === 1) {
+          const { url, trailing } = splitTrailingPunctuation(part);
+          return (
+            <Text key={idx}>
+              <Text
+                onPress={() => openExternalUrl(url)}
+                style={{ color: '#7C3F2C', textDecorationLine: 'underline' }}
+              >
+                {url}
+              </Text>
+              {trailing}
+            </Text>
+          );
+        }
+        return <Text key={idx}>{part}</Text>;
+      })}
+    </Text>
+  );
+}
+
 export function MessageBubble({
   message,
   thread,
@@ -583,9 +738,13 @@ export function MessageBubble({
               🚫 This message was deleted
             </Text>
           ) : message.kind === 'text' ? (
-            <Text className="font-madefor text-[15px] leading-[21px] text-primary">
-              {message.text}
-            </Text>
+            <View>
+              {(() => {
+                const url = firstUrlIn(message.text);
+                return url ? <LinkPreviewCard url={url} own={own} /> : null;
+              })()}
+              <LinkedText text={message.text} className="font-madefor text-[15px] leading-[21px] text-primary" />
+            </View>
           ) : message.kind === 'photo' ? (
             <Pressable
               onPress={() => onOpenPhoto(message)}
@@ -607,9 +766,9 @@ export function MessageBubble({
                 ) : null}
               </View>
               {message.caption ? (
-                <Text className="px-2 pt-1.5 font-madefor text-[15px] text-primary">
-                  {message.caption}
-                </Text>
+                <View className="px-2 pt-1.5">
+                  <LinkedText text={message.caption} className="font-madefor text-[15px] text-primary" />
+                </View>
               ) : null}
             </Pressable>
           ) : message.kind === 'document' ? (

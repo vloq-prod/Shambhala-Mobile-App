@@ -37,6 +37,7 @@ import {
   WorkingHoursNote,
 } from '@/components/chat';
 import { Glass } from '@/components/glass';
+import { GroupInfoScreen } from '@/components/group-info';
 import { Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import type { ChatMember, ChatMessage } from '@/lib/chat-mock';
@@ -727,58 +728,14 @@ function ChatView({ chat }: { chat: ChatController }) {
         ) : null}
       </BottomSheet>
 
-      {/* Group info / call */}
+      {/* Full-screen Group info (members, media, docs, links) */}
       {thread ? (
-        <BottomSheet visible={sheet === 'team'} onClose={() => setSheet(null)}>
-          <View className="mb-4 items-center">
-            <ProjectAvatar projectId={thread.projectId} size={72} />
-            <Text className="mt-2.5 font-sora-semibold text-[19px] text-primary">
-              {thread.projectName}
-            </Text>
-            <Text className="mt-0.5 font-madefor text-[13px]" style={{ color: chatMuted }}>
-              {`${thread.leadCode} · Group · ${thread.members.length + 1} participants`}
-            </Text>
-          </View>
-          <View className="overflow-hidden rounded-[18px] bg-white">
-            {thread.members.map((m, i) => (
-              <View
-                key={m.id}
-                className={`flex-row items-center gap-3 px-4 py-3 ${i ? 'border-t border-primary/[0.08]' : ''}`}
-              >
-                <Avatar name={m.name} size={40} />
-                <View className="flex-1">
-                  <Text className="font-sora-semibold text-[15px] text-primary">{m.name}</Text>
-                  <Text className="font-madefor text-[12px]" style={{ color: roleColor[m.role] }}>
-                    {m.role}
-                    {m.online ? <Text className="text-emerald-600"> ● online</Text> : null}
-                  </Text>
-                </View>
-                {m.phone ? (
-                  <Pressable
-                    onPress={() => Linking.openURL(`tel:${m.phone}`).catch(() => undefined)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Call ${m.name}`}
-                    className="h-10 w-10 items-center justify-center rounded-full bg-secondary/10"
-                  >
-                    <Icon d={chatIcons.phone} color={colors.secondary} size={17} />
-                  </Pressable>
-                ) : null}
-              </View>
-            ))}
-            <View className="flex-row items-center gap-3 border-t border-primary/[0.08] px-4 py-3">
-              <View className="h-10 w-10 items-center justify-center rounded-full bg-secondary">
-                <Text className="font-sora-semibold text-[14px] text-white">You</Text>
-              </View>
-              <Text className="font-sora-semibold text-[15px] text-primary">You</Text>
-            </View>
-          </View>
-          <Text
-            className="mt-3 px-1 text-center font-madefor text-[12px]"
-            style={{ color: chatMuted }}
-          >
-            {thread.workingHours}
-          </Text>
-        </BottomSheet>
+        <GroupInfoScreen
+          visible={sheet === 'team'}
+          thread={thread}
+          onClose={() => setSheet(null)}
+          onOpenMedia={(items, index) => setPhoto({ items, index })}
+        />
       ) : null}
 
       <PhotoViewer source={photo} onClose={() => setPhoto(null)} />
