@@ -327,7 +327,7 @@ function ReplyQuote({
 
 const SPEEDS = [1, 1.5, 2] as const;
 
-type VoiceProps = { id: string; seconds: number; own: boolean; sender: string; uri?: string };
+type VoiceProps = { id: string; seconds: number; own: boolean; sender: string; uri?: string; onLongPress?: () => void };
 
 /** A voice note: real playback when it has a file, simulated for the demo's sample notes. */
 function VoiceNote(props: VoiceProps) {
@@ -338,7 +338,7 @@ function VoiceNote(props: VoiceProps) {
   );
 }
 
-function RecordedVoiceNote({ id, seconds, own, sender, uri }: VoiceProps & { uri: string }) {
+function RecordedVoiceNote({ id, seconds, own, sender, uri, onLongPress }: VoiceProps & { uri: string }) {
   const voice = useVoicePlayback(uri, seconds);
   return (
     <VoiceNoteView
@@ -354,11 +354,12 @@ function RecordedVoiceNote({ id, seconds, own, sender, uri }: VoiceProps & { uri
       onToggle={voice.toggle}
       onSeek={voice.seek}
       onSpeed={voice.setRate}
+      onLongPress={onLongPress}
     />
   );
 }
 
-function SampleVoiceNote({ id, seconds, own, sender }: VoiceProps) {
+function SampleVoiceNote({ id, seconds, own, sender, onLongPress }: VoiceProps) {
   const [playing, setPlaying] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [speed, setSpeed] = useState(1);
@@ -392,6 +393,7 @@ function SampleVoiceNote({ id, seconds, own, sender }: VoiceProps) {
       onToggle={() => setPlaying((p) => !p)}
       onSeek={(f) => setElapsed(f * seconds)}
       onSpeed={setSpeed}
+      onLongPress={onLongPress}
     />
   );
 }
@@ -409,6 +411,7 @@ function VoiceNoteView({
   onToggle,
   onSeek,
   onSpeed,
+  onLongPress,
 }: {
   id: string;
   own: boolean;
@@ -422,6 +425,7 @@ function VoiceNoteView({
   onToggle: () => void;
   onSeek: (fraction: number) => void;
   onSpeed: (speed: number) => void;
+  onLongPress?: () => void;
 }) {
   const [width, setWidth] = useState(0);
   const bars = waveformFor(id);
@@ -434,6 +438,8 @@ function VoiceNoteView({
     <View className="flex-row items-center gap-2" style={{ width: 250 }}>
       <Pressable
         onPress={onToggle}
+        onLongPress={onLongPress}
+        delayLongPress={300}
         accessibilityRole="button"
         accessibilityLabel={playing ? 'Pause voice note' : 'Play voice note'}
         hitSlop={6}
@@ -449,6 +455,8 @@ function VoiceNoteView({
         <Pressable
           onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
           onPress={(e) => seekAt(e.nativeEvent.locationX)}
+          onLongPress={onLongPress}
+          delayLongPress={300}
           accessibilityRole="adjustable"
           accessibilityLabel="Voice note position"
           accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(position) }}
@@ -479,6 +487,8 @@ function VoiceNoteView({
       {started ? (
         <Pressable
           onPress={() => onSpeed(SPEEDS[(SPEEDS.indexOf(speed as never) + 1) % SPEEDS.length])}
+          onLongPress={onLongPress}
+          delayLongPress={300}
           accessibilityRole="button"
           accessibilityLabel={`Playback speed ${speed}x`}
           className="h-[30px] min-w-[44px] items-center justify-center rounded-full bg-primary/50 px-2"
@@ -547,7 +557,12 @@ function extractMeta(html: string, key: string): string | undefined {
   return raw ? decodeHtmlEntities(raw.trim()) : undefined;
 }
 
-function LinkPreviewCard({ url, own }: { url: string; own: boolean }) {
+function isYoutubeHost(host: string) {
+  const h = host.toLowerCase();
+  return h === 'youtu.be' || h === 'youtube.com' || h.endsWith('.youtube.com');
+}
+
+function LinkPreviewCard({ url, own, onLongPress }: { url: string; own: boolean; onLongPress?: () => void }) {
   const host = (() => {
     try {
       return new URL(url).hostname.replace(/^www\./, '');
@@ -555,6 +570,7 @@ function LinkPreviewCard({ url, own }: { url: string; own: boolean }) {
       return url;
     }
   })();
+  const isYoutube = isYoutubeHost(host);
 
   const [meta, setMeta] = useState<LinkMeta | null>(() => linkMetaCache.get(url) ?? null);
 
@@ -565,26 +581,70 @@ function LinkPreviewCard({ url, own }: { url: string; own: boolean }) {
       return;
     }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
-    fetch(url, { signal: controller.signal, headers: { Accept: 'text/html' } })
-      .then((res) => (res.ok ? res.text() : ''))
-      .then((html) => {
-        if (!html) return;
-        const snippet = html.slice(0, 32_000);
-        const title =
-          extractMeta(snippet, 'og:title') ??
-          extractMeta(snippet, 'twitter:title') ??
-          decodeHtmlEntities(snippet.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() ?? '');
-        const description =
-          extractMeta(snippet, 'og:description') ??
-          extractMeta(snippet, 'description') ??
-          extractMeta(snippet, 'twitter:description');
-        const rawImage = extractMeta(snippet, 'og:image') ?? extractMeta(snippet, 'twitter:image');
-        const image = rawImage && /^https?:\/\//i.test(rawImage) ? rawImage : undefined;
-        const parsed: LinkMeta = { url, host, title: title || undefined, description, image };
-        linkMetaCache.set(url, parsed);
-        if (!cancelled) setMeta(parsed);
-      })
+    const timer = setTimeout(() => controller.abort(), 5000);
+
+    const load = async () => {
+      if (isYoutube) {
+        try {
+          const res = await fetch(
+            `https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`,
+            { signal: controller.signal },
+          );
+          if (res.ok) {
+            const d = (await res.json()) as {
+              title?: string;
+              author_name?: string;
+              thumbnail_url?: string;
+            };
+            const parsed: LinkMeta = {
+              url,
+              host: 'youtube.com',
+              title: d.title || undefined,
+              description: d.author_name || undefined,
+              image: d.thumbnail_url || undefined,
+            };
+            linkMetaCache.set(url, parsed);
+            if (!cancelled) setMeta(parsed);
+            return;
+          }
+        } catch {
+          // Fall through to HTML fetch
+        }
+      }
+
+      const res = await fetch(url, { signal: controller.signal, headers: { Accept: 'text/html' } });
+      const html = res.ok ? await res.text() : '';
+      if (!html) return;
+      const snippet = (html.split(/<\/head>/i)[0] ?? html).slice(0, 512_000);
+      const title =
+        extractMeta(snippet, 'og:title') ??
+        extractMeta(snippet, 'twitter:title') ??
+        decodeHtmlEntities(snippet.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() ?? '');
+      const description =
+        extractMeta(snippet, 'og:description') ??
+        extractMeta(snippet, 'description') ??
+        extractMeta(snippet, 'twitter:description');
+      const rawImage =
+        extractMeta(snippet, 'og:image') ??
+        extractMeta(snippet, 'og:image:secure_url') ??
+        extractMeta(snippet, 'twitter:image');
+      let image: string | undefined;
+      if (rawImage) {
+        try {
+          const resolved = new URL(rawImage, url);
+          if (resolved.protocol === 'http:' || resolved.protocol === 'https:') {
+            image = resolved.toString();
+          }
+        } catch {
+          // Ignore invalid image URL
+        }
+      }
+      const parsed: LinkMeta = { url, host, title: title || undefined, description, image };
+      linkMetaCache.set(url, parsed);
+      if (!cancelled) setMeta(parsed);
+    };
+
+    load()
       .catch(() => {
         const fallback: LinkMeta = { url, host };
         linkMetaCache.set(url, fallback);
@@ -597,7 +657,7 @@ function LinkPreviewCard({ url, own }: { url: string; own: boolean }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [url, host]);
+  }, [url, host, isYoutube]);
 
   const title = meta?.title ?? host;
   const subtitle = meta?.description ?? url;
@@ -605,13 +665,24 @@ function LinkPreviewCard({ url, own }: { url: string; own: boolean }) {
   return (
     <Pressable
       onPress={() => openExternalUrl(url)}
+      onLongPress={onLongPress}
+      delayLongPress={300}
       accessibilityRole="link"
       accessibilityLabel={`Open ${host}`}
       className="mb-1.5 overflow-hidden rounded-[8px] active:opacity-80"
       style={{ backgroundColor: own ? 'rgba(0,0,0,0.06)' : 'rgba(0,0,0,0.045)' }}
     >
       {meta?.image ? (
-        <Image source={{ uri: meta.image }} contentFit="cover" style={{ width: '100%', height: 115 }} />
+        <View style={{ width: '100%', height: 140, backgroundColor: '#1E1815' }}>
+          <Image source={{ uri: meta.image }} contentFit="cover" style={{ width: '100%', height: '100%' }} />
+          {isYoutube ? (
+            <View className="absolute inset-0 items-center justify-center bg-black/15">
+              <View className="h-11 w-11 items-center justify-center rounded-full bg-black/65 pl-0.5">
+                <Icon d={chatIcons.play} color="#FFFFFF" size={20} />
+              </View>
+            </View>
+          ) : null}
+        </View>
       ) : null}
       <View className="px-2.5 py-2">
         <Text className="font-madefor-semibold text-[13px] text-primary" numberOfLines={2}>
@@ -628,7 +699,7 @@ function LinkPreviewCard({ url, own }: { url: string; own: boolean }) {
   );
 }
 
-function LinkedText({ text, className }: { text: string; className: string }) {
+function LinkedText({ text, className, onLongPress }: { text: string; className: string; onLongPress?: () => void }) {
   const parts = text.split(URL_PART_RE);
   return (
     <Text className={className}>
@@ -640,6 +711,7 @@ function LinkedText({ text, className }: { text: string; className: string }) {
             <Text key={idx}>
               <Text
                 onPress={() => openExternalUrl(url)}
+                onLongPress={onLongPress}
                 style={{ color: '#7C3F2C', textDecorationLine: 'underline' }}
               >
                 {url}
@@ -741,13 +813,19 @@ export function MessageBubble({
             <View>
               {(() => {
                 const url = firstUrlIn(message.text);
-                return url ? <LinkPreviewCard url={url} own={own} /> : null;
+                return url ? <LinkPreviewCard url={url} own={own} onLongPress={onLongPress} /> : null;
               })()}
-              <LinkedText text={message.text} className="font-madefor text-[15px] leading-[21px] text-primary" />
+              <LinkedText
+                text={message.text}
+                className="font-madefor text-[15px] leading-[21px] text-primary"
+                onLongPress={onLongPress}
+              />
             </View>
           ) : message.kind === 'photo' ? (
             <Pressable
               onPress={() => onOpenPhoto(message)}
+              onLongPress={onLongPress}
+              delayLongPress={300}
               accessibilityRole="imagebutton"
               accessibilityLabel={message.isVideo ? 'Open video' : 'Open photo'}
             >
@@ -767,12 +845,16 @@ export function MessageBubble({
               </View>
               {message.caption ? (
                 <View className="px-2 pt-1.5">
-                  <LinkedText text={message.caption} className="font-madefor text-[15px] text-primary" />
+                  <LinkedText
+                    text={message.caption}
+                    className="font-madefor text-[15px] text-primary"
+                    onLongPress={onLongPress}
+                  />
                 </View>
               ) : null}
             </Pressable>
           ) : message.kind === 'document' ? (
-            <ChatDocumentCard message={message} own={own} />
+            <ChatDocumentCard message={message} own={own} onLongPress={onLongPress} />
           ) : (
             <VoiceNote
               id={message.id}
@@ -780,6 +862,7 @@ export function MessageBubble({
               own={own}
               sender={author?.name ?? 'You'}
               uri={message.fileUrl}
+              onLongPress={onLongPress}
             />
           )}
 
@@ -1265,9 +1348,11 @@ export function AttachOption({
 function ChatDocumentCard({
   message,
   own,
+  onLongPress,
 }: {
   message: Extract<ChatMessage, { kind: 'document' }>;
   own: boolean;
+  onLongPress?: () => void;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -1275,6 +1360,8 @@ function ChatDocumentCard({
     <>
       <Pressable
         onPress={message.fileUrl ? () => setOpen(true) : undefined}
+        onLongPress={onLongPress}
+        delayLongPress={300}
         accessibilityRole={message.fileUrl ? 'button' : undefined}
         accessibilityLabel={`Open ${message.name}`}
         className={`flex-row items-center gap-3 rounded-[10px] px-2.5 py-2.5 ${own ? 'bg-black/[0.05]' : 'bg-primary/[0.05]'}`}

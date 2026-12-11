@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Linking, Pressable, ScrollView, Text, View } from 'react-native';
-import Reanimated, { FadeIn } from 'react-native-reanimated';
+import Reanimated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -58,17 +58,53 @@ export function GroupInfoScreen({
   onOpenMedia: (items: PhotoMsg[], index: number) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const [sharedOpen, setSharedOpen] = useState(false);
   const [tab, setTab] = useState<TabKey>('photos');
   const [docViewer, setDocViewer] = useState<DocMsg | null>(null);
+  const mediaViewportH = useRef(0);
+  const mediaContentH = useRef(0);
+  const hideThumbTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const thumbOpacity = useSharedValue(0);
+  const thumbTop = useSharedValue(8);
+  const thumbHeight = useSharedValue(40);
+  const thumbStyle = useAnimatedStyle(() => ({
+    opacity: thumbOpacity.value,
+    top: thumbTop.value,
+    height: thumbHeight.value,
+  }));
+
+  const updateMediaThumb = (scrollY: number) => {
+    const vh = mediaViewportH.current;
+    const ch = mediaContentH.current;
+    if (vh <= 0 || ch <= vh) {
+      thumbOpacity.value = withTiming(0, { duration: 150 });
+      return;
+    }
+    const track = Math.max(0, vh - 16);
+    const h = Math.max(36, Math.min(track, (vh / ch) * track));
+    const maxScroll = Math.max(1, ch - vh);
+    const ratio = Math.min(1, Math.max(0, scrollY / maxScroll));
+    thumbHeight.value = h;
+    thumbTop.value = 8 + ratio * (track - h);
+    thumbOpacity.value = withTiming(1, { duration: 100 });
+    if (hideThumbTimer.current) clearTimeout(hideThumbTimer.current);
+    hideThumbTimer.current = setTimeout(() => {
+      thumbOpacity.value = withTiming(0, { duration: 250 });
+    }, 900);
+  };
 
   useEffect(() => {
     if (!visible) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (sharedOpen) {
+        setSharedOpen(false);
+        return true;
+      }
       onClose();
       return true;
     });
     return () => sub.remove();
-  }, [visible, onClose]);
+  }, [visible, sharedOpen, onClose]);
 
   const { photoItems, videoItems, docItems, linkItems } = useMemo(() => {
     const photos: PhotoMsg[] = [];
@@ -117,6 +153,12 @@ export function GroupInfoScreen({
     return { photoItems: photos, videoItems: videos, docItems: docs, linkItems: links };
   }, [thread]);
 
+  const mediaPreview = useMemo(
+    () =>
+      [...photoItems.map((item, idx) => ({ item, isVideo: false, idx })), ...videoItems.map((item, idx) => ({ item, isVideo: true, idx }))].slice(0, 8),
+    [photoItems, videoItems],
+  );
+
   if (!visible) return null;
 
   const tabs: { key: TabKey; label: string; count: number }[] = [
@@ -125,6 +167,11 @@ export function GroupInfoScreen({
     { key: 'docs', label: 'Docs', count: docItems.length },
     { key: 'links', label: 'Links', count: linkItems.length },
   ];
+  const totalShared = photoItems.length + videoItems.length + docItems.length + linkItems.length;
+  const openShared = (initialTab: TabKey) => {
+    setTab(initialTab);
+    setSharedOpen(true);
+  };
 
   return (
     <Reanimated.View
@@ -148,7 +195,7 @@ export function GroupInfoScreen({
       </View>
 
       <ScrollView
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 28 }}
       >
         {/* Group hero card */}
@@ -238,7 +285,7 @@ export function GroupInfoScreen({
           </View>
         </View>
 
-        {/* Shared Media, Docs & Links */}
+        {/* Shared Media, Docs & Links Summary Card */}
         <View className="mx-4 mt-6">
           <Text
             className="mb-2.5 px-1 font-madefor-semibold text-[12px] uppercase tracking-[0.6px]"
@@ -247,145 +294,263 @@ export function GroupInfoScreen({
             Shared in chat
           </Text>
 
-          {/* Segmented pill tab bar */}
-          <View className="flex-row rounded-[16px] bg-white p-1" style={cardShadow}>
-            {tabs.map((t) => {
-              const active = tab === t.key;
-              return (
+          <View className="overflow-hidden rounded-[20px] bg-white p-4" style={cardShadow}>
+            <Pressable
+              onPress={() => openShared('photos')}
+              accessibilityRole="button"
+              accessibilityLabel="Open media, links and docs"
+              className="flex-row items-center justify-between active:opacity-75"
+            >
+              <Text className="font-sora-semibold text-[15px] text-primary">Media, links & docs</Text>
+              <View className="flex-row items-center gap-1">
+                <Text className="font-madefor-semibold text-[13px]" style={{ color: chatMuted }}>
+                  {totalShared}
+                </Text>
+                <View style={{ transform: [{ rotate: '180deg' }] }}>
+                  <Icon d={icons.chevronLeft} color={chatMuted} size={16} />
+                </View>
+              </View>
+            </Pressable>
+
+            {mediaPreview.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 8, paddingTop: 12 }}
+              >
+                {mediaPreview.map(({ item, isVideo, idx }) => (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => onOpenMedia(isVideo ? videoItems : photoItems, idx)}
+                    accessibilityRole="imagebutton"
+                    accessibilityLabel={isVideo ? 'Open video' : 'Open photo'}
+                    className="relative overflow-hidden rounded-[12px] bg-[#1E1815] active:opacity-85"
+                    style={{ width: 72, height: 72 }}
+                  >
+                    <Image source={item.image} contentFit="cover" style={{ width: '100%', height: '100%' }} />
+                    {isVideo ? (
+                      <View className="absolute inset-0 items-center justify-center bg-black/25">
+                        <View className="h-7 w-7 items-center justify-center rounded-full bg-black/65 pl-0.5">
+                          <Icon d={chatIcons.play} color="#FFFFFF" size={12} />
+                        </View>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                ))}
+              </ScrollView>
+            ) : null}
+
+            <View className="mt-3 flex-row flex-wrap gap-2 border-t border-primary/[0.07] pt-3">
+              {tabs.map((t) => (
                 <Pressable
                   key={t.key}
-                  onPress={() => setTab(t.key)}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  className="flex-1 items-center justify-center rounded-[12px] py-2"
-                  style={{
-                    backgroundColor: active ? colors.secondary : 'transparent',
-                  }}
+                  onPress={() => openShared(t.key)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View ${t.label}`}
+                  className="rounded-full bg-[#F8F3EF] px-3 py-1.5 active:opacity-75"
                 >
-                  <Text
-                    className="font-madefor-semibold text-[12px]"
-                    style={{ color: active ? '#FFFFFF' : chatMuted }}
-                    numberOfLines={1}
-                  >
+                  <Text className="font-madefor-semibold text-[12px] text-primary/80">
                     {`${t.label} (${t.count})`}
                   </Text>
                 </Pressable>
-              );
-            })}
+              ))}
+            </View>
           </View>
         </View>
-
-        {/* Active tab content */}
-        {tab === 'photos' ? (
-          photoItems.length ? (
-            <View className="mx-4 mt-3 flex-row flex-wrap gap-1.5">
-              {photoItems.map((item, index) => (
-                <Pressable
-                  key={item.id}
-                  onPress={() => onOpenMedia(photoItems, index)}
-                  accessibilityRole="imagebutton"
-                  accessibilityLabel="Open photo"
-                  className="overflow-hidden rounded-[12px] bg-[#1E1815] active:opacity-85"
-                  style={[{ width: '32%', aspectRatio: 1 }, cardShadow]}
-                >
-                  <Image source={item.image} contentFit="cover" style={{ width: '100%', height: '100%' }} />
-                </Pressable>
-              ))}
-            </View>
-          ) : (
-            <EmptyState icon={chatIcons.image} label="No photos shared yet" />
-          )
-        ) : tab === 'videos' ? (
-          videoItems.length ? (
-            <View className="mx-4 mt-3 flex-row flex-wrap gap-1.5">
-              {videoItems.map((item, index) => (
-                <Pressable
-                  key={item.id}
-                  onPress={() => onOpenMedia(videoItems, index)}
-                  accessibilityRole="imagebutton"
-                  accessibilityLabel="Open video"
-                  className="relative overflow-hidden rounded-[12px] bg-[#1E1815] active:opacity-85"
-                  style={[{ width: '32%', aspectRatio: 1 }, cardShadow]}
-                >
-                  <Image source={item.image} contentFit="cover" style={{ width: '100%', height: '100%' }} />
-                  <View className="absolute inset-0 items-center justify-center bg-black/25">
-                    <View className="h-9 w-9 items-center justify-center rounded-full bg-black/65 pl-0.5">
-                      <Icon d={chatIcons.play} color="#FFFFFF" size={16} />
-                    </View>
-                  </View>
-                </Pressable>
-              ))}
-            </View>
-          ) : (
-            <EmptyState icon={chatIcons.play} label="No videos shared yet" />
-          )
-        ) : tab === 'docs' ? (
-          docItems.length ? (
-            <View className="mx-4 mt-3 gap-2.5">
-              {docItems.map((item) => (
-                <Pressable
-                  key={item.id}
-                  onPress={() => {
-                    if (item.fileUrl) setDocViewer(item);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Open ${item.name}`}
-                  className="flex-row items-center gap-3 rounded-[16px] bg-white px-4 py-3.5 active:opacity-80"
-                  style={cardShadow}
-                >
-                  <View
-                    className="h-11 w-10 items-center justify-center rounded-[10px]"
-                    style={{ backgroundColor: '#E5484D' }}
-                  >
-                    <Text className="font-sora-bold text-[10px] text-white">DOC</Text>
-                  </View>
-                  <View className="flex-1">
-                    <Text numberOfLines={1} className="font-madefor-semibold text-[14px] text-primary">
-                      {item.name}
-                    </Text>
-                    <Text className="mt-0.5 font-madefor text-[12px] text-primary/55">
-                      {[item.size, `${dayLabel(item.at)} · ${timeOf(item.at)}`].filter(Boolean).join(' · ')}
-                    </Text>
-                  </View>
-                  <Icon d={chatIcons.chevronLeft} color={chatMuted} size={16} />
-                </Pressable>
-              ))}
-            </View>
-          ) : (
-            <EmptyState icon={chatIcons.file} label="No documents shared yet" />
-          )
-        ) : linkItems.length ? (
-          <View className="mx-4 mt-3 gap-2.5">
-            {linkItems.map((item) => (
-              <Pressable
-                key={item.id}
-                onPress={() => Linking.openURL(item.url).catch(() => undefined)}
-                accessibilityRole="link"
-                accessibilityLabel={`Open ${item.host}`}
-                className="flex-row items-center gap-3 rounded-[16px] bg-white px-4 py-3.5 active:opacity-80"
-                style={cardShadow}
-              >
-                <View
-                  className="h-10 w-10 items-center justify-center rounded-[12px]"
-                  style={{ backgroundColor: 'rgba(124, 63, 44, 0.12)' }}
-                >
-                  <Icon d={chatIcons.clip} color="#7C3F2C" size={18} />
-                </View>
-                <View className="flex-1">
-                  <Text numberOfLines={1} className="font-madefor-semibold text-[14px]" style={{ color: '#7C3F2C' }}>
-                    {item.url}
-                  </Text>
-                  <Text className="mt-0.5 font-madefor text-[12px] text-primary/60">
-                    {`${item.host} · ${item.sender} · ${dayLabel(item.at)}`}
-                  </Text>
-                </View>
-              </Pressable>
-            ))}
-          </View>
-        ) : (
-          <EmptyState icon={chatIcons.clip} label="No links shared yet" />
-        )}
       </ScrollView>
+
+      {sharedOpen ? (
+        <Reanimated.View
+          entering={FadeIn.duration(160)}
+          className="absolute inset-0 z-10 flex-1"
+          style={{ backgroundColor: colors.background, paddingTop: insets.top }}
+        >
+          {/* Top bar */}
+          <View className="flex-row items-center gap-2.5 border-b border-primary/[0.08] px-3 py-2.5">
+            <Pressable
+              onPress={() => setSharedOpen(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Back to group info"
+              hitSlop={6}
+              className="h-10 w-10 items-center justify-center rounded-full bg-white active:opacity-75"
+              style={cardShadow}
+            >
+              <Icon d={icons.chevronLeft} color={colors.primary} size={22} />
+            </Pressable>
+            <Text className="font-sora-semibold text-[18px] text-primary">Media, links & docs</Text>
+          </View>
+
+          {/* Sticky segmented pill tab bar */}
+          <View className="mx-4 mt-3">
+            <View className="flex-row rounded-[16px] bg-white p-1" style={cardShadow}>
+              {tabs.map((t) => {
+                const active = tab === t.key;
+                return (
+                  <Pressable
+                    key={t.key}
+                    onPress={() => setTab(t.key)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    className="flex-1 items-center justify-center rounded-[12px] py-2"
+                    style={{
+                      backgroundColor: active ? colors.secondary : 'transparent',
+                    }}
+                  >
+                    <Text
+                      className="font-madefor-semibold text-[12px]"
+                      style={{ color: active ? '#FFFFFF' : chatMuted }}
+                      numberOfLines={1}
+                    >
+                      {`${t.label} (${t.count})`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          <View
+            className="relative flex-1"
+            onLayout={(e) => {
+              mediaViewportH.current = e.nativeEvent.layout.height;
+            }}
+          >
+            <ScrollView
+              className="flex-1"
+              showsVerticalScrollIndicator={false}
+              scrollEventThrottle={16}
+              onContentSizeChange={(_, h) => {
+                mediaContentH.current = h;
+              }}
+              onScroll={(e) => updateMediaThumb(e.nativeEvent.contentOffset.y)}
+              contentContainerStyle={{ flexGrow: 1, paddingBottom: Math.max(insets.bottom, 16) + 24 }}
+            >
+            {tab === 'photos' ? (
+              photoItems.length ? (
+                <View className="mx-4 mt-3 flex-row flex-wrap gap-1.5">
+                  {photoItems.map((item, index) => (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => onOpenMedia(photoItems, index)}
+                      accessibilityRole="imagebutton"
+                      accessibilityLabel="Open photo"
+                      className="overflow-hidden rounded-[12px] bg-[#1E1815] active:opacity-85"
+                      style={[{ width: '32%', aspectRatio: 1 }, cardShadow]}
+                    >
+                      <Image source={item.image} contentFit="cover" style={{ width: '100%', height: '100%' }} />
+                    </Pressable>
+                  ))}
+                </View>
+              ) : (
+                <EmptyState icon={chatIcons.image} label="No photos shared yet" />
+              )
+            ) : tab === 'videos' ? (
+              videoItems.length ? (
+                <View className="mx-4 mt-3 flex-row flex-wrap gap-1.5">
+                  {videoItems.map((item, index) => (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => onOpenMedia(videoItems, index)}
+                      accessibilityRole="imagebutton"
+                      accessibilityLabel="Open video"
+                      className="relative overflow-hidden rounded-[12px] bg-[#1E1815] active:opacity-85"
+                      style={[{ width: '32%', aspectRatio: 1 }, cardShadow]}
+                    >
+                      <Image source={item.image} contentFit="cover" style={{ width: '100%', height: '100%' }} />
+                      <View className="absolute inset-0 items-center justify-center bg-black/25">
+                        <View className="h-9 w-9 items-center justify-center rounded-full bg-black/65 pl-0.5">
+                          <Icon d={chatIcons.play} color="#FFFFFF" size={16} />
+                        </View>
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : (
+                <EmptyState icon={chatIcons.play} label="No videos shared yet" />
+              )
+            ) : tab === 'docs' ? (
+              docItems.length ? (
+                <View className="mx-4 mt-3 gap-2.5">
+                  {docItems.map((item) => (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => {
+                        if (item.fileUrl) setDocViewer(item);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open ${item.name}`}
+                      className="flex-row items-center gap-3 rounded-[16px] bg-white px-4 py-3.5 active:opacity-80"
+                      style={cardShadow}
+                    >
+                      <View
+                        className="h-11 w-10 items-center justify-center rounded-[10px]"
+                        style={{ backgroundColor: '#E5484D' }}
+                      >
+                        <Text className="font-sora-bold text-[10px] text-white">DOC</Text>
+                      </View>
+                      <View className="flex-1">
+                        <Text numberOfLines={1} className="font-madefor-semibold text-[14px] text-primary">
+                          {item.name}
+                        </Text>
+                        <Text className="mt-0.5 font-madefor text-[12px] text-primary/55">
+                          {[item.size, `${dayLabel(item.at)} · ${timeOf(item.at)}`].filter(Boolean).join(' · ')}
+                        </Text>
+                      </View>
+                      <Icon d={chatIcons.chevronLeft} color={chatMuted} size={16} />
+                    </Pressable>
+                  ))}
+                </View>
+              ) : (
+                <EmptyState icon={chatIcons.file} label="No documents shared yet" />
+              )
+            ) : linkItems.length ? (
+              <View className="mx-4 mt-3 gap-2.5">
+                {linkItems.map((item) => (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => Linking.openURL(item.url).catch(() => undefined)}
+                    accessibilityRole="link"
+                    accessibilityLabel={`Open ${item.host}`}
+                    className="flex-row items-center gap-3 rounded-[16px] bg-white px-4 py-3.5 active:opacity-80"
+                    style={cardShadow}
+                  >
+                    <View
+                      className="h-10 w-10 items-center justify-center rounded-[12px]"
+                      style={{ backgroundColor: 'rgba(124, 63, 44, 0.12)' }}
+                    >
+                      <Icon d={chatIcons.clip} color="#7C3F2C" size={18} />
+                    </View>
+                    <View className="flex-1">
+                      <Text numberOfLines={1} className="font-madefor-semibold text-[14px]" style={{ color: '#7C3F2C' }}>
+                        {item.url}
+                      </Text>
+                      <Text className="mt-0.5 font-madefor text-[12px] text-primary/60">
+                        {`${item.host} · ${item.sender} · ${dayLabel(item.at)}`}
+                      </Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            ) : (
+              <EmptyState icon={chatIcons.clip} label="No links shared yet" />
+            )}
+            </ScrollView>
+            <Reanimated.View
+              pointerEvents="none"
+              style={[
+                thumbStyle,
+                {
+                  position: 'absolute',
+                  right: 3,
+                  width: 4,
+                  borderRadius: 999,
+                  backgroundColor: 'rgba(73, 54, 48, 0.38)',
+                },
+              ]}
+            />
+          </View>
+        </Reanimated.View>
+      ) : null}
 
       {docViewer && docViewer.fileUrl ? (
         <UniversalDocumentViewer

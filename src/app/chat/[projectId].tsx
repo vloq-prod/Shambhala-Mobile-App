@@ -397,6 +397,7 @@ function ChatView({ chat }: { chat: ChatController }) {
             <FlatList
               ref={list}
               inverted
+              showsVerticalScrollIndicator
               data={rows}
               keyExtractor={(r) => r.key}
               keyboardDismissMode="interactive"
