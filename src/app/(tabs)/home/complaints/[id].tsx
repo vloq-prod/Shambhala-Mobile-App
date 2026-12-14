@@ -173,15 +173,12 @@ export default function ComplaintScreen() {
                 }}
               />
             ) : null}
-            {c.status === 'feedback_due' ? (
+            {c.can_give_feedback ? (
               <FeedbackCard
-                onSubmit={async (satisfied, rating, remarks) => {
-                  await actions.giveFeedback(c.id, satisfied, rating, remarks);
-                  done(
-                    satisfied
-                      ? 'Thank you for your feedback! Your complaint is now closed.'
-                      : 'Thanks for letting us know. Our team will review and get back to you.',
-                  );
+                complaint={c}
+                onSubmit={async (payload) => {
+                  await actions.giveFeedback(c.id, payload);
+                  done('Thank you for your feedback!');
                 }}
               />
             ) : null}

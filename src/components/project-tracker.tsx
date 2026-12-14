@@ -1,8 +1,10 @@
 import { format, parseISO } from 'date-fns';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useState, type PropsWithChildren } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
 import { UniversalImageViewer } from '@/components/file-viewer/UniversalImageViewer';
@@ -19,6 +21,7 @@ import {
   type TrackerFile,
   type TrackerStage,
   type TrackerUpdate,
+  useSubmitServicingFeedback,
 } from '@/lib/projects-api';
 
 // Client Project Tracker: overview, current stage, the full journey and the
@@ -148,6 +151,10 @@ export function ProjectTracker({
         })}
       </Card>
 
+      {data.can_give_servicing_feedback || data.servicing_feedback ? (
+        <ServicingFeedbackSection data={data} />
+      ) : null}
+
       <SectionHeading>Latest update</SectionHeading>
       {data.latest_update ? (
         <Card className="p-[18px]">
@@ -164,6 +171,149 @@ export function ProjectTracker({
 
       <BrandMark />
     </View>
+  );
+}
+
+function StarIcon({ filled, size = 36 }: { filled: boolean; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d="M12 2.8l2.8 5.7 6.3.9-4.55 4.4 1.08 6.25L12 17.1l-5.63 2.95 1.08-6.25L2.9 9.4l6.3-.9z"
+        fill={filled ? '#F59E0B' : 'none'}
+        stroke={filled ? '#F59E0B' : 'rgba(73,54,48,0.3)'}
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
+  const submitMutation = useSubmitServicingFeedback(data.project.lead_id);
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [remarks, setRemarks] = useState('');
+
+  if (data.servicing_feedback) {
+    const sf = data.servicing_feedback;
+    return (
+      <Card className="mt-4 p-[18px]">
+        <Text className="font-sora-semibold text-[16px] text-primary">
+          Your Servicing Feedback (Submitted)
+        </Text>
+        <View className="mt-2.5 flex-row gap-1">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <StarIcon key={n} filled={sf.rating >= n} size={22} />
+          ))}
+        </View>
+        {sf.remarks ? (
+          <Text className="mt-2 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+            {`“${sf.remarks}”`}
+          </Text>
+        ) : null}
+        <Text className="mt-2 font-madefor text-[12px]" style={{ color: muted }}>
+          Submitted on {format(parseISO(sf.submitted_at), 'd MMM yyyy')}
+        </Text>
+      </Card>
+    );
+  }
+
+  if (!open) {
+    return (
+      <Card className="mt-4 border border-secondary/25 p-[18px]">
+        <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+          Action Needed
+        </Text>
+        <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+          Share your servicing feedback
+        </Text>
+        <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: body }}>
+          Your servicing is complete! Tap below to rate your experience.
+        </Text>
+        <Pressable
+          onPress={() => setOpen(true)}
+          className="mt-3.5 items-center rounded-[14px] bg-secondary py-3 active:opacity-85"
+        >
+          <Text className="font-madefor-semibold text-[14px] text-white">Give Feedback</Text>
+        </Pressable>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="mt-4 border border-secondary/25 p-[18px]">
+      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+        Action Needed
+      </Text>
+      <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+        Servicing Feedback
+      </Text>
+      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+        How was your servicing experience? Was our team on time and did everything meet your
+        expectations?
+      </Text>
+
+      <View className="my-4 flex-row justify-center gap-2">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable
+            key={n}
+            onPress={() => {
+              setRating((prev) => (prev === n ? n - 1 : n));
+              void Haptics.selectionAsync();
+            }}
+            hitSlop={4}
+          >
+            <StarIcon filled={rating >= n} size={36} />
+          </Pressable>
+        ))}
+      </View>
+
+      <TextInput
+        value={remarks}
+        onChangeText={setRemarks}
+        placeholder="Additional comments (optional)"
+        placeholderTextColor="rgba(73,54,48,0.4)"
+        multiline
+        maxLength={2000}
+        className="min-h-[92px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
+        style={{ textAlignVertical: 'top' }}
+      />
+
+      <View className="mt-4 flex-row gap-2.5">
+        <Pressable
+          onPress={() => setOpen(false)}
+          className="flex-1 items-center rounded-[14px] border border-primary/15 py-3 active:opacity-80"
+        >
+          <Text className="font-madefor-semibold text-[14px] text-primary">Cancel</Text>
+        </Pressable>
+        <Pressable
+          disabled={rating === 0 || submitMutation.isPending}
+          onPress={() => {
+            if (rating === 0) return;
+            submitMutation.mutate(
+              { rating, remarks: remarks.trim() || null },
+              {
+                onSuccess: () => {
+                  setOpen(false);
+                  Alert.alert('Done', 'Thank you for your feedback!');
+                },
+                onError: () => {
+                  Alert.alert('Error', 'Could not submit feedback. Please try again.');
+                },
+              },
+            );
+          }}
+          className="flex-1 items-center rounded-[14px] py-3 active:opacity-85"
+          style={{
+            backgroundColor: rating === 0 ? 'rgba(73,54,48,0.2)' : colors.secondary,
+          }}
+        >
+          <Text className="font-madefor-semibold text-[14px] text-white">
+            {submitMutation.isPending ? 'Submitting...' : 'Submit Feedback'}
+          </Text>
+        </Pressable>
+      </View>
+    </Card>
   );
 }
 

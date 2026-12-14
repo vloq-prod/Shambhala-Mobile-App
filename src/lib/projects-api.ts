@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiClient } from '@/lib/apiClient';
 import { IS_DEMO } from '@/lib/demo';
@@ -148,6 +148,15 @@ export interface ProjectTrackerData {
   final_measurement?: FinalMeasurementSummary | null;
   client_approval?: ClientApprovalSummary | null;
   latest_update: TrackerUpdate | null;
+  servicing_feedback?: ServicingFeedback | null;
+  can_give_servicing_feedback?: boolean;
+}
+
+export interface ServicingFeedback {
+  id: number;
+  rating: number;
+  remarks: string | null;
+  submitted_at: string;
 }
 
 // File links are signed for an hour; refetching after a few minutes keeps them fresh.
@@ -178,6 +187,22 @@ export function useProjectUpdates(leadId: number | undefined) {
     },
     enabled: leadId !== undefined,
     staleTime: TRACKER_STALE_MS,
+  });
+}
+
+export function useSubmitServicingFeedback(leadId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { rating: number; remarks: string | null }) => {
+      const { data } = await apiClient.post<{ servicing_feedback: ServicingFeedback }>(
+        `${PROJECTS_PATH}/${leadId}/servicing-feedback`,
+        payload,
+      );
+      return data.servicing_feedback;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker', leadId] });
+    },
   });
 }
 
