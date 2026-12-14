@@ -227,8 +227,11 @@ export function ProgressRing({
 /* --------------------------------- Hero ---------------------------------- */
 
 export function DashboardHero({ data }: { data: DashboardData }) {
-  const percent = Math.round((data.milestones_completed / data.milestones_total) * 100);
-  const stageNo = data.completed ? data.milestones_total : data.milestones_completed + 1;
+  const isPostHandover = data.completed || data.current?.key === 'SERVICING';
+  const percent = isPostHandover
+    ? 100
+    : Math.round((data.milestones_completed / data.milestones_total) * 100);
+  const stageNo = isPostHandover ? data.milestones_total : data.milestones_completed + 1;
 
   return (
     <View className="overflow-hidden rounded-[28px] bg-primary px-5 pb-5 pt-[22px]">

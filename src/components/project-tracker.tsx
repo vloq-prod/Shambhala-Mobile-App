@@ -21,7 +21,9 @@ import {
   type TrackerFile,
   type TrackerStage,
   type TrackerUpdate,
+  useSubmitHandoverFeedback,
   useSubmitServicingFeedback,
+  useSubmitUsableHandoverFeedback,
 } from '@/lib/projects-api';
 
 // Client Project Tracker: overview, current stage, the full journey and the
@@ -110,10 +112,16 @@ export function ProjectTracker({
   data,
   onOpenUpdates,
   onOpenStage,
+  onServicingLayout,
+  onHandoverLayout,
+  onUsableHandoverLayout,
 }: {
   data: ProjectTrackerData;
   onOpenUpdates: () => void;
   onOpenStage?: (stageKey: 'BOOKING' | 'FINAL_MEASUREMENT' | 'CLIENT_APPROVAL') => void;
+  onServicingLayout?: (y: number) => void;
+  onHandoverLayout?: (y: number) => void;
+  onUsableHandoverLayout?: (y: number) => void;
 }) {
   const { current, project } = data;
   return (
@@ -129,27 +137,80 @@ export function ProjectTracker({
 
       <SectionHeading>Project journey</SectionHeading>
       <Card className="px-[18px] pb-1.5">
-        {data.stages.map((stage, index) => {
-          const onPress =
-            stage.key === 'BOOKING' && data.booking && onOpenStage
-              ? () => onOpenStage('BOOKING')
-              : stage.key === 'FINAL_MEASUREMENT' && data.final_measurement && onOpenStage
-                ? () => onOpenStage('FINAL_MEASUREMENT')
-                : stage.key === 'CLIENT_APPROVAL' && data.client_approval && onOpenStage
-                  ? () => onOpenStage('CLIENT_APPROVAL')
-                  : undefined;
+        {data.stages
+          .filter((s) => s.key !== 'SERVICING')
+          .flatMap((s) =>
+            s.key === 'HANDOVER' && data.usable_handover
+              ? [
+                  {
+                    key: 'USABLE_HANDOVER',
+                    name: 'Usable Handover',
+                    status: 'COMPLETED',
+                    started_at: data.usable_handover.completed_at,
+                    completed_at: data.usable_handover.completed_at,
+                    original_expected_date: null,
+                    latest_expected_date: null,
+                    hold: null,
+                    sub_stage_count: 0,
+                    items: [],
+                  } as unknown as TrackerStage,
+                  s,
+                ]
+              : [s],
+          )
+          .map((stage, index, arr) => {
+            const onPress =
+              stage.key === 'BOOKING' && data.booking && onOpenStage
+                ? () => onOpenStage('BOOKING')
+                : stage.key === 'FINAL_MEASUREMENT' && data.final_measurement && onOpenStage
+                  ? () => onOpenStage('FINAL_MEASUREMENT')
+                  : stage.key === 'CLIENT_APPROVAL' && data.client_approval && onOpenStage
+                    ? () => onOpenStage('CLIENT_APPROVAL')
+                    : undefined;
 
-          return (
-            <Milestone
-              key={stage.key}
-              stage={stage}
-              current={stage.key === current?.key}
-              last={index === data.stages.length - 1}
-              onPress={onPress}
-            />
-          );
-        })}
+            return (
+              <Milestone
+                key={stage.key}
+                stage={stage}
+                current={stage.key === current?.key}
+                last={index === arr.length - 1}
+                onPress={onPress}
+              />
+            );
+          })}
       </Card>
+
+      {data.usable_handover &&
+      (data.can_give_usable_handover_feedback || data.usable_handover_feedback) ? (
+        <View onLayout={(e) => onUsableHandoverLayout?.(e.nativeEvent.layout.y)}>
+          <UsableHandoverFeedbackSection data={data} />
+        </View>
+      ) : null}
+
+      {data.can_give_handover_feedback || data.handover_feedback ? (
+        <View onLayout={(e) => onHandoverLayout?.(e.nativeEvent.layout.y)}>
+          <HandoverFeedbackSection data={data} />
+        </View>
+      ) : null}
+
+      {(() => {
+        const servicingStage = data.stages.find((s) => s.key === 'SERVICING');
+        if (!servicingStage) return null;
+        return (
+          <View
+            onLayout={(e) => onServicingLayout?.(e.nativeEvent.layout.y)}
+          >
+            <SectionHeading>Servicing</SectionHeading>
+            <Card className="px-[18px] pb-1.5">
+              <Milestone
+                stage={servicingStage}
+                current={servicingStage.key === current?.key}
+                last
+              />
+            </Card>
+          </View>
+        );
+      })()}
 
       {data.can_give_servicing_feedback || data.servicing_feedback ? (
         <ServicingFeedbackSection data={data} />
@@ -185,6 +246,263 @@ function StarIcon({ filled, size = 36 }: { filled: boolean; size?: number }) {
         strokeLinejoin="round"
       />
     </Svg>
+  );
+}
+
+function UsableHandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
+  const submitMutation = useSubmitUsableHandoverFeedback(data.project.lead_id);
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [remarks, setRemarks] = useState('');
+
+  if (data.usable_handover_feedback) {
+    const uf = data.usable_handover_feedback;
+    return (
+      <Card className="mt-4 p-[18px]">
+        <Text className="font-sora-semibold text-[16px] text-primary">
+          Your Usable Handover Feedback (Submitted)
+        </Text>
+        <View className="mt-2.5 flex-row gap-1">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <StarIcon key={n} filled={uf.rating >= n} size={22} />
+          ))}
+        </View>
+        {uf.remarks ? (
+          <Text className="mt-2 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+            {`“${uf.remarks}”`}
+          </Text>
+        ) : null}
+        <Text className="mt-2 font-madefor text-[12px]" style={{ color: muted }}>
+          Submitted on {format(parseISO(uf.submitted_at), 'd MMM yyyy')}
+        </Text>
+      </Card>
+    );
+  }
+
+  if (!open) {
+    return (
+      <Card className="mt-4 border border-secondary/25 p-[18px]">
+        <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+          Action Needed · Usable Handover
+        </Text>
+        <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+          Share your usable handover feedback
+        </Text>
+        <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: body }}>
+          Your usable handover is complete! Tap below to rate your experience.
+        </Text>
+        <Pressable
+          onPress={() => setOpen(true)}
+          className="mt-3.5 items-center rounded-[14px] bg-secondary py-3 active:opacity-85"
+        >
+          <Text className="font-madefor-semibold text-[14px] text-white">Give Feedback</Text>
+        </Pressable>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="mt-4 border border-secondary/25 p-[18px]">
+      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+        Action Needed · Usable Handover
+      </Text>
+      <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+        Usable Handover Feedback
+      </Text>
+      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+        How was your usable handover experience? Was everything ready for use as expected?
+      </Text>
+
+      <View className="my-4 flex-row justify-center gap-2">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable
+            key={n}
+            onPress={() => {
+              setRating((prev) => (prev === n ? n - 1 : n));
+              void Haptics.selectionAsync();
+            }}
+            hitSlop={4}
+          >
+            <StarIcon filled={rating >= n} size={36} />
+          </Pressable>
+        ))}
+      </View>
+
+      <TextInput
+        value={remarks}
+        onChangeText={setRemarks}
+        placeholder="Additional comments (optional)"
+        placeholderTextColor="rgba(73,54,48,0.4)"
+        multiline
+        maxLength={2000}
+        className="min-h-[92px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
+        style={{ textAlignVertical: 'top' }}
+      />
+
+      <View className="mt-4 flex-row gap-2.5">
+        <Pressable
+          onPress={() => setOpen(false)}
+          className="flex-1 items-center rounded-[14px] border border-primary/15 py-3 active:opacity-80"
+        >
+          <Text className="font-madefor-semibold text-[14px] text-primary">Cancel</Text>
+        </Pressable>
+        <Pressable
+          disabled={rating === 0 || submitMutation.isPending}
+          onPress={() => {
+            if (rating === 0) return;
+            submitMutation.mutate(
+              { rating, remarks: remarks.trim() || null },
+              {
+                onSuccess: () => {
+                  setOpen(false);
+                  Alert.alert('Done', 'Thank you for your feedback!');
+                },
+                onError: () => {
+                  Alert.alert('Error', 'Could not submit feedback. Please try again.');
+                },
+              },
+            );
+          }}
+          className="flex-1 items-center rounded-[14px] py-3 active:opacity-85"
+          style={{
+            backgroundColor: rating === 0 ? 'rgba(73,54,48,0.2)' : colors.secondary,
+          }}
+        >
+          <Text className="font-madefor-semibold text-[14px] text-white">
+            {submitMutation.isPending ? 'Submitting...' : 'Submit Feedback'}
+          </Text>
+        </Pressable>
+      </View>
+    </Card>
+  );
+}
+
+function HandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
+  const submitMutation = useSubmitHandoverFeedback(data.project.lead_id);
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [remarks, setRemarks] = useState('');
+
+  if (data.handover_feedback) {
+    const hf = data.handover_feedback;
+    return (
+      <Card className="mt-4 p-[18px]">
+        <Text className="font-sora-semibold text-[16px] text-primary">
+          Your Final Handover Feedback (Submitted)
+        </Text>
+        <View className="mt-2.5 flex-row gap-1">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <StarIcon key={n} filled={hf.rating >= n} size={22} />
+          ))}
+        </View>
+        {hf.remarks ? (
+          <Text className="mt-2 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+            {`“${hf.remarks}”`}
+          </Text>
+        ) : null}
+        <Text className="mt-2 font-madefor text-[12px]" style={{ color: muted }}>
+          Submitted on {format(parseISO(hf.submitted_at), 'd MMM yyyy')}
+        </Text>
+      </Card>
+    );
+  }
+
+  if (!open) {
+    return (
+      <Card className="mt-4 border border-secondary/25 p-[18px]">
+        <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+          Action Needed · Final Handover
+        </Text>
+        <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+          Share your final handover feedback
+        </Text>
+        <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: body }}>
+          Your final handover is complete! Tap below to rate your experience.
+        </Text>
+        <Pressable
+          onPress={() => setOpen(true)}
+          className="mt-3.5 items-center rounded-[14px] bg-secondary py-3 active:opacity-85"
+        >
+          <Text className="font-madefor-semibold text-[14px] text-white">Give Feedback</Text>
+        </Pressable>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="mt-4 border border-secondary/25 p-[18px]">
+      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+        Action Needed · Final Handover
+      </Text>
+      <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+        Final Handover Feedback
+      </Text>
+      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+        How was your final handover experience? Was everything delivered and handed over to your
+        satisfaction?
+      </Text>
+
+      <View className="my-4 flex-row justify-center gap-2">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable
+            key={n}
+            onPress={() => {
+              setRating((prev) => (prev === n ? n - 1 : n));
+              void Haptics.selectionAsync();
+            }}
+            hitSlop={4}
+          >
+            <StarIcon filled={rating >= n} size={36} />
+          </Pressable>
+        ))}
+      </View>
+
+      <TextInput
+        value={remarks}
+        onChangeText={setRemarks}
+        placeholder="Additional comments (optional)"
+        placeholderTextColor="rgba(73,54,48,0.4)"
+        multiline
+        maxLength={2000}
+        className="min-h-[92px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
+        style={{ textAlignVertical: 'top' }}
+      />
+
+      <View className="mt-4 flex-row gap-2.5">
+        <Pressable
+          onPress={() => setOpen(false)}
+          className="flex-1 items-center rounded-[14px] border border-primary/15 py-3 active:opacity-80"
+        >
+          <Text className="font-madefor-semibold text-[14px] text-primary">Cancel</Text>
+        </Pressable>
+        <Pressable
+          disabled={rating === 0 || submitMutation.isPending}
+          onPress={() => {
+            if (rating === 0) return;
+            submitMutation.mutate(
+              { rating, remarks: remarks.trim() || null },
+              {
+                onSuccess: () => {
+                  setOpen(false);
+                  Alert.alert('Done', 'Thank you for your feedback!');
+                },
+                onError: () => {
+                  Alert.alert('Error', 'Could not submit feedback. Please try again.');
+                },
+              },
+            );
+          }}
+          className="flex-1 items-center rounded-[14px] py-3 active:opacity-85"
+          style={{
+            backgroundColor: rating === 0 ? 'rgba(73,54,48,0.2)' : colors.secondary,
+          }}
+        >
+          <Text className="font-madefor-semibold text-[14px] text-white">
+            {submitMutation.isPending ? 'Submitting...' : 'Submit Feedback'}
+          </Text>
+        </Pressable>
+      </View>
+    </Card>
   );
 }
 

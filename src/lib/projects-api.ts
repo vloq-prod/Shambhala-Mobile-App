@@ -150,6 +150,11 @@ export interface ProjectTrackerData {
   latest_update: TrackerUpdate | null;
   servicing_feedback?: ServicingFeedback | null;
   can_give_servicing_feedback?: boolean;
+  handover_feedback?: HandoverFeedback | null;
+  can_give_handover_feedback?: boolean;
+  usable_handover?: { completed_at: string } | null;
+  usable_handover_feedback?: UsableHandoverFeedback | null;
+  can_give_usable_handover_feedback?: boolean;
 }
 
 export interface ServicingFeedback {
@@ -158,6 +163,9 @@ export interface ServicingFeedback {
   remarks: string | null;
   submitted_at: string;
 }
+
+export type HandoverFeedback = ServicingFeedback;
+export type UsableHandoverFeedback = ServicingFeedback;
 
 // File links are signed for an hour; refetching after a few minutes keeps them fresh.
 const TRACKER_STALE_MS = 5 * 60_000;
@@ -199,6 +207,38 @@ export function useSubmitServicingFeedback(leadId: number | undefined) {
         payload,
       );
       return data.servicing_feedback;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker', leadId] });
+    },
+  });
+}
+
+export function useSubmitHandoverFeedback(leadId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { rating: number; remarks: string | null }) => {
+      const { data } = await apiClient.post<{ handover_feedback: HandoverFeedback }>(
+        `${PROJECTS_PATH}/${leadId}/handover-feedback`,
+        payload,
+      );
+      return data.handover_feedback;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker', leadId] });
+    },
+  });
+}
+
+export function useSubmitUsableHandoverFeedback(leadId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { rating: number; remarks: string | null }) => {
+      const { data } = await apiClient.post<{ usable_handover_feedback: UsableHandoverFeedback }>(
+        `${PROJECTS_PATH}/${leadId}/usable-handover-feedback`,
+        payload,
+      );
+      return data.usable_handover_feedback;
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['client-project-tracker', leadId] });

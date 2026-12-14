@@ -147,18 +147,22 @@ export default function HomeScreen() {
                 <Text className="text-secondary">.</Text>
               </Text>
             </View>
-            {/* UI only for now: notifications are not wired up yet. */}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Notifications, new updates"
               hitSlop={8}
+              onPress={() => router.push('/home/notifications' as never)}
               className="h-12 w-12 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-70"
             >
               <Icon d={dashIcons.bell} color={colors.primary} size={22} />
-              <View
-                className="absolute right-[11px] top-[10px] h-[10px] w-[10px] rounded-full border-2 border-white"
-                style={{ backgroundColor: '#EF4444' }}
-              />
+              {tracker.data?.can_give_servicing_feedback ||
+              tracker.data?.can_give_handover_feedback ||
+              tracker.data?.can_give_usable_handover_feedback ? (
+                <View
+                  className="absolute right-[11px] top-[10px] h-[10px] w-[10px] rounded-full border-2 border-white"
+                  style={{ backgroundColor: '#EF4444' }}
+                />
+              ) : null}
             </Pressable>
           </View>
 

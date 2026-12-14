@@ -1,6 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
-import { type ReactElement, useMemo, useState } from 'react';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { type ReactElement, useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
@@ -189,17 +189,42 @@ export function ProjectCard({ project, onPress }: { project: ClientProject; onPr
 /** A booking's tracker, with pull-to-refresh. */
 export function ProjectTrackerScreen({
   leadId,
+  focus,
   onBack,
 }: {
   leadId: number | undefined;
+  focus?: string;
   onBack?: () => void;
 }) {
   const padding = useTabScreenPadding();
   const tracker = useProjectTracker(leadId);
+  const scrollRef = useRef<any>(null);
+  const servicingYRef = useRef<number | null>(null);
+  const handoverYRef = useRef<number | null>(null);
+  const usableHandoverYRef = useRef<number | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      const targetY =
+        focus === 'servicing'
+          ? servicingYRef.current
+          : focus === 'handover'
+            ? handoverYRef.current
+            : focus === 'usable_handover'
+              ? usableHandoverYRef.current
+              : null;
+      if (targetY !== null) {
+        setTimeout(() => {
+          scrollRef.current?.scrollTo({ y: Math.max(0, targetY - 16), animated: true });
+        }, 120);
+      }
+    }, [focus]),
+  );
 
   return (
     <View className="flex-1" style={{ backgroundColor: canvas }}>
       <ScrollView
+        ref={scrollRef}
         {...tabScrollProps}
         contentContainerStyle={{ ...padding, paddingHorizontal: 16 }}
         refreshControl={
@@ -214,6 +239,30 @@ export function ProjectTrackerScreen({
         {tracker.data ? (
           <ProjectTracker
             data={tracker.data}
+            onServicingLayout={(y) => {
+              servicingYRef.current = y;
+              if (focus === 'servicing') {
+                setTimeout(() => {
+                  scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
+                }, 120);
+              }
+            }}
+            onHandoverLayout={(y) => {
+              handoverYRef.current = y;
+              if (focus === 'handover') {
+                setTimeout(() => {
+                  scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
+                }, 120);
+              }
+            }}
+            onUsableHandoverLayout={(y) => {
+              usableHandoverYRef.current = y;
+              if (focus === 'usable_handover') {
+                setTimeout(() => {
+                  scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
+                }, 120);
+              }
+            }}
             onOpenUpdates={() =>
               router.push({ pathname: '/project/updates/[leadId]', params: { leadId: String(leadId) } })
             }
