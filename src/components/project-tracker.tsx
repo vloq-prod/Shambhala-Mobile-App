@@ -14,8 +14,10 @@ import {
   type BookingConfirmation,
   type ClientApprovalSummary,
   type CurrentStage,
+  type DispatchSummary,
   type FinalMeasurementSummary,
   type ProjectTrackerData,
+  type SiteReadinessSummary,
   type StageStatus,
   type TrackerDocument,
   type TrackerFile,
@@ -118,7 +120,9 @@ export function ProjectTracker({
 }: {
   data: ProjectTrackerData;
   onOpenUpdates: () => void;
-  onOpenStage?: (stageKey: 'BOOKING' | 'FINAL_MEASUREMENT' | 'CLIENT_APPROVAL') => void;
+  onOpenStage?: (
+    stageKey: 'BOOKING' | 'FINAL_MEASUREMENT' | 'CLIENT_APPROVAL' | 'SITE_READINESS' | 'DISPATCH',
+  ) => void;
   onServicingLayout?: (y: number) => void;
   onHandoverLayout?: (y: number) => void;
   onUsableHandoverLayout?: (y: number) => void;
@@ -138,7 +142,12 @@ export function ProjectTracker({
       <SectionHeading>Project journey</SectionHeading>
       <Card className="px-[18px] pb-1.5">
         {data.stages
-          .filter((s) => s.key !== 'SERVICING')
+          .filter(
+            (s) =>
+              s.key !== 'SERVICING' &&
+              s.key !== 'READY_TO_DISPATCH' &&
+              s.key !== 'DISPATCH_PLANNING',
+          )
           .flatMap((s) =>
             s.key === 'HANDOVER' && data.usable_handover
               ? [
@@ -166,7 +175,11 @@ export function ProjectTracker({
                   ? () => onOpenStage('FINAL_MEASUREMENT')
                   : stage.key === 'CLIENT_APPROVAL' && data.client_approval && onOpenStage
                     ? () => onOpenStage('CLIENT_APPROVAL')
-                    : undefined;
+                    : stage.key === 'SITE_READINESS' && data.site_readiness && onOpenStage
+                      ? () => onOpenStage('SITE_READINESS')
+                      : stage.key === 'DISPATCH' && data.dispatch && onOpenStage
+                        ? () => onOpenStage('DISPATCH')
+                        : undefined;
 
             return (
               <Milestone
@@ -1401,6 +1414,295 @@ export function ClientApprovalDetailsBody({
           </Text>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+export function SiteReadinessDetailsBody({
+  readiness,
+  project,
+}: {
+  readiness: SiteReadinessSummary;
+  project: ProjectTrackerData['project'];
+}) {
+  const total = readiness.items.length;
+  const readyCount = readiness.items.filter((i) => i.value === true).length;
+  const notReadyCount = readiness.items.filter((i) => i.value === false).length;
+  const pendingCount = total - readyCount - notReadyCount;
+  const readyPct = total > 0 ? Math.round((readyCount / total) * 100) : 0;
+
+  return (
+    <View className="gap-5">
+      <View className="items-center px-2 pt-2">
+        <View
+          className="mb-4 h-14 w-14 items-center justify-center rounded-full"
+          style={{ backgroundColor: readiness.completed ? '#E5F2E8' : '#FEF3C7' }}
+        >
+          <Icon
+            d={readiness.completed ? trackerIcons.check : trackerIcons.clock}
+            color={readiness.completed ? '#3B6E4C' : '#B45309'}
+            size={22}
+          />
+        </View>
+        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+          {readiness.completed ? 'Site readiness complete' : 'Site readiness checklist'}
+          <Text className="text-secondary">.</Text>
+        </Text>
+        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: muted }}>
+          {project.name} · {project.lead_code}
+        </Text>
+      </View>
+
+      {total > 0 ? (
+        <Card className="p-4">
+          <View className="flex-row items-center justify-between">
+            <Text className="font-sora-semibold text-[15px] text-primary">Readiness progress</Text>
+            <Text className="font-sora-semibold text-[15px] text-secondary">{readyPct}%</Text>
+          </View>
+          <View className="mt-2.5 h-2 overflow-hidden rounded-full bg-primary/10">
+            <View
+              className="h-full rounded-full"
+              style={{
+                width: `${readyPct}%`,
+                backgroundColor: readiness.completed ? '#3B6E4C' : colors.secondary,
+              }}
+            />
+          </View>
+          <View className="mt-3.5 flex-row gap-2">
+            <View className="flex-1 rounded-2xl bg-primary/5 px-3 py-2.5">
+              <Text className="font-madefor text-[11px] uppercase tracking-[0.6px] text-primary/55">
+                Ready
+              </Text>
+              <Text className="mt-0.5 font-sora-semibold text-[17px]" style={{ color: '#3B6E4C' }}>
+                {readyCount}
+              </Text>
+            </View>
+            <View className="flex-1 rounded-2xl bg-primary/5 px-3 py-2.5">
+              <Text className="font-madefor text-[11px] uppercase tracking-[0.6px] text-primary/55">
+                Not ready
+              </Text>
+              <Text className="mt-0.5 font-sora-semibold text-[17px]" style={{ color: '#B91C1C' }}>
+                {notReadyCount}
+              </Text>
+            </View>
+            <View className="flex-1 rounded-2xl bg-primary/5 px-3 py-2.5">
+              <Text className="font-madefor text-[11px] uppercase tracking-[0.6px] text-primary/55">
+                Pending
+              </Text>
+              <Text className="mt-0.5 font-sora-semibold text-[17px] text-primary">
+                {pendingCount}
+              </Text>
+            </View>
+          </View>
+        </Card>
+      ) : null}
+
+      <View>
+        <SectionHeading>Checklist items</SectionHeading>
+        <Card className="overflow-hidden">
+          {total === 0 ? (
+            <View className="p-5">
+              <Text className="font-madefor text-[14px]" style={{ color: muted }}>
+                No checklist items configured.
+              </Text>
+            </View>
+          ) : (
+            readiness.items.map((item, idx) => {
+              const isYes = item.value === true;
+              const isNo = item.value === false;
+              const badgeBg = isYes ? '#E5F2E8' : isNo ? '#FEE2E2' : 'rgba(73,54,48,0.08)';
+              const badgeText = isYes ? '#3B6E4C' : isNo ? '#B91C1C' : 'rgba(73,54,48,0.65)';
+              const badgeLabel = isYes ? 'Yes' : isNo ? 'No' : 'Pending';
+              return (
+                <View
+                  key={item.key}
+                  className={`px-4 py-3.5 ${idx < total - 1 ? 'border-b border-primary/10' : ''}`}
+                >
+                  <View className="flex-row items-center gap-3">
+                    <View
+                      className="h-8 w-8 items-center justify-center rounded-full"
+                      style={{ backgroundColor: badgeBg }}
+                    >
+                      {isYes ? (
+                        <Icon d={trackerIcons.check} color={badgeText} size={15} />
+                      ) : isNo ? (
+                        <Icon d="M18 6 6 18M6 6l12 12" color={badgeText} size={14} />
+                      ) : (
+                        <Text
+                          className="font-madefor-semibold text-[11px]"
+                          style={{ color: badgeText }}
+                        >
+                          {String(idx + 1).padStart(2, '0')}
+                        </Text>
+                      )}
+                    </View>
+                    <Text className="flex-1 font-madefor-medium text-[14px] leading-5 text-primary">
+                      {item.label}
+                    </Text>
+                    <View className="rounded-full px-3 py-1" style={{ backgroundColor: badgeBg }}>
+                      <Text className="font-madefor-semibold text-[12px]" style={{ color: badgeText }}>
+                        {badgeLabel}
+                      </Text>
+                    </View>
+                  </View>
+                  {item.remark ? (
+                    <View className="mt-2.5 ml-11 rounded-xl bg-primary/5 px-3 py-2">
+                      <Text className="font-madefor text-[12px] leading-4" style={{ color: muted }}>
+                        {item.remark}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })
+          )}
+        </Card>
+      </View>
+    </View>
+  );
+}
+
+export function DispatchDetailsBody({
+  dispatch,
+  project,
+}: {
+  dispatch: DispatchSummary;
+  project: ProjectTrackerData['project'];
+}) {
+  const hasDetails = Boolean(
+    dispatch.dispatch_date ||
+      dispatch.driver_name ||
+      dispatch.driver_number ||
+      dispatch.vehicle_no ||
+      dispatch.dispatch_remark,
+  );
+  const dispatchDay = dispatch.dispatch_date ? formatDay(dispatch.dispatch_date) : null;
+
+  return (
+    <View className="gap-5">
+      <View className="items-center px-2 pt-2">
+        <View
+          className="mb-4 h-14 w-14 items-center justify-center rounded-full"
+          style={{ backgroundColor: dispatch.dispatch_date ? '#E5F2E8' : '#FEF3C7' }}
+        >
+          <Icon
+            d={dispatch.dispatch_date ? trackerIcons.check : trackerIcons.clock}
+            color={dispatch.dispatch_date ? '#3B6E4C' : '#B45309'}
+            size={22}
+          />
+        </View>
+        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+          {dispatchDay ? `Dispatched · ${dispatchDay}` : 'Dispatch details'}
+          <Text className="text-secondary">.</Text>
+        </Text>
+        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: muted }}>
+          {project.name} · {project.lead_code}
+        </Text>
+      </View>
+
+      <View>
+        <SectionHeading>Dispatch details</SectionHeading>
+        <Card className="overflow-hidden">
+          {!hasDetails ? (
+            <View className="p-5">
+              <Text className="font-madefor text-[14px]" style={{ color: muted }}>
+                Dispatch details have not been added yet.
+              </Text>
+            </View>
+          ) : (
+            [
+              { label: 'Dispatch date', value: dispatchDay },
+              { label: 'Driver name', value: dispatch.driver_name },
+              { label: 'Driver number', value: dispatch.driver_number },
+              { label: 'Vehicle no.', value: dispatch.vehicle_no },
+              { label: 'Remark', value: dispatch.dispatch_remark },
+            ]
+              .filter((row): row is { label: string; value: string } => Boolean(row.value))
+              .map((row, idx, arr) => (
+                <View
+                  key={row.label}
+                  className={`flex-row items-start justify-between gap-4 px-4 py-3.5 ${
+                    idx < arr.length - 1 ? 'border-b border-primary/10' : ''
+                  }`}
+                >
+                  <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+                    {row.label}
+                  </Text>
+                  <Text className="flex-1 text-right font-madefor-medium text-[14px] text-primary">
+                    {row.value}
+                  </Text>
+                </View>
+              ))
+          )}
+        </Card>
+      </View>
+
+      <View>
+        <SectionHeading>Dispatch documents</SectionHeading>
+        {dispatch.documents.length > 0 ? (
+          <View className="gap-2.5">
+            {dispatch.documents.map((doc) => (
+              <DocumentRow key={doc.id} document={doc} />
+            ))}
+          </View>
+        ) : (
+          <Card className="p-5">
+            <Text className="font-madefor text-[14px]" style={{ color: muted }}>
+              No dispatch documents uploaded yet.
+            </Text>
+          </Card>
+        )}
+      </View>
+
+      <View>
+        <SectionHeading>Pending materials</SectionHeading>
+        <Card className="overflow-hidden">
+          {dispatch.pending_materials.length === 0 ? (
+            <View className="p-5">
+              <Text className="font-madefor text-[14px]" style={{ color: muted }}>
+                No pending materials recorded.
+              </Text>
+            </View>
+          ) : (
+            dispatch.pending_materials.map((item, idx) => {
+              const completed = item.status.toLowerCase() === 'completed';
+              const due = item.due_date ? formatDay(item.due_date) : null;
+              return (
+                <View
+                  key={item.id}
+                  className={`px-4 py-3.5 ${
+                    idx < dispatch.pending_materials.length - 1 ? 'border-b border-primary/10' : ''
+                  }`}
+                >
+                  <View className="flex-row items-start justify-between gap-3">
+                    <Text className="flex-1 font-madefor-medium text-[14px] leading-5 text-primary">
+                      {item.remark || 'Pending material'}
+                    </Text>
+                    <View
+                      className="rounded-full px-3 py-1"
+                      style={{ backgroundColor: completed ? '#E5F2E8' : '#FEF3C7' }}
+                    >
+                      <Text
+                        className="font-madefor-semibold text-[11px] capitalize"
+                        style={{ color: completed ? '#3B6E4C' : '#B45309' }}
+                      >
+                        {item.status}
+                      </Text>
+                    </View>
+                  </View>
+                  {due || item.assigned_to ? (
+                    <Text className="mt-1.5 font-madefor text-[12px]" style={{ color: muted }}>
+                      {[due ? `Due ${due}` : null, item.assigned_to ? `Assigned to ${item.assigned_to}` : null]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  ) : null}
+                </View>
+              );
+            })
+          )}
+        </Card>
+      </View>
     </View>
   );
 }

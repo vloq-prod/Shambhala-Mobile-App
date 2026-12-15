@@ -65,6 +65,37 @@ export interface ClientApprovalSummary {
   quote_documents: TrackerDocument[];
 }
 
+export interface SiteReadinessItem {
+  key: string;
+  label: string;
+  value: boolean | null;
+  remark: string | null;
+}
+
+export interface SiteReadinessSummary {
+  completed: boolean;
+  items: SiteReadinessItem[];
+}
+
+export interface PendingMaterialItem {
+  id: number;
+  remark: string | null;
+  due_date: string | null;
+  status: string;
+  created_at: string;
+  assigned_to: string | null;
+}
+
+export interface DispatchSummary {
+  dispatch_date: string | null;
+  driver_name: string | null;
+  driver_number: string | null;
+  vehicle_no: string | null;
+  dispatch_remark: string | null;
+  documents: TrackerDocument[];
+  pending_materials: PendingMaterialItem[];
+}
+
 export type StageKey =
   | 'BOOKING'
   | 'FINAL_MEASUREMENT'
@@ -148,6 +179,8 @@ export interface ProjectTrackerData {
   booking: BookingConfirmation | null;
   final_measurement?: FinalMeasurementSummary | null;
   client_approval?: ClientApprovalSummary | null;
+  site_readiness?: SiteReadinessSummary | null;
+  dispatch?: DispatchSummary | null;
   latest_update: TrackerUpdate | null;
   servicing_feedback?: ServicingFeedback | null;
   can_give_servicing_feedback?: boolean;
