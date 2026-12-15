@@ -59,6 +59,8 @@ export interface DashboardData {
   next: NextStage | null;
   /** Estimated ready date, from Production until dispatch (YYYY-MM-DD). */
   erd: string | null;
+  /** Actual ready date, once Production completes (YYYY-MM-DD). */
+  actual_ready_date?: string | null;
   prepare: { title: string; points: string[] } | null;
   team: TeamMember[];
   payments: DashboardPayments;

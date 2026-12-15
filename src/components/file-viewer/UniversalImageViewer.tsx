@@ -6,7 +6,6 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
-  FlatList,
   Modal,
   Pressable,
   StatusBar,
@@ -16,7 +15,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { FlatList, Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
   useAnimatedStyle,
@@ -83,6 +82,7 @@ function ZoomableSlide({
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
+  const [zoomed, setZoomed] = useState(false);
 
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -99,12 +99,15 @@ function ZoomableSlide({
       translateY.value = 0;
       savedX.value = 0;
       savedY.value = 0;
+      setZoomed(false);
     }
   }, [isActive, scale, savedScale, translateX, translateY, savedX, savedY]);
 
   const notifyZoom = useCallback(
     (nextScale: number) => {
-      onZoomChange(nextScale > 1.02);
+      const nextZoomed = nextScale > 1.02;
+      setZoomed(nextZoomed);
+      onZoomChange(nextZoomed);
     },
     [onZoomChange],
   );
@@ -141,6 +144,7 @@ function ZoomableSlide({
     });
 
   const panGesture = Gesture.Pan()
+    .enabled(zoomed)
     .minPointers(1)
     .maxPointers(2)
     .onUpdate((e) => {
@@ -327,13 +331,13 @@ export function UniversalImageViewer({
 
   const onMomentumScrollEnd = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const next = Math.round(e.nativeEvent.contentOffset.x / width);
+      const next = Math.round(e.nativeEvent.contentOffset.y / height);
       if (next >= 0 && next < normalized.length) {
         setCurrentIndex(next);
         setScrollEnabled(true);
       }
     },
-    [width, normalized.length],
+    [height, normalized.length],
   );
 
   const renderItem = useCallback(
@@ -362,14 +366,14 @@ export function UniversalImageViewer({
         <FlatList
           ref={listRef}
           data={normalized}
-          horizontal
           pagingEnabled
+          initialScrollIndex={safeInitial}
           scrollEnabled={scrollEnabled && normalized.length > 1}
-          showsHorizontalScrollIndicator={false}
+          showsVerticalScrollIndicator={false}
           keyExtractor={(item, idx) => `${item.uri}-${idx}`}
           renderItem={renderItem}
           onMomentumScrollEnd={onMomentumScrollEnd}
-          getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+          getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
           initialNumToRender={1}
           maxToRenderPerBatch={2}
           windowSize={3}

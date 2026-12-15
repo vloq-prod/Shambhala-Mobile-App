@@ -3,7 +3,7 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 // Mirrors the web app's auth slice (VLOQ-CRM-FRONTEND/src/redux/slices/authSlice.ts),
 // with an extra branch for clients who sign in with an email OTP.
 
-export type AccountType = 'system_user' | 'client';
+export type AccountType = 'system_user' | 'client' | 'architect';
 
 export interface User {
   id: number;
@@ -36,6 +36,12 @@ export interface Client {
   country_code: string;
 }
 
+export interface Architect {
+  email: string;
+  name: string;
+  mobile: string;
+}
+
 export interface ClientLead {
   id: number;
   lead_code: string;
@@ -57,6 +63,7 @@ export interface AuthState {
   is_ho_user: boolean;
   moduled_for_b2b: boolean;
   client: Client | null;
+  architect: Architect | null;
   leads: ClientLead[];
 }
 
@@ -68,6 +75,7 @@ const initialState: AuthState = {
   is_ho_user: false,
   moduled_for_b2b: false,
   client: null,
+  architect: null,
   leads: [],
 };
 
@@ -96,10 +104,27 @@ const authSlice = createSlice({
         token: action.payload.token,
       });
     },
+    setArchitectCredentials: (
+      state,
+      action: PayloadAction<{ architect: Architect; leads: ClientLead[]; token: string }>,
+    ) => {
+      Object.assign(state, initialState, {
+        accountType: 'architect',
+        architect: action.payload.architect,
+        leads: action.payload.leads,
+        token: action.payload.token,
+      });
+    },
     restoreSession: (_state, action: PayloadAction<AuthState>) => action.payload,
     logout: () => initialState,
   },
 });
 
-export const { setCredentials, setClientCredentials, restoreSession, logout } = authSlice.actions;
+export const {
+  setCredentials,
+  setClientCredentials,
+  setArchitectCredentials,
+  restoreSession,
+  logout,
+} = authSlice.actions;
 export default authSlice.reducer;

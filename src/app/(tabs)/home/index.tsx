@@ -1,6 +1,14 @@
 import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import {
   body,
@@ -9,6 +17,7 @@ import {
   muted,
   PaymentsCard,
   PrepareCard,
+  ProgressRing,
   ProjectTabs,
   SectionTitle,
   TeamCard,
@@ -17,7 +26,7 @@ import {
 import { ComplaintsHomeCard } from '@/components/complaints';
 import { DashboardSheets, type SheetKey } from '@/components/dashboard-sheets';
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
-import { BrandMark, Icon } from '@/components/project-ui';
+import { BrandMark, cardShadow, Chip, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import { useComplaintProjects, useComplaints } from '@/lib/complaints';
 import { type DashboardData, useProjectDashboard } from '@/lib/dashboard-api';
@@ -30,7 +39,14 @@ import {
   type ProjectCount,
 } from '@/lib/dashboard-mock';
 import { DEMO_CLIENT_NAME, IS_DEMO } from '@/lib/demo';
-import { projectTitle, useClientProjects, useProjectTracker } from '@/lib/projects-api';
+import {
+  type ClientProject,
+  projectTitle,
+  stageLabel,
+  stageProgress,
+  useClientProjects,
+  useProjectTracker,
+} from '@/lib/projects-api';
 import { useAppSelector } from '@/store';
 
 // Client Home dashboard. Signed-in clients see their bookings from the CRM;
@@ -52,9 +68,13 @@ export default function HomeScreen() {
   const [projectCount, setProjectCount] = useState<ProjectCount>(2);
 
   const isClient = auth.accountType === 'client';
+  const isArchitect = auth.accountType === 'architect';
+  const canViewProjects = isClient || isArchitect;
   const { complaints } = useComplaints();
-  const complaintsEnabled = useComplaintProjects().enabled || complaints.length > 0;
-  const live = isClient && !IS_DEMO;
+  const complaintProjects = useComplaintProjects();
+  const complaintsEnabled =
+    canViewProjects && (complaintProjects.enabled || complaints.length > 0);
+  const live = canViewProjects && !IS_DEMO;
   const projects = useClientProjects();
 
   const bookings: ClientBooking[] = IS_DEMO
@@ -73,8 +93,25 @@ export default function HomeScreen() {
     ? mockDashboard(scenario, activeId)
     : dashboard.data;
 
-  const name = (isClient ? auth.client?.name : auth.user?.user_name) || 'there';
+  const name =
+    (isClient ? auth.client?.name : isArchitect ? auth.architect?.name : auth.user?.user_name) ||
+    'there';
   const displayName = IS_DEMO ? DEMO_CLIENT_NAME : name;
+
+  if (isArchitect && !IS_DEMO) {
+    return (
+      <ArchitectHome
+        displayName={displayName}
+        projects={projects.data}
+        isPending={projects.isPending}
+        isError={projects.isError}
+        isRefetching={projects.isRefetching}
+        onRefresh={() => void projects.refetch()}
+        complaintsEnabled={complaintsEnabled}
+        complaints={complaints}
+      />
+    );
+  }
 
   const openTracker = () =>
     activeId === undefined
@@ -96,7 +133,7 @@ export default function HomeScreen() {
   // What to show below the greeting while there is no dashboard yet.
   let placeholder: ReactNode = null;
   if (!data) {
-    if (!IS_DEMO && !isClient) {
+    if (!IS_DEMO && !canViewProjects) {
       placeholder = <Notice text="Your client dashboard will appear here." />;
     } else if (projects.isPending || (activeId !== undefined && dashboard.isPending)) {
       placeholder = (
@@ -113,7 +150,15 @@ export default function HomeScreen() {
         />
       );
     } else if (!bookings.length) {
-      placeholder = <Notice text="Your project will appear here once your booking is confirmed." />;
+      placeholder = (
+        <Notice
+          text={
+            isArchitect
+              ? 'No leads assigned to you yet.'
+              : 'Your project will appear here once your booking is confirmed.'
+          }
+        />
+      );
     }
   }
 
@@ -147,18 +192,23 @@ export default function HomeScreen() {
                 <Text className="text-secondary">.</Text>
               </Text>
             </View>
-            {/* UI only for now: notifications are not wired up yet. */}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Notifications, new updates"
               hitSlop={8}
+              onPress={() => router.push('/home/notifications' as never)}
               className="h-12 w-12 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-70"
             >
               <Icon d={dashIcons.bell} color={colors.primary} size={22} />
-              <View
-                className="absolute right-[11px] top-[10px] h-[10px] w-[10px] rounded-full border-2 border-white"
-                style={{ backgroundColor: '#EF4444' }}
-              />
+              {tracker.data?.needs_usable_handover_confirmation ||
+              tracker.data?.can_give_servicing_feedback ||
+              tracker.data?.can_give_handover_feedback ||
+              tracker.data?.can_give_usable_handover_feedback ? (
+                <View
+                  className="absolute right-[11px] top-[10px] h-[10px] w-[10px] rounded-full border-2 border-white"
+                  style={{ backgroundColor: '#EF4444' }}
+                />
+              ) : null}
             </Pressable>
           </View>
 
@@ -354,6 +404,340 @@ function Segments<T extends string | number>({
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+const searchIconPath = 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.35-4.35';
+const pinIconPath =
+  'M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Zm0-8a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z';
+
+type ArchitectSort = 'newest' | 'name' | 'stage';
+
+const SORT_LABELS: Record<ArchitectSort, string> = {
+  newest: 'Newest',
+  name: 'Name A–Z',
+  stage: 'Stage',
+};
+
+const NEXT_SORT: Record<ArchitectSort, ArchitectSort> = {
+  newest: 'name',
+  name: 'stage',
+  stage: 'newest',
+};
+
+function ArchitectHome({
+  displayName,
+  projects,
+  isPending,
+  isError,
+  isRefetching,
+  onRefresh,
+  complaintsEnabled,
+  complaints,
+}: {
+  displayName: string;
+  projects: ClientProject[] | undefined;
+  isPending: boolean;
+  isError: boolean;
+  isRefetching: boolean;
+  onRefresh: () => void;
+  complaintsEnabled: boolean;
+  complaints: ReturnType<typeof useComplaints>['complaints'];
+}) {
+  const padding = useTabScreenPadding();
+  const [query, setQuery] = useState('');
+  const [selectedStage, setSelectedStage] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<ArchitectSort>('newest');
+
+  const allLeads = projects ?? [];
+
+  const stageCounts = new Map<string, number>();
+  for (const lead of allLeads) {
+    if (!lead.stage) continue;
+    stageCounts.set(lead.stage, (stageCounts.get(lead.stage) ?? 0) + 1);
+  }
+  const stageFilters = Array.from(stageCounts.entries()).map(([slug, count]) => ({
+    slug,
+    label: stageLabel(slug) ?? slug,
+    count,
+  }));
+
+  const q = query.trim().toLowerCase();
+  const filteredLeads = allLeads
+    .filter((lead) => (selectedStage ? lead.stage === selectedStage : true))
+    .filter((lead) =>
+      q
+        ? [lead.name, lead.lead_code, lead.site_address ?? '', projectTitle(lead, '')]
+            .join(' ')
+            .toLowerCase()
+            .includes(q)
+        : true,
+    );
+
+  const sortedLeads = [...filteredLeads].sort((a, b) => {
+    if (sortBy === 'name') {
+      return (a.name || projectTitle(a)).localeCompare(b.name || projectTitle(b));
+    }
+    if (sortBy === 'stage') {
+      return (stageLabel(a.stage) ?? '').localeCompare(stageLabel(b.stage) ?? '');
+    }
+    return 0;
+  });
+
+  return (
+    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+      <ScrollView
+        {...tabScrollProps}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ ...padding, paddingHorizontal: 20, flexGrow: 1 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={onRefresh}
+            tintColor={colors.secondary}
+          />
+        }
+      >
+        <View className="mx-auto w-full max-w-[520px] flex-1">
+          {/* Greeting + assigned lead count */}
+          <View className="mb-5 flex-row items-center justify-between gap-3 px-1">
+            <View className="flex-1">
+              <Text className="font-madefor text-[15px] text-primary/70">{greeting()}</Text>
+              <Text
+                accessibilityRole="header"
+                numberOfLines={1}
+                className="mt-0.5 font-sora-semibold text-[28px] leading-[36px] tracking-[-1px] text-primary"
+              >
+                {displayName}
+                <Text className="text-secondary">.</Text>
+              </Text>
+            </View>
+            <View className="flex-row items-center gap-2.5">
+              <View className="rounded-full border border-primary/10 bg-white px-3.5 py-2">
+                <Text className="font-sora-semibold text-[13px] text-primary">
+                  {allLeads.length} {allLeads.length === 1 ? 'Lead' : 'Leads'}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Notifications, new updates"
+                hitSlop={8}
+                onPress={() => router.push('/home/notifications' as never)}
+                className="h-12 w-12 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-70"
+              >
+                <Icon d={dashIcons.bell} color={colors.primary} size={22} />
+                <View
+                  className="absolute right-[11px] top-[10px] h-[10px] w-[10px] rounded-full border-2 border-white"
+                  style={{ backgroundColor: '#EF4444' }}
+                />
+              </Pressable>
+            </View>
+          </View>
+
+          {allLeads.length >= 2 ? (
+            <View className="mb-3 flex-row items-center gap-2.5 rounded-2xl border border-primary/10 bg-white px-3.5">
+              <Icon d={searchIconPath} color="rgba(73,54,48,0.45)" size={18} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search by client, lead code, or site…"
+                placeholderTextColor="rgba(73,54,48,0.45)"
+                className="min-h-11 flex-1 font-madefor text-[14px] text-primary"
+                returnKeyType="search"
+              />
+              {query ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                  onPress={() => setQuery('')}
+                  className="py-2 pl-2 active:opacity-70"
+                >
+                  <Text className="font-madefor-medium text-[12px] text-secondary">Clear</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
+          {complaintsEnabled ? (
+            <View className="mb-4">
+              <ComplaintsHomeCard
+                complaints={complaints}
+                onOpen={() => router.push('/home/complaints')}
+                onRaise={() => router.push('/home/complaints/new')}
+              />
+            </View>
+          ) : null}
+
+          {stageFilters.length > 1 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ flexGrow: 0 }}
+              className="-mx-5 mb-2"
+              contentContainerStyle={{ paddingHorizontal: 20, gap: 8, alignItems: 'center' }}
+            >
+              {[
+                { slug: null as string | null, label: 'All', count: allLeads.length },
+                ...stageFilters,
+              ].map((f) => {
+                const active = selectedStage === f.slug;
+                return (
+                  <Pressable
+                    key={f.slug ?? 'all'}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setSelectedStage(f.slug === null ? null : active ? null : f.slug)}
+                    style={{
+                      backgroundColor: active ? colors.primary : '#FFFFFF',
+                      borderColor: active ? colors.primary : 'rgba(73,54,48,0.15)',
+                      borderWidth: 1,
+                      borderRadius: 999,
+                      paddingHorizontal: 14,
+                      paddingVertical: 8,
+                    }}
+                    className="active:opacity-75"
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={{ color: active ? '#FFFFFF' : 'rgba(73,54,48,0.75)' }}
+                      className="font-madefor-medium text-[12px]"
+                    >
+                      {f.label} ({f.count})
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : null}
+
+          {isPending ? (
+            <View className="items-center py-20">
+              <ActivityIndicator color={colors.secondary} />
+            </View>
+          ) : isError ? (
+            <Notice
+              text="We couldn’t load your assigned leads right now."
+              actionLabel="Try again"
+              onAction={onRefresh}
+            />
+          ) : !allLeads.length ? (
+            <Notice text="No leads assigned to you yet." />
+          ) : !sortedLeads.length ? (
+            <Notice
+              text={
+                query.trim()
+                  ? `No leads matching “${query.trim()}”.`
+                  : 'No leads in this stage.'
+              }
+              actionLabel="Reset filters"
+              onAction={() => {
+                setQuery('');
+                setSelectedStage(null);
+              }}
+            />
+          ) : (
+            <View className="gap-3">
+              <View className="flex-row items-center justify-between">
+                <SectionTitle>Assigned leads</SectionTitle>
+                {sortedLeads.length >= 2 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Sort by ${SORT_LABELS[sortBy]}. Tap to change.`}
+                    onPress={() => setSortBy((prev) => NEXT_SORT[prev])}
+                    className="mt-5 rounded-full border border-primary/15 bg-white px-3 py-1.5 active:opacity-75"
+                  >
+                    <Text className="font-madefor-medium text-[12px] text-primary/75">
+                      Sort: {SORT_LABELS[sortBy]}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              {sortedLeads.map((lead) => {
+                const stage = stageLabel(lead.stage);
+                const count = lead.instance_count;
+                const progress = stageProgress(lead.stage);
+                return (
+                  <Pressable
+                    key={lead.id}
+                    accessibilityRole="button"
+                    accessibilityHint="Opens lead tracker"
+                    onPress={() =>
+                      router.push({
+                        pathname: '/project/[leadId]',
+                        params: { leadId: String(lead.id) },
+                      })
+                    }
+                    style={cardShadow}
+                    className="rounded-[24px] border border-primary/10 bg-white p-4 active:opacity-80"
+                  >
+                    <View className="flex-row items-center gap-3.5">
+                      <View className="flex-1">
+                        <View className="self-start rounded-full bg-secondary/10 px-2.5 py-1">
+                          <Text className="font-madefor-semibold text-[11px] uppercase tracking-[0.8px] text-secondary">
+                            {lead.lead_code}
+                          </Text>
+                        </View>
+                        <Text
+                          numberOfLines={1}
+                          className="mt-2 font-sora-semibold text-[19px] leading-[24px] text-primary"
+                        >
+                          {lead.name || projectTitle(lead)}
+                        </Text>
+                        {lead.name ? (
+                          <Text
+                            numberOfLines={1}
+                            className="mt-0.5 font-madefor-medium text-[13px] text-primary/75"
+                          >
+                            {projectTitle(lead)}
+                          </Text>
+                        ) : null}
+                        {lead.site_address ? (
+                          <View className="mt-2 flex-row items-start gap-1.5">
+                            <View className="mt-0.5">
+                              <Icon d={pinIconPath} color="rgba(73,54,48,0.45)" size={14} />
+                            </View>
+                            <Text
+                              numberOfLines={2}
+                              className="flex-1 font-madefor text-[12px] leading-[17px] text-primary/60"
+                            >
+                              {lead.site_address}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <ProgressRing
+                        percent={progress}
+                        size={62}
+                        stroke={5.5}
+                        track="rgba(73,54,48,0.09)"
+                      >
+                        <Text className="font-sora-semibold text-[13px] text-primary">
+                          {progress}%
+                        </Text>
+                      </ProgressRing>
+                    </View>
+                    <View className="mt-3.5 flex-row flex-wrap items-center justify-between gap-2 border-t border-primary/10 pt-3">
+                      <View className="flex-row flex-wrap items-center gap-2">
+                        {stage ? <Chip label={stage} tone="accent" /> : null}
+                        <Chip label={`${count} ${count === 1 ? 'item' : 'items'}`} />
+                      </View>
+                      <View className="flex-row items-center gap-1">
+                        <Text className="font-madefor-semibold text-[12px] text-secondary">
+                          View
+                        </Text>
+                        <Icon d={icons.chevronRight} color={colors.secondary} size={16} />
+                      </View>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+
+          <BrandMark />
+        </View>
+      </ScrollView>
     </View>
   );
 }

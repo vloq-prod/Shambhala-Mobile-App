@@ -55,9 +55,17 @@ export interface ComplaintActions {
   rejectQuotation: (id: number, reason: string) => Promise<unknown>;
   giveFeedback: (
     id: number,
-    satisfied: boolean,
-    rating: number,
-    remarks: string | null,
+    payload:
+      | {
+          satisfied?: boolean;
+          rating?: number;
+          remarks: string | null;
+          answers?: { question_id: number; star_rating: number }[];
+          overall_rating_id?: number;
+        }
+      | boolean,
+    rating?: number,
+    remarks?: string | null,
   ) => Promise<unknown>;
   cancel: (id: number, reason: string) => Promise<unknown>;
 }
@@ -211,7 +219,17 @@ function useDemoActions(): ComplaintActions {
     submitPayment: (id, chargeId) => later(s.submitPayment(id, chargeId)),
     acceptQuotation: (id, payment) => later(s.acceptQuotation(id, payment)),
     rejectQuotation: (id, reason) => later(s.rejectQuotation(id, reason)),
-    giveFeedback: (id, ok, rating, remarks) => later(s.giveFeedback(id, ok, rating, remarks)),
+    giveFeedback: (id, payload, rating = 5, remarks = null) =>
+      typeof payload === 'boolean'
+        ? later(s.giveFeedback(id, payload, rating, remarks))
+        : later(
+            s.giveFeedback(
+              id,
+              payload.satisfied ?? true,
+              payload.rating ?? 5,
+              payload.remarks ?? null,
+            ),
+          ),
     cancel: (id, reason) => later(s.cancel(id, reason)),
   };
 }
@@ -266,7 +284,10 @@ function useLiveActions(): ComplaintActions {
     submitPayment: api.pay,
     acceptQuotation: api.acceptQuotation,
     rejectQuotation: api.rejectQuotation,
-    giveFeedback: api.feedback,
+    giveFeedback: (id, payload, rating, remarks) =>
+      typeof payload === 'boolean'
+        ? api.feedback(id, payload, rating, remarks)
+        : api.feedback(id, payload),
     cancel: api.cancel,
   };
 }

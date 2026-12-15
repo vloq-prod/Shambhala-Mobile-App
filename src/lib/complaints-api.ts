@@ -62,7 +62,11 @@ export function complaintError(error: unknown) {
 }
 
 const useSignedInClient = () =>
-  useAppSelector((s) => Boolean(s.auth.token) && s.auth.accountType === 'client');
+  useAppSelector(
+    (s) =>
+      Boolean(s.auth.token) &&
+      (s.auth.accountType === 'client' || s.auth.accountType === 'architect'),
+  );
 
 export function useComplaintMetaQuery() {
   const enabled = useSignedInClient();
@@ -163,8 +167,26 @@ export function useComplaintRequests() {
     acceptQuotation: (id: number, payment: 'pay_now' | 'at_completion' | null) =>
       post(`/${id}/quotation/accept`, { payment }),
     rejectQuotation: (id: number, reason: string) => post(`/${id}/quotation/reject`, { reason }),
-    feedback: (id: number, satisfied: boolean, rating: number, remarks: string | null) =>
-      post(`/${id}/feedback`, { satisfied, rating, remarks }),
+    feedback: (
+      id: number,
+      payload:
+        | {
+            satisfied?: boolean;
+            rating?: number;
+            remarks: string | null;
+            answers?: { question_id: number; star_rating: number }[];
+            overall_rating_id?: number;
+          }
+        | boolean,
+      rating?: number,
+      remarks?: string | null,
+    ) =>
+      post(
+        `/${id}/feedback`,
+        typeof payload === 'boolean'
+          ? { satisfied: payload, rating, remarks: remarks ?? null }
+          : payload,
+      ),
     cancel: (id: number, reason: string) => post(`/${id}/cancel`, { reason }),
   };
 }

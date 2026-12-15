@@ -1286,51 +1286,141 @@ function Pill({ label, value, good }: { label: string; value: string; good: bool
 /* --------------------------------- Feedback -------------------------------- */
 
 export function FeedbackCard({
+  complaint,
   onSubmit,
 }: {
-  onSubmit: (satisfied: boolean, rating: number, remarks: string | null) => Promise<unknown>;
+  complaint: ClientComplaint;
+  onSubmit: (payload: {
+    answers?: { question_id: number; star_rating: number }[];
+    overall_rating_id?: number;
+    satisfied?: boolean;
+    rating?: number;
+    remarks: string | null;
+  }) => Promise<unknown>;
 }) {
-  const [satisfied, setSatisfied] = useState<boolean | null>(null);
+  const master = complaint.feedback_master;
+  const questions = master?.questions ?? [];
+  const ratings = master?.ratings ?? [];
+  const useMasterFlow = Boolean(master?.enabled && questions.length > 0 && ratings.length > 0);
+
+  const [open, setOpen] = useState(false);
   const [busy, run] = useAction();
   const [rating, setRating] = useState(0);
+  const [answers, setAnswers] = useState<Record<number, number>>({});
   const [remarks, setRemarks] = useState('');
-  const needsRemark = satisfied === false && !remarks.trim();
+
+  const allAnswered = useMasterFlow && questions.every((q) => (answers[q.id] ?? 0) >= 1);
+
+  if (!open) {
+    return (
+      <ActionCard
+        icon={cIcons.star}
+        title="Share your feedback"
+        subtitle="Your complaint has been resolved. Tap below to rate your experience."
+      >
+        <PrimaryButton label="Give Feedback" onPress={() => setOpen(true)} />
+      </ActionCard>
+    );
+  }
+
+  if (useMasterFlow) {
+    return (
+      <ActionCard
+        icon={cIcons.star}
+        title="Complaint Resolution Feedback"
+        subtitle="Rate each parameter from 1 to 5 stars and confirm your overall satisfaction."
+      >
+        <View className="gap-4">
+          {questions.map((q, idx) => {
+            const val = answers[q.id] ?? 0;
+            return (
+              <View
+                key={q.id}
+                className="rounded-[16px] border border-primary/10 bg-white p-3.5"
+              >
+                <Text
+                  className="font-madefor-medium text-[11px] uppercase tracking-[0.8px]"
+                  style={{ color: muted }}
+                >
+                  {q.evaluation_parameter}
+                </Text>
+                <Text className="mt-1 font-madefor-semibold text-[14px] text-primary">
+                  {idx + 1}. {q.question}
+                </Text>
+                <View className="mt-2.5 flex-row gap-2">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Pressable
+                      key={n}
+                      onPress={() => {
+                        setAnswers((prev) => ({
+                          ...prev,
+                          [q.id]: prev[q.id] === n ? n - 1 : n,
+                        }));
+                        void Haptics.selectionAsync();
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`}
+                      accessibilityState={{ selected: val >= n }}
+                      hitSlop={4}
+                    >
+                      <StarIcon filled={val >= n} size={28} />
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+
+        <TextInput
+          value={remarks}
+          onChangeText={setRemarks}
+          placeholder="Additional comments (optional)"
+          placeholderTextColor="rgba(73,54,48,0.4)"
+          multiline
+          maxLength={2000}
+          className="mt-4 min-h-[84px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
+          style={{ textAlignVertical: 'top' }}
+          accessibilityLabel="Additional comments"
+        />
+
+        <View className="mt-4 flex-row gap-2.5">
+          <SecondaryButton label="Cancel" onPress={() => setOpen(false)} />
+          <PrimaryButton
+            label="Submit Feedback"
+            flex
+            busy={busy}
+            disabled={!allAnswered}
+            onPress={() =>
+              allAnswered &&
+              void run(() =>
+                onSubmit({
+                  answers: questions.map((q) => ({
+                    question_id: q.id,
+                    star_rating: answers[q.id]!,
+                  })),
+                  remarks: remarks.trim() || null,
+                }),
+              )
+            }
+          />
+        </View>
+      </ActionCard>
+    );
+  }
 
   return (
     <ActionCard
       icon={cIcons.star}
-      title="Is everything fixed?"
-      subtitle="Please confirm the work and rate your experience. This helps us close your complaint."
+      title="Complaint Resolution Feedback"
+      subtitle="How would you rate your overall experience with our complaint resolution?"
     >
-      <View className="flex-row gap-2.5">
-        <ChoiceTile
-          title="Yes, satisfied"
-          subtitle="Close the complaint"
-          icon={cIcons.check}
-          selected={satisfied === true}
-          onPress={() => setSatisfied(true)}
-        />
-        <ChoiceTile
-          title="Not satisfied"
-          subtitle="Our team will review"
-          icon={cIcons.info}
-          selected={satisfied === false}
-          onPress={() => setSatisfied(false)}
-        />
-      </View>
-
-      <Text
-        className="mb-2 mt-5 text-center font-madefor-medium text-[12px] uppercase tracking-[1px]"
-        style={{ color: muted }}
-      >
-        Rate your experience
-      </Text>
-      <View className="flex-row justify-center gap-2">
+      <View className="flex-row justify-center gap-2 py-1">
         {[1, 2, 3, 4, 5].map((n) => (
           <Pressable
             key={n}
             onPress={() => {
-              setRating(n);
+              setRating((prev) => (prev === n ? n - 1 : n));
               void Haptics.selectionAsync();
             }}
             accessibilityRole="button"
@@ -1338,7 +1428,7 @@ export function FeedbackCard({
             accessibilityState={{ selected: rating >= n }}
             hitSlop={4}
           >
-            <StarIcon filled={rating >= n} />
+            <StarIcon filled={rating >= n} size={36} />
           </Pressable>
         ))}
       </View>
@@ -1346,26 +1436,33 @@ export function FeedbackCard({
       <TextInput
         value={remarks}
         onChangeText={setRemarks}
-        placeholder={
-          satisfied === false
-            ? 'What is still not right? (required)'
-            : 'Anything you’d like to add? (optional)'
-        }
+        placeholder="Additional comments (optional)"
         placeholderTextColor="rgba(73,54,48,0.4)"
         multiline
-        maxLength={1000}
-        className="mt-5 min-h-[84px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
+        maxLength={2000}
+        className="mt-4 min-h-[96px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
         style={{ textAlignVertical: 'top' }}
-        accessibilityLabel="Remarks"
+        accessibilityLabel="Additional comments"
       />
-      <PrimaryButton
-        label="Submit"
-        busy={busy}
-        disabled={satisfied === null || rating === 0 || needsRemark}
-        onPress={() =>
-          satisfied !== null && void run(() => onSubmit(satisfied, rating, remarks.trim() || null))
-        }
-      />
+
+      <View className="mt-4 flex-row gap-2.5">
+        <SecondaryButton label="Cancel" onPress={() => setOpen(false)} />
+        <PrimaryButton
+          label="Submit Feedback"
+          flex
+          busy={busy}
+          disabled={rating === 0}
+          onPress={() =>
+            rating > 0 &&
+            void run(() =>
+              onSubmit({
+                rating,
+                remarks: remarks.trim() || null,
+              }),
+            )
+          }
+        />
+      </View>
     </ActionCard>
   );
 }
@@ -1385,6 +1482,65 @@ function StarIcon({ filled, size = 36 }: { filled: boolean; size?: number }) {
 }
 
 export function FeedbackGiven({ complaint }: { complaint: ClientComplaint }) {
+  const df = complaint.detailed_feedback;
+  if (df) {
+    return (
+      <InfoCard icon={cIcons.star} title="Your feedback (Submitted)" tint="#B45309">
+        {df.answers.length > 0 ? (
+          <>
+            <View className="mb-3 rounded-[14px] border border-primary/10 bg-white p-3.5">
+              <View className="flex-row items-center justify-between">
+                <Text className="font-sora-semibold text-[15px] text-primary">
+                  {df.overall_rating} ({df.overall_score})
+                </Text>
+                <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+                  Avg {df.average_star_rating}/5
+                </Text>
+              </View>
+              <Text className="mt-0.5 font-madefor text-[13px]" style={{ color: body }}>
+                {df.overall_satisfaction_level}
+              </Text>
+            </View>
+            <View className="gap-2.5">
+              {df.answers.map((ans, idx) => (
+                <View
+                  key={ans.id}
+                  className="rounded-[12px] border border-primary/10 bg-white p-3"
+                >
+                  <Text className="font-madefor text-[11px] uppercase" style={{ color: muted }}>
+                    {ans.evaluation_parameter}
+                  </Text>
+                  <Text className="mt-0.5 font-madefor-medium text-[13px] text-primary">
+                    {idx + 1}. {ans.question_text}
+                  </Text>
+                  <View className="mt-1.5 flex-row gap-1">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <StarIcon key={n} filled={ans.star_rating >= n} size={18} />
+                    ))}
+                  </View>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : df.overall_numeric_score > 0 ? (
+          <View className="mb-2 flex-row gap-1">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <StarIcon key={n} filled={df.overall_numeric_score >= n} size={22} />
+            ))}
+          </View>
+        ) : null}
+        {df.remarks ? (
+          <Text className="mt-1 font-madefor text-[13px]" style={{ color: body }}>
+            {`“${df.remarks}”`}
+          </Text>
+        ) : null}
+        <Text className="mt-2 font-madefor text-[11px]" style={{ color: muted }}>
+          Submitted on {formatDay(df.submitted_at)}
+        </Text>
+      </InfoCard>
+    );
+  }
+
   const f = complaint.feedback;
   if (!f) return null;
   return (

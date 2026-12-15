@@ -51,7 +51,9 @@ export default function ProfileScreen() {
   const { data: projects = [] } = useClientProjects();
   const { complaints } = useComplaints();
   const complaintProjects = useComplaintProjects();
-  const complaintsEnabled = isClient && (complaintProjects.enabled || complaints.length > 0);
+  const complaintsEnabled =
+    (isClient || accountType === 'architect') &&
+    (complaintProjects.enabled || complaints.length > 0);
   const openComplaints = complaints.filter(isOpen).length;
 
   const name =

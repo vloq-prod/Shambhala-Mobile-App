@@ -21,15 +21,16 @@ export interface ClientProject {
 }
 
 export function useClientProjects() {
-  const isClient = useAppSelector((state) => state.auth.accountType === 'client');
+  const accountType = useAppSelector((state) => state.auth.accountType);
+  const enabled = accountType === 'client' || accountType === 'architect';
   return useQuery({
-    queryKey: ['client-projects'],
+    queryKey: ['client-projects', accountType],
     queryFn: async () => {
       if (IS_DEMO) return demoClientProjects;
       const { data } = await apiClient.get<{ projects: ClientProject[] }>(PROJECTS_PATH);
       return data.projects;
     },
-    enabled: isClient || IS_DEMO,
+    enabled: enabled || IS_DEMO,
   });
 }
 
@@ -165,6 +166,64 @@ export function designReviewError(error: unknown) {
   return 'Something went wrong. Please try again.';
 }
 
+export interface SiteReadinessItem {
+  key: string;
+  label: string;
+  value: boolean | null;
+  remark: string | null;
+}
+
+export interface SiteReadinessSummary {
+  completed: boolean;
+  items: SiteReadinessItem[];
+}
+
+export interface PendingMaterialItem {
+  id: number;
+  remark: string | null;
+  due_date: string | null;
+  status: string;
+  created_at: string;
+  assigned_to: string | null;
+}
+
+export interface DispatchSummary {
+  dispatch_date: string | null;
+  driver_name: string | null;
+  driver_number: string | null;
+  vehicle_no: string | null;
+  dispatch_remark: string | null;
+  documents: TrackerDocument[];
+  pending_materials: PendingMaterialItem[];
+}
+
+export interface InstallationInstaller {
+  id: number;
+  name: string;
+  contact_number: string | null;
+  assigned_date: string;
+}
+
+export interface InstallationDayUpdate {
+  id: number;
+  update_date: string;
+  remark: string | null;
+  created_by: string | null;
+  documents: TrackerDocument[];
+}
+
+export interface InstallationSummary {
+  actual_start_date: string | null;
+  expected_end_date: string | null;
+  actual_completion_date: string | null;
+  carcass_completed?: boolean;
+  carcass_completed_at?: string | null;
+  shutter_completed?: boolean;
+  shutter_completed_at?: string | null;
+  installers: InstallationInstaller[];
+  day_wise_updates: InstallationDayUpdate[];
+}
+
 export type StageKey =
   | 'BOOKING'
   | 'FINAL_MEASUREMENT'
@@ -250,11 +309,49 @@ export interface ProjectTrackerData {
   client_approval?: ClientApprovalSummary | null;
   /** Present only for vendors running Client Docs & Approval as one stage. */
   client_docs?: ClientDocsSummary | null;
+  site_readiness?: SiteReadinessSummary | null;
+  dispatch?: DispatchSummary | null;
+  production?: ProductionSummary | null;
+  installation?: InstallationSummary | null;
   latest_update: TrackerUpdate | null;
+  servicing_feedback?: ServicingFeedback | null;
+  can_give_servicing_feedback?: boolean;
+  handover_feedback?: HandoverFeedback | null;
+  can_give_handover_feedback?: boolean;
+  usable_handover?: {
+    completed?: boolean;
+    completed_at: string | null;
+    client_confirmed?: boolean;
+    client_confirmed_at?: string | null;
+    site_photos?: TrackerDocument[];
+    handover_documents?: TrackerDocument[];
+  } | null;
+  needs_usable_handover_confirmation?: boolean;
+  usable_handover_feedback?: UsableHandoverFeedback | null;
+  can_give_usable_handover_feedback?: boolean;
 }
 
+export interface ServicingFeedback {
+  id: number;
+  rating: number;
+  remarks: string | null;
+  submitted_at: string;
+}
+
+export interface ProductionSummary {
+  no_of_boxes: number | null;
+  woodwork_remark: string | null;
+  hardware_remark: string | null;
+  woodwork_files: TrackerDocument[];
+  hardware_files: TrackerDocument[];
+  qc_photos: TrackerDocument[];
+}
+
+export type HandoverFeedback = ServicingFeedback;
+export type UsableHandoverFeedback = ServicingFeedback;
+
 // File links are signed for an hour; refetching after a few minutes keeps them fresh.
-const TRACKER_STALE_MS = 5 * 60_000;
+const TRACKER_STALE_MS = 0;
 
 export function useProjectTracker(leadId: number | undefined) {
   return useQuery({
@@ -281,6 +378,143 @@ export function useProjectUpdates(leadId: number | undefined) {
     },
     enabled: leadId !== undefined,
     staleTime: TRACKER_STALE_MS,
+  });
+}
+
+export function useSubmitServicingFeedback(leadId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { rating: number; remarks: string | null }) => {
+      const { data } = await apiClient.post<{ servicing_feedback: ServicingFeedback }>(
+        `${PROJECTS_PATH}/${leadId}/servicing-feedback`,
+        payload,
+      );
+      return data.servicing_feedback;
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          needs_usable_handover_confirmation: false,
+          can_give_usable_handover_feedback:
+            !old.usable_handover_feedback && Boolean(old.usable_handover?.completed),
+          usable_handover: old.usable_handover
+            ? {
+                ...old.usable_handover,
+                client_confirmed: true,
+                client_confirmed_at:
+                  res.usable_handover_client_confirmed_at ?? new Date().toISOString(),
+              }
+            : old.usable_handover,
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
+    },
+  });
+}
+
+export function useSubmitHandoverFeedback(leadId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { rating: number; remarks: string | null }) => {
+      const { data } = await apiClient.post<{ handover_feedback: HandoverFeedback }>(
+        `${PROJECTS_PATH}/${leadId}/handover-feedback`,
+        payload,
+      );
+      return data.handover_feedback;
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          needs_usable_handover_confirmation: false,
+          can_give_usable_handover_feedback:
+            !old.usable_handover_feedback && Boolean(old.usable_handover?.completed),
+          usable_handover: old.usable_handover
+            ? {
+                ...old.usable_handover,
+                client_confirmed: true,
+                client_confirmed_at:
+                  res.usable_handover_client_confirmed_at ?? new Date().toISOString(),
+              }
+            : old.usable_handover,
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
+    },
+  });
+}
+
+export function useSubmitUsableHandoverFeedback(leadId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { rating: number; remarks: string | null }) => {
+      const { data } = await apiClient.post<{ usable_handover_feedback: UsableHandoverFeedback }>(
+        `${PROJECTS_PATH}/${leadId}/usable-handover-feedback`,
+        payload,
+      );
+      return data.usable_handover_feedback;
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          needs_usable_handover_confirmation: false,
+          can_give_usable_handover_feedback:
+            !old.usable_handover_feedback && Boolean(old.usable_handover?.completed),
+          usable_handover: old.usable_handover
+            ? {
+                ...old.usable_handover,
+                client_confirmed: true,
+                client_confirmed_at:
+                  res.usable_handover_client_confirmed_at ?? new Date().toISOString(),
+              }
+            : old.usable_handover,
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
+    },
+  });
+}
+
+export function useConfirmUsableHandover(leadId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      console.log('[useConfirmUsableHandover] calling POST for leadId:', leadId);
+      const { data } = await apiClient.post<{
+        usable_handover_client_confirmed: boolean;
+        usable_handover_client_confirmed_at: string;
+      }>(`${PROJECTS_PATH}/${leadId}/usable-handover-confirm`);
+      console.log('[useConfirmUsableHandover] response:', data);
+      return data;
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          needs_usable_handover_confirmation: false,
+          can_give_usable_handover_feedback:
+            !old.usable_handover_feedback && Boolean(old.usable_handover?.completed),
+          usable_handover: old.usable_handover
+            ? {
+                ...old.usable_handover,
+                client_confirmed: true,
+                client_confirmed_at:
+                  res.usable_handover_client_confirmed_at ?? new Date().toISOString(),
+              }
+            : old.usable_handover,
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
+    },
+    onError: (err) => {
+      console.log('[useConfirmUsableHandover] error:', err);
+    },
   });
 }
 
@@ -324,6 +558,14 @@ export function stageLabel(stage: string | null) {
     .filter(Boolean)
     .map((word) => word[0].toUpperCase() + word.slice(1))
     .join(' ');
+}
+
+/** Completion percentage (0-100) derived from the lead's current stage in CLIENT_STAGES. */
+export function stageProgress(stage: string | null): number {
+  if (!stage) return 0;
+  const index = CLIENT_STAGES.findIndex(([slug]) => slug === stage);
+  if (index === -1) return 0;
+  return Math.round(((index + 1) / CLIENT_STAGES.length) * 100);
 }
 
 

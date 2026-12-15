@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 
 import { apiClient } from '@/lib/apiClient';
 import { unregisterClientPush } from '@/lib/push';
-import type { AccountType, Client, ClientLead, User } from '@/store/auth-slice';
+import type { AccountType, Architect, Client, ClientLead, User } from '@/store/auth-slice';
 
 // Endpoints served by the backend's furnixcrm-mobile-app module.
 const AUTH_PATH = '/furnixcrm-mobile-app/auth';
@@ -46,13 +46,30 @@ export async function verifyClientOtp(email: string, otp: string) {
   return data;
 }
 
+export async function sendArchitectOtp(email: string) {
+  const { data } = await apiClient.post<{
+    expires_in_seconds: number;
+    resend_after_seconds: number;
+  }>(`${AUTH_PATH}/architect/send-otp`, { email });
+  return data;
+}
+
+export async function verifyArchitectOtp(email: string, otp: string) {
+  const { data } = await apiClient.post<{
+    token: string;
+    architect: Architect;
+    leads: ClientLead[];
+  }>(`${AUTH_PATH}/architect/verify-otp`, { email, otp });
+  return data;
+}
+
 /**
  * Ends a system user's session on the server (the same `/auth/logout` the web uses).
  * Client tokens have no server session; for them only the push token is removed.
  */
 export async function logoutSession(accountType: AccountType | null) {
   // Stop chat pushes to this phone while the session can still authorise it.
-  if (accountType === 'client') await unregisterClientPush();
+  if (accountType === 'client' || accountType === 'architect') await unregisterClientPush();
   if (accountType !== 'system_user') return;
   try {
     await apiClient.post('/auth/logout');
