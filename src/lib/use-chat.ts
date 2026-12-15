@@ -191,7 +191,7 @@ export function useLiveChat(leadId: number): ChatController {
   );
 
   const draftBase = (replyTo?: string) => ({
-    id: `pending-${Date.now()}`,
+    id: `pending-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     at: new Date().toISOString(),
     senderId: null,
     delivery: 'sending' as const,
@@ -214,7 +214,12 @@ export function useLiveChat(leadId: number): ChatController {
     (file: OutgoingFile, kind: 'photo' | 'document', replyTo?: string) => {
       const draft: ChatMessage =
         kind === 'photo'
-          ? { ...draftBase(replyTo), kind: 'photo', image: { uri: file.uri } }
+          ? {
+              ...draftBase(replyTo),
+              kind: 'photo',
+              image: { uri: file.uri },
+              isVideo: file.mimeType.startsWith('video/'),
+            }
           : { ...draftBase(replyTo), kind: 'document', name: file.name, size: '' };
       void submit(draft, async () => {
         const form = new FormData();

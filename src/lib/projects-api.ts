@@ -20,15 +20,16 @@ export interface ClientProject {
 }
 
 export function useClientProjects() {
-  const isClient = useAppSelector((state) => state.auth.accountType === 'client');
+  const accountType = useAppSelector((state) => state.auth.accountType);
+  const enabled = accountType === 'client' || accountType === 'architect';
   return useQuery({
-    queryKey: ['client-projects'],
+    queryKey: ['client-projects', accountType],
     queryFn: async () => {
       if (IS_DEMO) return demoClientProjects;
       const { data } = await apiClient.get<{ projects: ClientProject[] }>(PROJECTS_PATH);
       return data.projects;
     },
-    enabled: isClient || IS_DEMO,
+    enabled: enabled || IS_DEMO,
   });
 }
 
@@ -286,6 +287,14 @@ export function stageLabel(stage: string | null) {
     .filter(Boolean)
     .map((word) => word[0].toUpperCase() + word.slice(1))
     .join(' ');
+}
+
+/** Completion percentage (0-100) derived from the lead's current stage in CLIENT_STAGES. */
+export function stageProgress(stage: string | null): number {
+  if (!stage) return 0;
+  const index = CLIENT_STAGES.findIndex(([slug]) => slug === stage);
+  if (index === -1) return 0;
+  return Math.round(((index + 1) / CLIENT_STAGES.length) * 100);
 }
 
 
