@@ -20,7 +20,8 @@ export default function ProfileScreen() {
   const { complaints } = useComplaints();
   const complaintProjects = useComplaintProjects();
   const complaintsEnabled =
-    accountType === 'client' && (complaintProjects.enabled || complaints.length > 0);
+    (accountType === 'client' || accountType === 'architect') &&
+    (complaintProjects.enabled || complaints.length > 0);
 
   async function signOut() {
     setSigningOut(true);

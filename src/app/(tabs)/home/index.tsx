@@ -71,8 +71,9 @@ export default function HomeScreen() {
   const isArchitect = auth.accountType === 'architect';
   const canViewProjects = isClient || isArchitect;
   const { complaints } = useComplaints();
+  const complaintProjects = useComplaintProjects();
   const complaintsEnabled =
-    isClient && (useComplaintProjects().enabled || complaints.length > 0);
+    canViewProjects && (complaintProjects.enabled || complaints.length > 0);
   const live = canViewProjects && !IS_DEMO;
   const projects = useClientProjects();
 
@@ -106,6 +107,8 @@ export default function HomeScreen() {
         isError={projects.isError}
         isRefetching={projects.isRefetching}
         onRefresh={() => void projects.refetch()}
+        complaintsEnabled={complaintsEnabled}
+        complaints={complaints}
       />
     );
   }
@@ -429,6 +432,8 @@ function ArchitectHome({
   isError,
   isRefetching,
   onRefresh,
+  complaintsEnabled,
+  complaints,
 }: {
   displayName: string;
   projects: ClientProject[] | undefined;
@@ -436,6 +441,8 @@ function ArchitectHome({
   isError: boolean;
   isRefetching: boolean;
   onRefresh: () => void;
+  complaintsEnabled: boolean;
+  complaints: ReturnType<typeof useComplaints>['complaints'];
 }) {
   const padding = useTabScreenPadding();
   const [query, setQuery] = useState('');
@@ -511,11 +518,11 @@ function ArchitectHome({
                   {allLeads.length} {allLeads.length === 1 ? 'Lead' : 'Leads'}
                 </Text>
               </View>
-              {/* UI only for now: notifications are not wired up yet. */}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Notifications, new updates"
                 hitSlop={8}
+                onPress={() => router.push('/home/notifications' as never)}
                 className="h-12 w-12 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-70"
               >
                 <Icon d={dashIcons.bell} color={colors.primary} size={22} />
@@ -548,6 +555,16 @@ function ArchitectHome({
                   <Text className="font-madefor-medium text-[12px] text-secondary">Clear</Text>
                 </Pressable>
               ) : null}
+            </View>
+          ) : null}
+
+          {complaintsEnabled ? (
+            <View className="mb-4">
+              <ComplaintsHomeCard
+                complaints={complaints}
+                onOpen={() => router.push('/home/complaints')}
+                onRaise={() => router.push('/home/complaints/new')}
+              />
             </View>
           ) : null}
 
