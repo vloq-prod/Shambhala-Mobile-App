@@ -10,6 +10,7 @@ import {
   DispatchDetailsBody,
   FinalMeasurementDetailsBody,
   MilestoneRow,
+  ProductionDetailsView,
   ProjectTracker,
   SiteReadinessDetailsBody,
   UpdateBody,
@@ -278,7 +279,9 @@ export function ProjectTrackerScreen({
                       ? '/project/site-readiness/[leadId]'
                       : stageKey === 'DISPATCH'
                         ? '/project/dispatch/[leadId]'
-                        : '/project/client-approval/[leadId]';
+                        : stageKey === 'PRODUCTION'
+                      ? '/project/production/[leadId]'
+                      : '/project/client-approval/[leadId]';
               router.push({ pathname, params: { leadId: String(leadId) } });
             }}
           />
@@ -377,6 +380,23 @@ function StageDetailShell({
 }
 
 /** Dedicated Booking confirmation details screen. */
+export function ProductionDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      navTitle="Production details"
+      onBack={onBack}
+      renderBody={(data) => <ProductionDetailsView production={data.production} />}
+    />
+  );
+}
+
 export function BookingDetailsScreen({ leadId, onBack }: { leadId: number | undefined; onBack: () => void }) {
   return (
     <StageDetailShell

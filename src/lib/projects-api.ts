@@ -181,6 +181,7 @@ export interface ProjectTrackerData {
   client_approval?: ClientApprovalSummary | null;
   site_readiness?: SiteReadinessSummary | null;
   dispatch?: DispatchSummary | null;
+  production?: ProductionSummary | null;
   latest_update: TrackerUpdate | null;
   servicing_feedback?: ServicingFeedback | null;
   can_give_servicing_feedback?: boolean;
@@ -198,11 +199,20 @@ export interface ServicingFeedback {
   submitted_at: string;
 }
 
+export interface ProductionSummary {
+  no_of_boxes: number | null;
+  woodwork_remark: string | null;
+  hardware_remark: string | null;
+  woodwork_files: TrackerDocument[];
+  hardware_files: TrackerDocument[];
+  qc_photos: TrackerDocument[];
+}
+
 export type HandoverFeedback = ServicingFeedback;
 export type UsableHandoverFeedback = ServicingFeedback;
 
 // File links are signed for an hour; refetching after a few minutes keeps them fresh.
-const TRACKER_STALE_MS = 5 * 60_000;
+const TRACKER_STALE_MS = 0;
 
 export function useProjectTracker(leadId: number | undefined) {
   return useQuery({
