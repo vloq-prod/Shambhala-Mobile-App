@@ -132,10 +132,55 @@ export interface ClientComplaint {
   quotation: ComplaintQuotation | null;
   completion: ComplaintCompletion | null;
   feedback: { at: string; satisfied: boolean; rating: number; remarks: string | null } | null;
+  feedback_enabled?: boolean;
+  feedback_master?: FeedbackMasterConfig;
+  detailed_feedback?: DetailedComplaintFeedback | null;
+  can_give_feedback?: boolean;
   closed_at: string | null;
   cancel_reason: string | null;
   /** Where charges are paid by UPI (the vendor's UPI ID; null when not set up). */
   payee?: UpiPayee | null;
+}
+
+export interface FeedbackMasterRating {
+  id: number;
+  rating: string;
+  satisfaction_level: string;
+  score: string;
+  numeric_score: number;
+}
+
+export interface FeedbackMasterQuestion {
+  id: number;
+  question: string;
+  evaluation_parameter: string;
+  sort_order: number;
+}
+
+export interface FeedbackMasterConfig {
+  enabled: boolean;
+  ratings: FeedbackMasterRating[];
+  questions: FeedbackMasterQuestion[];
+}
+
+export interface DetailedComplaintFeedbackAnswer {
+  id: number;
+  question_master_id: number | null;
+  question_text: string;
+  evaluation_parameter: string;
+  star_rating: number;
+}
+
+export interface DetailedComplaintFeedback {
+  id: number;
+  overall_rating: string;
+  overall_satisfaction_level: string;
+  overall_score: string;
+  overall_numeric_score: number;
+  average_star_rating: number;
+  remarks: string | null;
+  submitted_at: string;
+  answers: DetailedComplaintFeedbackAnswer[];
 }
 
 /** Booking details the form fills in automatically (from the CRM). */

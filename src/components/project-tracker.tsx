@@ -1,8 +1,10 @@
 import { format, parseISO } from 'date-fns';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useState, type PropsWithChildren } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
 import { UniversalImageViewer } from '@/components/file-viewer/UniversalImageViewer';
@@ -12,13 +14,20 @@ import {
   type BookingConfirmation,
   type ClientApprovalSummary,
   type CurrentStage,
+  type DispatchSummary,
   type FinalMeasurementSummary,
+  type ProductionSummary,
   type ProjectTrackerData,
+  type SiteReadinessSummary,
   type StageStatus,
   type TrackerDocument,
   type TrackerFile,
   type TrackerStage,
   type TrackerUpdate,
+  useConfirmUsableHandover,
+  useSubmitHandoverFeedback,
+  useSubmitServicingFeedback,
+  useSubmitUsableHandoverFeedback,
 } from '@/lib/projects-api';
 
 // Client Project Tracker: overview, current stage, the full journey and the
@@ -107,10 +116,20 @@ export function ProjectTracker({
   data,
   onOpenUpdates,
   onOpenStage,
+  onServicingLayout,
+  onHandoverLayout,
+  onUsableHandoverLayout,
 }: {
   data: ProjectTrackerData;
   onOpenUpdates: () => void;
-  onOpenStage?: (stageKey: 'BOOKING' | 'FINAL_MEASUREMENT' | 'CLIENT_APPROVAL') => void;
+  onOpenStage?: (
+    
+    stageKey: 'BOOKING' | 'FINAL_MEASUREMENT' | 'CLIENT_APPROVAL' | 'SITE_READINESS' | 'DISPATCH'
+   | 'PRODUCTION' | 'USABLE_HANDOVER',
+  ) => void;
+  onServicingLayout?: (y: number) => void;
+  onHandoverLayout?: (y: number) => void;
+  onUsableHandoverLayout?: (y: number) => void;
 }) {
   const { current, project } = data;
   return (
@@ -126,27 +145,103 @@ export function ProjectTracker({
 
       <SectionHeading>Project journey</SectionHeading>
       <Card className="px-[18px] pb-1.5">
-        {data.stages.map((stage, index) => {
-          const onPress =
-            stage.key === 'BOOKING' && data.booking && onOpenStage
-              ? () => onOpenStage('BOOKING')
-              : stage.key === 'FINAL_MEASUREMENT' && data.final_measurement && onOpenStage
-                ? () => onOpenStage('FINAL_MEASUREMENT')
-                : stage.key === 'CLIENT_APPROVAL' && data.client_approval && onOpenStage
-                  ? () => onOpenStage('CLIENT_APPROVAL')
-                  : undefined;
+        {data.stages
+          .filter(
+            (s) =>
+              s.key !== 'SERVICING' &&
+              s.key !== 'READY_TO_DISPATCH' &&
+              s.key !== 'DISPATCH_PLANNING',
+          )
+          .flatMap((s) =>
+            s.key === 'HANDOVER' && data.usable_handover
+              ? [
+                  {
+                    key: 'USABLE_HANDOVER',
+                    name: 'Usable Handover',
+                    status: data.usable_handover.completed ? 'COMPLETED' : 'IN_PROGRESS',
+                    started_at: data.usable_handover.completed_at,
+                    completed_at: data.usable_handover.completed_at,
+                    original_expected_date: null,
+                    latest_expected_date: null,
+                    hold: null,
+                    sub_stage_count: 0,
+                    items: [],
+                  } as unknown as TrackerStage,
+                  s,
+                ]
+              : [s],
+          )
+          .map((stage, index, arr) => {
+            const onPress =
+              stage.key === 'BOOKING' && data.booking && onOpenStage
+                ? () => onOpenStage('BOOKING')
+                : stage.key === 'FINAL_MEASUREMENT' && data.final_measurement && onOpenStage
+                  ? () => onOpenStage('FINAL_MEASUREMENT')
+                  : stage.key === 'CLIENT_APPROVAL' && data.client_approval && onOpenStage
+                    ? () => onOpenStage('CLIENT_APPROVAL')
+                    : stage.key === 'SITE_READINESS' && data.site_readiness && onOpenStage
+                      ? () => onOpenStage('SITE_READINESS')
+                      : stage.key === 'DISPATCH' && data.dispatch && onOpenStage
+                        ? () => onOpenStage('DISPATCH')
+                        : stage.key === 'PRODUCTION' && onOpenStage
+                      ? () => onOpenStage('PRODUCTION')
+                      : (stage.key as string) === 'USABLE_HANDOVER' && onOpenStage
+                        ? () => onOpenStage('USABLE_HANDOVER')
+                        : undefined;
 
-          return (
-            <Milestone
-              key={stage.key}
-              stage={stage}
-              current={stage.key === current?.key}
-              last={index === data.stages.length - 1}
-              onPress={onPress}
-            />
-          );
-        })}
+            return (
+              <Milestone
+                key={stage.key}
+                stage={stage}
+                current={stage.key === current?.key}
+                last={index === arr.length - 1}
+                onPress={onPress}
+              />
+            );
+          })}
       </Card>
+
+      {data.needs_usable_handover_confirmation ? (
+        <View onLayout={(e) => onUsableHandoverLayout?.(e.nativeEvent.layout.y)}>
+          <UsableHandoverConfirmSection leadId={data.project.lead_id} />
+        </View>
+      ) : null}
+
+      {data.usable_handover &&
+      (data.can_give_usable_handover_feedback || data.usable_handover_feedback) ? (
+        <View onLayout={(e) => onUsableHandoverLayout?.(e.nativeEvent.layout.y)}>
+          <UsableHandoverFeedbackSection data={data} />
+        </View>
+      ) : null}
+
+      {data.can_give_handover_feedback || data.handover_feedback ? (
+        <View onLayout={(e) => onHandoverLayout?.(e.nativeEvent.layout.y)}>
+          <HandoverFeedbackSection data={data} />
+        </View>
+      ) : null}
+
+      {(() => {
+        const servicingStage = data.stages.find((s) => s.key === 'SERVICING');
+        if (!servicingStage) return null;
+        return (
+          <View
+            onLayout={(e) => onServicingLayout?.(e.nativeEvent.layout.y)}
+          >
+            <SectionHeading>Servicing</SectionHeading>
+            <Card className="px-[18px] pb-1.5">
+              <Milestone
+                stage={servicingStage}
+                current={servicingStage.key === current?.key}
+                last
+              />
+            </Card>
+          </View>
+        );
+      })()}
+
+      {data.can_give_servicing_feedback || data.servicing_feedback ? (
+        <ServicingFeedbackSection data={data} />
+      ) : null}
 
       <SectionHeading>Latest update</SectionHeading>
       {data.latest_update ? (
@@ -163,6 +258,594 @@ export function ProjectTracker({
       )}
 
       <BrandMark />
+    </View>
+  );
+}
+
+function StarIcon({ filled, size = 36 }: { filled: boolean; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d="M12 2.8l2.8 5.7 6.3.9-4.55 4.4 1.08 6.25L12 17.1l-5.63 2.95 1.08-6.25L2.9 9.4l6.3-.9z"
+        fill={filled ? '#F59E0B' : 'none'}
+        stroke={filled ? '#F59E0B' : 'rgba(73,54,48,0.3)'}
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function UsableHandoverConfirmSection({ leadId }: { leadId: number }) {
+  const confirmMutation = useConfirmUsableHandover(leadId);
+  return (
+    <Card className="mt-4 border border-secondary/25 p-[18px]">
+      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+        Confirmation Needed · Usable Handover
+      </Text>
+      <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+        Confirm Usable Handover
+      </Text>
+      <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: muted }}>
+        Usable handover has been completed. Please confirm below so your project can move to Final Handover.
+      </Text>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        disabled={confirmMutation.isPending}
+        onPress={() => confirmMutation.mutate()}
+        className="mt-3.5 items-center rounded-[12px] bg-secondary py-3"
+      >
+        <Text className="font-madefor-semibold text-[14px] text-white">
+          {confirmMutation.isPending ? 'Confirming...' : 'Confirm'}
+        </Text>
+      </TouchableOpacity>
+      {confirmMutation.isError ? (
+        <Text className="mt-2 font-madefor text-[12px] text-[#DC2626]">
+          {(confirmMutation.error as { response?: { data?: { message?: string } }; message?: string })
+            ?.response?.data?.message ||
+            (confirmMutation.error as Error)?.message ||
+            'Failed to confirm. Please try again.'}
+        </Text>
+      ) : null}
+    </Card>
+  );
+}
+
+function UsableHandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
+  const submitMutation = useSubmitUsableHandoverFeedback(data.project.lead_id);
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [remarks, setRemarks] = useState('');
+
+  if (data.usable_handover_feedback) {
+    const uf = data.usable_handover_feedback;
+    return (
+      <Card className="mt-4 p-[18px]">
+        <Text className="font-sora-semibold text-[16px] text-primary">
+          Your Usable Handover Feedback (Submitted)
+        </Text>
+        <View className="mt-2.5 flex-row gap-1">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <StarIcon key={n} filled={uf.rating >= n} size={22} />
+          ))}
+        </View>
+        {uf.remarks ? (
+          <Text className="mt-2 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+            {`“${uf.remarks}”`}
+          </Text>
+        ) : null}
+        <Text className="mt-2 font-madefor text-[12px]" style={{ color: muted }}>
+          Submitted on {format(parseISO(uf.submitted_at), 'd MMM yyyy')}
+        </Text>
+      </Card>
+    );
+  }
+
+  if (!open) {
+    return (
+      <Card className="mt-4 border border-secondary/25 p-[18px]">
+        <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+          Action Needed · Usable Handover
+        </Text>
+        <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+          Share your usable handover feedback
+        </Text>
+        <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: body }}>
+          Your usable handover is complete! Tap below to rate your experience.
+        </Text>
+        <Pressable
+          onPress={() => setOpen(true)}
+          className="mt-3.5 items-center rounded-[14px] bg-secondary py-3 active:opacity-85"
+        >
+          <Text className="font-madefor-semibold text-[14px] text-white">Give Feedback</Text>
+        </Pressable>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="mt-4 border border-secondary/25 p-[18px]">
+      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+        Action Needed · Usable Handover
+      </Text>
+      <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+        Usable Handover Feedback
+      </Text>
+      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+        How was your usable handover experience? Was everything ready for use as expected?
+      </Text>
+
+      <View className="my-4 flex-row justify-center gap-2">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable
+            key={n}
+            onPress={() => {
+              setRating((prev) => (prev === n ? n - 1 : n));
+              void Haptics.selectionAsync();
+            }}
+            hitSlop={4}
+          >
+            <StarIcon filled={rating >= n} size={36} />
+          </Pressable>
+        ))}
+      </View>
+
+      <TextInput
+        value={remarks}
+        onChangeText={setRemarks}
+        placeholder="Additional comments (optional)"
+        placeholderTextColor="rgba(73,54,48,0.4)"
+        multiline
+        maxLength={2000}
+        className="min-h-[92px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
+        style={{ textAlignVertical: 'top' }}
+      />
+
+      <View className="mt-4 flex-row gap-2.5">
+        <Pressable
+          onPress={() => setOpen(false)}
+          className="flex-1 items-center rounded-[14px] border border-primary/15 py-3 active:opacity-80"
+        >
+          <Text className="font-madefor-semibold text-[14px] text-primary">Cancel</Text>
+        </Pressable>
+        <Pressable
+          disabled={rating === 0 || submitMutation.isPending}
+          onPress={() => {
+            if (rating === 0) return;
+            submitMutation.mutate(
+              { rating, remarks: remarks.trim() || null },
+              {
+                onSuccess: () => {
+                  setOpen(false);
+                  Alert.alert('Done', 'Thank you for your feedback!');
+                },
+                onError: () => {
+                  Alert.alert('Error', 'Could not submit feedback. Please try again.');
+                },
+              },
+            );
+          }}
+          className="flex-1 items-center rounded-[14px] py-3 active:opacity-85"
+          style={{
+            backgroundColor: rating === 0 ? 'rgba(73,54,48,0.2)' : colors.secondary,
+          }}
+        >
+          <Text className="font-madefor-semibold text-[14px] text-white">
+            {submitMutation.isPending ? 'Submitting...' : 'Submit Feedback'}
+          </Text>
+        </Pressable>
+      </View>
+    </Card>
+  );
+}
+
+function HandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
+  const submitMutation = useSubmitHandoverFeedback(data.project.lead_id);
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [remarks, setRemarks] = useState('');
+
+  if (data.handover_feedback) {
+    const hf = data.handover_feedback;
+    return (
+      <Card className="mt-4 p-[18px]">
+        <Text className="font-sora-semibold text-[16px] text-primary">
+          Your Final Handover Feedback (Submitted)
+        </Text>
+        <View className="mt-2.5 flex-row gap-1">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <StarIcon key={n} filled={hf.rating >= n} size={22} />
+          ))}
+        </View>
+        {hf.remarks ? (
+          <Text className="mt-2 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+            {`“${hf.remarks}”`}
+          </Text>
+        ) : null}
+        <Text className="mt-2 font-madefor text-[12px]" style={{ color: muted }}>
+          Submitted on {format(parseISO(hf.submitted_at), 'd MMM yyyy')}
+        </Text>
+      </Card>
+    );
+  }
+
+  if (!open) {
+    return (
+      <Card className="mt-4 border border-secondary/25 p-[18px]">
+        <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+          Action Needed · Final Handover
+        </Text>
+        <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+          Share your final handover feedback
+        </Text>
+        <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: body }}>
+          Your final handover is complete! Tap below to rate your experience.
+        </Text>
+        <Pressable
+          onPress={() => setOpen(true)}
+          className="mt-3.5 items-center rounded-[14px] bg-secondary py-3 active:opacity-85"
+        >
+          <Text className="font-madefor-semibold text-[14px] text-white">Give Feedback</Text>
+        </Pressable>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="mt-4 border border-secondary/25 p-[18px]">
+      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+        Action Needed · Final Handover
+      </Text>
+      <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+        Final Handover Feedback
+      </Text>
+      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+        How was your final handover experience? Was everything delivered and handed over to your
+        satisfaction?
+      </Text>
+
+      <View className="my-4 flex-row justify-center gap-2">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable
+            key={n}
+            onPress={() => {
+              setRating((prev) => (prev === n ? n - 1 : n));
+              void Haptics.selectionAsync();
+            }}
+            hitSlop={4}
+          >
+            <StarIcon filled={rating >= n} size={36} />
+          </Pressable>
+        ))}
+      </View>
+
+      <TextInput
+        value={remarks}
+        onChangeText={setRemarks}
+        placeholder="Additional comments (optional)"
+        placeholderTextColor="rgba(73,54,48,0.4)"
+        multiline
+        maxLength={2000}
+        className="min-h-[92px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
+        style={{ textAlignVertical: 'top' }}
+      />
+
+      <View className="mt-4 flex-row gap-2.5">
+        <Pressable
+          onPress={() => setOpen(false)}
+          className="flex-1 items-center rounded-[14px] border border-primary/15 py-3 active:opacity-80"
+        >
+          <Text className="font-madefor-semibold text-[14px] text-primary">Cancel</Text>
+        </Pressable>
+        <Pressable
+          disabled={rating === 0 || submitMutation.isPending}
+          onPress={() => {
+            if (rating === 0) return;
+            submitMutation.mutate(
+              { rating, remarks: remarks.trim() || null },
+              {
+                onSuccess: () => {
+                  setOpen(false);
+                  Alert.alert('Done', 'Thank you for your feedback!');
+                },
+                onError: () => {
+                  Alert.alert('Error', 'Could not submit feedback. Please try again.');
+                },
+              },
+            );
+          }}
+          className="flex-1 items-center rounded-[14px] py-3 active:opacity-85"
+          style={{
+            backgroundColor: rating === 0 ? 'rgba(73,54,48,0.2)' : colors.secondary,
+          }}
+        >
+          <Text className="font-madefor-semibold text-[14px] text-white">
+            {submitMutation.isPending ? 'Submitting...' : 'Submit Feedback'}
+          </Text>
+        </Pressable>
+      </View>
+    </Card>
+  );
+}
+
+function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
+  const submitMutation = useSubmitServicingFeedback(data.project.lead_id);
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [remarks, setRemarks] = useState('');
+
+  if (data.servicing_feedback) {
+    const sf = data.servicing_feedback;
+    return (
+      <Card className="mt-4 p-[18px]">
+        <Text className="font-sora-semibold text-[16px] text-primary">
+          Your Servicing Feedback (Submitted)
+        </Text>
+        <View className="mt-2.5 flex-row gap-1">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <StarIcon key={n} filled={sf.rating >= n} size={22} />
+          ))}
+        </View>
+        {sf.remarks ? (
+          <Text className="mt-2 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+            {`“${sf.remarks}”`}
+          </Text>
+        ) : null}
+        <Text className="mt-2 font-madefor text-[12px]" style={{ color: muted }}>
+          Submitted on {format(parseISO(sf.submitted_at), 'd MMM yyyy')}
+        </Text>
+      </Card>
+    );
+  }
+
+  if (!open) {
+    return (
+      <Card className="mt-4 border border-secondary/25 p-[18px]">
+        <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+          Action Needed
+        </Text>
+        <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+          Share your servicing feedback
+        </Text>
+        <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: body }}>
+          Your servicing is complete! Tap below to rate your experience.
+        </Text>
+        <Pressable
+          onPress={() => setOpen(true)}
+          className="mt-3.5 items-center rounded-[14px] bg-secondary py-3 active:opacity-85"
+        >
+          <Text className="font-madefor-semibold text-[14px] text-white">Give Feedback</Text>
+        </Pressable>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="mt-4 border border-secondary/25 p-[18px]">
+      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+        Action Needed
+      </Text>
+      <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+        Servicing Feedback
+      </Text>
+      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+        How was your servicing experience? Was our team on time and did everything meet your
+        expectations?
+      </Text>
+
+      <View className="my-4 flex-row justify-center gap-2">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable
+            key={n}
+            onPress={() => {
+              setRating((prev) => (prev === n ? n - 1 : n));
+              void Haptics.selectionAsync();
+            }}
+            hitSlop={4}
+          >
+            <StarIcon filled={rating >= n} size={36} />
+          </Pressable>
+        ))}
+      </View>
+
+      <TextInput
+        value={remarks}
+        onChangeText={setRemarks}
+        placeholder="Additional comments (optional)"
+        placeholderTextColor="rgba(73,54,48,0.4)"
+        multiline
+        maxLength={2000}
+        className="min-h-[92px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
+        style={{ textAlignVertical: 'top' }}
+      />
+
+      <View className="mt-4 flex-row gap-2.5">
+        <Pressable
+          onPress={() => setOpen(false)}
+          className="flex-1 items-center rounded-[14px] border border-primary/15 py-3 active:opacity-80"
+        >
+          <Text className="font-madefor-semibold text-[14px] text-primary">Cancel</Text>
+        </Pressable>
+        <Pressable
+          disabled={rating === 0 || submitMutation.isPending}
+          onPress={() => {
+            if (rating === 0) return;
+            submitMutation.mutate(
+              { rating, remarks: remarks.trim() || null },
+              {
+                onSuccess: () => {
+                  setOpen(false);
+                  Alert.alert('Done', 'Thank you for your feedback!');
+                },
+                onError: () => {
+                  Alert.alert('Error', 'Could not submit feedback. Please try again.');
+                },
+              },
+            );
+          }}
+          className="flex-1 items-center rounded-[14px] py-3 active:opacity-85"
+          style={{
+            backgroundColor: rating === 0 ? 'rgba(73,54,48,0.2)' : colors.secondary,
+          }}
+        >
+          <Text className="font-madefor-semibold text-[14px] text-white">
+            {submitMutation.isPending ? 'Submitting...' : 'Submit Feedback'}
+          </Text>
+        </Pressable>
+      </View>
+    </Card>
+  );
+}
+
+export function UsableHandoverDetailsView({
+  leadId,
+  usableHandover,
+}: {
+  leadId?: number;
+  usableHandover: ProjectTrackerData['usable_handover'];
+}) {
+  const sitePhotos = usableHandover?.site_photos ?? [];
+  const handoverDocs = usableHandover?.handover_documents ?? [];
+
+  return (
+    <View>
+      <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+        Site photos and handover documents.
+      </Text>
+
+      {usableHandover?.completed && !usableHandover?.client_confirmed && leadId !== undefined ? (
+        <UsableHandoverConfirmSection leadId={leadId} />
+      ) : usableHandover?.client_confirmed ? (
+        <Card className="mt-4 border border-[#15803D]/25 bg-[#F0FDF4] p-4">
+          <Text className="font-sora-semibold text-[14px] text-[#15803D]">
+            Usable Handover Confirmed
+          </Text>
+        </Card>
+      ) : null}
+
+      <SectionHeading>Site Photos</SectionHeading>
+      <Card className="p-[18px]">
+        {sitePhotos.length ? (
+          sitePhotos.map((doc) => <DocumentRow key={doc.id} document={doc} />)
+        ) : (
+          <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+            No site photos uploaded yet.
+          </Text>
+        )}
+      </Card>
+
+      <SectionHeading>Handover Documents</SectionHeading>
+      <Card className="p-[18px]">
+        {handoverDocs.length ? (
+          handoverDocs.map((doc) => <DocumentRow key={doc.id} document={doc} />)
+        ) : (
+          <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+            No handover documents uploaded yet.
+          </Text>
+        )}
+      </Card>
+    </View>
+  );
+}
+
+export function ProductionDetailsView({
+  production,
+}: {
+  production: ProductionSummary | null | undefined;
+}) {
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [viewerImages, setViewerImages] = useState<{ uri: string; name?: string }[]>([]);
+  const [openDoc, setOpenDoc] = useState<TrackerDocument | null>(null);
+
+  const openFiles = (files: TrackerDocument[], idx: number) => {
+    const f = files[idx];
+    if (!f) return;
+    if (f.kind === 'image') {
+      const imgs = files.filter((x) => x.kind === 'image');
+      const imgIdx = imgs.findIndex((x) => x.id === f.id);
+      setViewerImages(imgs.map((x) => ({ uri: x.url, name: x.name })));
+      setViewerIndex(Math.max(0, imgIdx));
+    } else {
+      void WebBrowser.openBrowserAsync(f.url);
+    }
+  };
+
+  const renderFiles = (files: TrackerDocument[], emptyText: string) => {
+    if (!files.length) {
+      return (
+        <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+          {emptyText}
+        </Text>
+      );
+    }
+    return (
+      <View>
+        {files.map((file) => (
+          <DocumentRow key={file.id} document={file} />
+        ))}
+      </View>
+    );
+  };
+
+  return (
+    <View>
+      <Text className="font-sora-semibold text-[22px] text-primary">Production Details</Text>
+      <Text className="mt-1 font-madefor text-[13px]" style={{ color: muted }}>
+        Boxes count, woodwork, hardware, and QC photos.
+      </Text>
+
+      <SectionHeading>No. of Boxes</SectionHeading>
+      <Card className="p-[18px]">
+        <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+          Total Boxes
+        </Text>
+        <Text className="mt-1 font-sora-semibold text-[22px] text-primary">
+          {production?.no_of_boxes ?? 'Not set'}
+        </Text>
+      </Card>
+
+      <SectionHeading>Woodwork</SectionHeading>
+      <Card className="gap-3 p-[18px]">
+        {renderFiles(production?.woodwork_files ?? [], 'No woodwork files uploaded yet.')}
+        {production?.woodwork_remark ? (
+          <Text className="font-madefor text-[13px]" style={{ color: body }}>
+            Remark: {production.woodwork_remark}
+          </Text>
+        ) : null}
+      </Card>
+
+      <SectionHeading>Hardware</SectionHeading>
+      <Card className="gap-3 p-[18px]">
+        {renderFiles(production?.hardware_files ?? [], 'No hardware files uploaded yet.')}
+        {production?.hardware_remark ? (
+          <Text className="font-madefor text-[13px]" style={{ color: body }}>
+            Remark: {production.hardware_remark}
+          </Text>
+        ) : null}
+      </Card>
+
+      <SectionHeading>QC Photos</SectionHeading>
+      <Card className="p-[18px]">
+        {renderFiles(production?.qc_photos ?? [], 'No QC photos uploaded yet.')}
+      </Card>
+
+      <UniversalImageViewer
+        visible={viewerIndex !== null}
+        images={viewerImages}
+        initialIndex={viewerIndex ?? 0}
+        onClose={() => setViewerIndex(null)}
+      />
+      {openDoc ? (
+        <UniversalDocumentViewer
+          visible
+          file={{
+            name: openDoc.name,
+            url: openDoc.url,
+            mimeType: openDoc.kind === 'pdf' ? 'application/pdf' : undefined,
+          }}
+          onClose={() => setOpenDoc(null)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -933,6 +1616,295 @@ export function ClientApprovalDetailsBody({
           </Text>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+export function SiteReadinessDetailsBody({
+  readiness,
+  project,
+}: {
+  readiness: SiteReadinessSummary;
+  project: ProjectTrackerData['project'];
+}) {
+  const total = readiness.items.length;
+  const readyCount = readiness.items.filter((i) => i.value === true).length;
+  const notReadyCount = readiness.items.filter((i) => i.value === false).length;
+  const pendingCount = total - readyCount - notReadyCount;
+  const readyPct = total > 0 ? Math.round((readyCount / total) * 100) : 0;
+
+  return (
+    <View className="gap-5">
+      <View className="items-center px-2 pt-2">
+        <View
+          className="mb-4 h-14 w-14 items-center justify-center rounded-full"
+          style={{ backgroundColor: readiness.completed ? '#E5F2E8' : '#FEF3C7' }}
+        >
+          <Icon
+            d={readiness.completed ? trackerIcons.check : trackerIcons.clock}
+            color={readiness.completed ? '#3B6E4C' : '#B45309'}
+            size={22}
+          />
+        </View>
+        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+          {readiness.completed ? 'Site readiness complete' : 'Site readiness checklist'}
+          <Text className="text-secondary">.</Text>
+        </Text>
+        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: muted }}>
+          {project.name} · {project.lead_code}
+        </Text>
+      </View>
+
+      {total > 0 ? (
+        <Card className="p-4">
+          <View className="flex-row items-center justify-between">
+            <Text className="font-sora-semibold text-[15px] text-primary">Readiness progress</Text>
+            <Text className="font-sora-semibold text-[15px] text-secondary">{readyPct}%</Text>
+          </View>
+          <View className="mt-2.5 h-2 overflow-hidden rounded-full bg-primary/10">
+            <View
+              className="h-full rounded-full"
+              style={{
+                width: `${readyPct}%`,
+                backgroundColor: readiness.completed ? '#3B6E4C' : colors.secondary,
+              }}
+            />
+          </View>
+          <View className="mt-3.5 flex-row gap-2">
+            <View className="flex-1 rounded-2xl bg-primary/5 px-3 py-2.5">
+              <Text className="font-madefor text-[11px] uppercase tracking-[0.6px] text-primary/55">
+                Ready
+              </Text>
+              <Text className="mt-0.5 font-sora-semibold text-[17px]" style={{ color: '#3B6E4C' }}>
+                {readyCount}
+              </Text>
+            </View>
+            <View className="flex-1 rounded-2xl bg-primary/5 px-3 py-2.5">
+              <Text className="font-madefor text-[11px] uppercase tracking-[0.6px] text-primary/55">
+                Not ready
+              </Text>
+              <Text className="mt-0.5 font-sora-semibold text-[17px]" style={{ color: '#B91C1C' }}>
+                {notReadyCount}
+              </Text>
+            </View>
+            <View className="flex-1 rounded-2xl bg-primary/5 px-3 py-2.5">
+              <Text className="font-madefor text-[11px] uppercase tracking-[0.6px] text-primary/55">
+                Pending
+              </Text>
+              <Text className="mt-0.5 font-sora-semibold text-[17px] text-primary">
+                {pendingCount}
+              </Text>
+            </View>
+          </View>
+        </Card>
+      ) : null}
+
+      <View>
+        <SectionHeading>Checklist items</SectionHeading>
+        <Card className="overflow-hidden">
+          {total === 0 ? (
+            <View className="p-5">
+              <Text className="font-madefor text-[14px]" style={{ color: muted }}>
+                No checklist items configured.
+              </Text>
+            </View>
+          ) : (
+            readiness.items.map((item, idx) => {
+              const isYes = item.value === true;
+              const isNo = item.value === false;
+              const badgeBg = isYes ? '#E5F2E8' : isNo ? '#FEE2E2' : 'rgba(73,54,48,0.08)';
+              const badgeText = isYes ? '#3B6E4C' : isNo ? '#B91C1C' : 'rgba(73,54,48,0.65)';
+              const badgeLabel = isYes ? 'Yes' : isNo ? 'No' : 'Pending';
+              return (
+                <View
+                  key={item.key}
+                  className={`px-4 py-3.5 ${idx < total - 1 ? 'border-b border-primary/10' : ''}`}
+                >
+                  <View className="flex-row items-center gap-3">
+                    <View
+                      className="h-8 w-8 items-center justify-center rounded-full"
+                      style={{ backgroundColor: badgeBg }}
+                    >
+                      {isYes ? (
+                        <Icon d={trackerIcons.check} color={badgeText} size={15} />
+                      ) : isNo ? (
+                        <Icon d="M18 6 6 18M6 6l12 12" color={badgeText} size={14} />
+                      ) : (
+                        <Text
+                          className="font-madefor-semibold text-[11px]"
+                          style={{ color: badgeText }}
+                        >
+                          {String(idx + 1).padStart(2, '0')}
+                        </Text>
+                      )}
+                    </View>
+                    <Text className="flex-1 font-madefor-medium text-[14px] leading-5 text-primary">
+                      {item.label}
+                    </Text>
+                    <View className="rounded-full px-3 py-1" style={{ backgroundColor: badgeBg }}>
+                      <Text className="font-madefor-semibold text-[12px]" style={{ color: badgeText }}>
+                        {badgeLabel}
+                      </Text>
+                    </View>
+                  </View>
+                  {item.remark ? (
+                    <View className="mt-2.5 ml-11 rounded-xl bg-primary/5 px-3 py-2">
+                      <Text className="font-madefor text-[12px] leading-4" style={{ color: muted }}>
+                        {item.remark}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })
+          )}
+        </Card>
+      </View>
+    </View>
+  );
+}
+
+export function DispatchDetailsBody({
+  dispatch,
+  project,
+}: {
+  dispatch: DispatchSummary;
+  project: ProjectTrackerData['project'];
+}) {
+  const hasDetails = Boolean(
+    dispatch.dispatch_date ||
+      dispatch.driver_name ||
+      dispatch.driver_number ||
+      dispatch.vehicle_no ||
+      dispatch.dispatch_remark,
+  );
+  const dispatchDay = dispatch.dispatch_date ? formatDay(dispatch.dispatch_date) : null;
+
+  return (
+    <View className="gap-5">
+      <View className="items-center px-2 pt-2">
+        <View
+          className="mb-4 h-14 w-14 items-center justify-center rounded-full"
+          style={{ backgroundColor: dispatch.dispatch_date ? '#E5F2E8' : '#FEF3C7' }}
+        >
+          <Icon
+            d={dispatch.dispatch_date ? trackerIcons.check : trackerIcons.clock}
+            color={dispatch.dispatch_date ? '#3B6E4C' : '#B45309'}
+            size={22}
+          />
+        </View>
+        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+          {dispatchDay ? `Dispatched · ${dispatchDay}` : 'Dispatch details'}
+          <Text className="text-secondary">.</Text>
+        </Text>
+        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: muted }}>
+          {project.name} · {project.lead_code}
+        </Text>
+      </View>
+
+      <View>
+        <SectionHeading>Dispatch details</SectionHeading>
+        <Card className="overflow-hidden">
+          {!hasDetails ? (
+            <View className="p-5">
+              <Text className="font-madefor text-[14px]" style={{ color: muted }}>
+                Dispatch details have not been added yet.
+              </Text>
+            </View>
+          ) : (
+            [
+              { label: 'Dispatch date', value: dispatchDay },
+              { label: 'Driver name', value: dispatch.driver_name },
+              { label: 'Driver number', value: dispatch.driver_number },
+              { label: 'Vehicle no.', value: dispatch.vehicle_no },
+              { label: 'Remark', value: dispatch.dispatch_remark },
+            ]
+              .filter((row): row is { label: string; value: string } => Boolean(row.value))
+              .map((row, idx, arr) => (
+                <View
+                  key={row.label}
+                  className={`flex-row items-start justify-between gap-4 px-4 py-3.5 ${
+                    idx < arr.length - 1 ? 'border-b border-primary/10' : ''
+                  }`}
+                >
+                  <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+                    {row.label}
+                  </Text>
+                  <Text className="flex-1 text-right font-madefor-medium text-[14px] text-primary">
+                    {row.value}
+                  </Text>
+                </View>
+              ))
+          )}
+        </Card>
+      </View>
+
+      <View>
+        <SectionHeading>Dispatch documents</SectionHeading>
+        {dispatch.documents.length > 0 ? (
+          <View className="gap-2.5">
+            {dispatch.documents.map((doc) => (
+              <DocumentRow key={doc.id} document={doc} />
+            ))}
+          </View>
+        ) : (
+          <Card className="p-5">
+            <Text className="font-madefor text-[14px]" style={{ color: muted }}>
+              No dispatch documents uploaded yet.
+            </Text>
+          </Card>
+        )}
+      </View>
+
+      <View>
+        <SectionHeading>Pending materials</SectionHeading>
+        <Card className="overflow-hidden">
+          {dispatch.pending_materials.length === 0 ? (
+            <View className="p-5">
+              <Text className="font-madefor text-[14px]" style={{ color: muted }}>
+                No pending materials recorded.
+              </Text>
+            </View>
+          ) : (
+            dispatch.pending_materials.map((item, idx) => {
+              const completed = item.status.toLowerCase() === 'completed';
+              const due = item.due_date ? formatDay(item.due_date) : null;
+              return (
+                <View
+                  key={item.id}
+                  className={`px-4 py-3.5 ${
+                    idx < dispatch.pending_materials.length - 1 ? 'border-b border-primary/10' : ''
+                  }`}
+                >
+                  <View className="flex-row items-start justify-between gap-3">
+                    <Text className="flex-1 font-madefor-medium text-[14px] leading-5 text-primary">
+                      {item.remark || 'Pending material'}
+                    </Text>
+                    <View
+                      className="rounded-full px-3 py-1"
+                      style={{ backgroundColor: completed ? '#E5F2E8' : '#FEF3C7' }}
+                    >
+                      <Text
+                        className="font-madefor-semibold text-[11px] capitalize"
+                        style={{ color: completed ? '#3B6E4C' : '#B45309' }}
+                      >
+                        {item.status}
+                      </Text>
+                    </View>
+                  </View>
+                  {due || item.assigned_to ? (
+                    <Text className="mt-1.5 font-madefor text-[12px]" style={{ color: muted }}>
+                      {[due ? `Due ${due}` : null, item.assigned_to ? `Assigned to ${item.assigned_to}` : null]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  ) : null}
+                </View>
+              );
+            })
+          )}
+        </Card>
+      </View>
     </View>
   );
 }
