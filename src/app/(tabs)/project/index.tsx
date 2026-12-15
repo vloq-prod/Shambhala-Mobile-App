@@ -13,21 +13,25 @@ import { useAppSelector } from '@/store';
 import { IS_DEMO } from '@/lib/demo';
 
 export default function ProjectScreen() {
-  const isClient = useAppSelector((state) => state.auth.accountType === 'client');
+  const accountType = useAppSelector((state) => state.auth.accountType);
+  const isClient = accountType === 'client';
+  const isArchitect = accountType === 'architect';
   const projects = useClientProjects();
 
-  // Project details are a client feature; team members get their screens later.
-  if (!isClient && !IS_DEMO) return <TabPlaceholder title="Project" />;
+  // Project details are for clients and architects; team members get their screens later.
+  if (!isClient && !isArchitect && !IS_DEMO) return <TabPlaceholder title="Project" />;
 
-  // A single booking opens straight to its tracker.
-  if (projects.data?.length === 1) return <ProjectTrackerScreen leadId={projects.data[0].id} />;
+  // A single booking opens straight to its tracker for clients.
+  if (isClient && projects.data?.length === 1) return <ProjectTrackerScreen leadId={projects.data[0].id} />;
 
   return (
     <ProjectListScreen
       header={
         <>
-          <ScreenTitle title="Projects" />
-          {projects.data?.length ? <SectionLabel>Your projects</SectionLabel> : null}
+          <ScreenTitle title={isArchitect ? 'Leads' : 'Projects'} />
+          {projects.data?.length ? (
+            <SectionLabel>{isArchitect ? 'Assigned leads' : 'Your projects'}</SectionLabel>
+          ) : null}
         </>
       }
       query={projects}
@@ -41,7 +45,7 @@ export default function ProjectScreen() {
           }
         />
       )}
-      emptyText="No projects yet."
+      emptyText={isArchitect ? 'No leads assigned yet.' : 'No projects yet.'}
     />
   );
 }

@@ -146,14 +146,15 @@ export function teamOf(members: ApiMember[], messages: ApiMessage[]): ChatMember
 /* ---------------------------------- Hooks --------------------------------- */
 
 export function useChatThreads(enabled = true) {
-  const isClient = useAppSelector((state) => state.auth.accountType === 'client');
+  const accountType = useAppSelector((state) => state.auth.accountType);
+  const canChat = accountType === 'client' || accountType === 'architect';
   return useQuery({
-    queryKey: ['client-chat-threads'],
+    queryKey: ['client-chat-threads', accountType],
     queryFn: async () => {
       const { data } = await apiClient.get<{ data: ApiThread[] }>(CHATS_PATH);
       return data.data;
     },
-    enabled: enabled && isClient && !IS_DEMO,
+    enabled: enabled && canChat && !IS_DEMO,
     refetchInterval: 8000,
   });
 }

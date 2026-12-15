@@ -9,6 +9,7 @@ import authReducer, {
   type AuthState,
   logout,
   restoreSession,
+  setArchitectCredentials,
   setClientCredentials,
   setCredentials,
 } from '@/store/auth-slice';
@@ -28,7 +29,13 @@ const tokenStorage = {
 const persistence = createListenerMiddleware();
 
 persistence.startListening({
-  matcher: isAnyOf(setCredentials, setClientCredentials, setCustomPrivileges, logout),
+  matcher: isAnyOf(
+    setCredentials,
+    setClientCredentials,
+    setArchitectCredentials,
+    setCustomPrivileges,
+    logout,
+  ),
   effect: async (_action, api) => {
     const { auth, customPrivileges } = api.getState() as RootState;
     setApiSessionToken(auth.token);
