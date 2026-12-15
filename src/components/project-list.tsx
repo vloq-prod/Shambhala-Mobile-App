@@ -7,6 +7,7 @@ import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-b
 import {
   BookingDetailsBody,
   ClientApprovalDetailsBody,
+  ClientDocsDetailsBody,
   FinalMeasurementDetailsBody,
   MilestoneRow,
   ProjectTracker,
@@ -379,13 +380,18 @@ export function ClientApprovalDetailsScreen({
   leadId: number | undefined;
   onBack: () => void;
 }) {
+  // Shares the tracker query cache with the shell; decides the merged-stage title.
+  const merged = Boolean(useProjectTracker(leadId).data?.client_docs);
+
   return (
     <StageDetailShell
       leadId={leadId}
-      navTitle="Client approval"
+      navTitle={merged ? 'Client Docs & Approval' : 'Client approval'}
       onBack={onBack}
       renderBody={(data) =>
-        data.client_approval ? (
+        data.client_docs ? (
+          <ClientDocsDetailsBody docs={data.client_docs} project={data.project} />
+        ) : data.client_approval ? (
           <ClientApprovalDetailsBody approval={data.client_approval} project={data.project} />
         ) : (
           <View className="rounded-[22px] border border-primary/10 bg-white p-5">

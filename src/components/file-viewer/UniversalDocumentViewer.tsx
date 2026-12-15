@@ -466,7 +466,11 @@ export function UniversalDocumentViewer({
         </View>
 
         {/* Body */}
-        <View className="flex-1" style={{ paddingBottom: insets.bottom }}>
+        {/* PDFs scroll edge to edge (under the home indicator); other content keeps the inset. */}
+        <View
+          className="flex-1"
+          style={{ paddingBottom: effectiveKind === 'pdf' && !loading && !errorText ? 0 : insets.bottom }}
+        >
           {loading ? (
             <View className="flex-1 items-center justify-center gap-3 px-6">
               <ActivityIndicator size="large" color={colors.secondary} />

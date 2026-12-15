@@ -6,11 +6,21 @@ import { Pressable, Text, View } from 'react-native';
 
 import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
 import { UniversalImageViewer } from '@/components/file-viewer/UniversalImageViewer';
+import {
+  ChangeRequestCard,
+  reviewHeadline,
+  ReviewActions,
+  ReviewTag,
+  type ReviewTagTone,
+} from '@/components/design-review';
 import { BrandMark, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import {
   type BookingConfirmation,
   type ClientApprovalSummary,
+  type ClientDocsSummary,
+  type DesignSelectionGroup,
+  type InstanceDesignSelections,
   type CurrentStage,
   type FinalMeasurementSummary,
   type ProjectTrackerData,
@@ -132,7 +142,9 @@ export function ProjectTracker({
               ? () => onOpenStage('BOOKING')
               : stage.key === 'FINAL_MEASUREMENT' && data.final_measurement && onOpenStage
                 ? () => onOpenStage('FINAL_MEASUREMENT')
-                : stage.key === 'CLIENT_APPROVAL' && data.client_approval && onOpenStage
+                : stage.key === 'CLIENT_APPROVAL' &&
+                    (data.client_docs || data.client_approval) &&
+                    onOpenStage
                   ? () => onOpenStage('CLIENT_APPROVAL')
                   : undefined;
 
@@ -937,6 +949,255 @@ export function ClientApprovalDetailsBody({
   );
 }
 
+const SELECTION_ICONS = {
+  carcass: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+  shutter: 'M4 3h16v18H4zM12 3v18M9 12h.01M15 12h.01',
+  hardware: 'M8 7h8a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H8M8 7v10M5 9v6',
+  presentation: 'M3 4h18M5 4v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V4M12 16v4M8 20h8M9 11l2-2 2 2 3-3',
+  remark: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+} as const;
+
+const SELECTION_ROWS: {
+  key: 'carcass' | 'shutter' | 'hardware';
+  label: string;
+  tint: string;
+  bg: string;
+}[] = [
+  { key: 'carcass', label: 'Carcass', tint: '#8A5A3B', bg: '#F4ECE6' },
+  { key: 'shutter', label: 'Shutter', tint: '#1E4E8C', bg: '#E6EEF9' },
+  { key: 'hardware', label: 'Hardware', tint: '#3B6E4C', bg: '#E5F2E8' },
+];
+
+/** Merged "Client Docs & Approval" stage: presentation files, then each unit's selections. */
+export function ClientDocsDetailsBody({
+  docs,
+  project,
+}: {
+  docs: ClientDocsSummary;
+  project: ProjectTrackerData['project'];
+}) {
+  const reachedDay = docs.stage_reached_at ? formatDay(docs.stage_reached_at) : null;
+  const multiple = docs.instances.length > 1;
+  const headline = reviewHeadline(docs.review, docs.approved);
+  const approvedDay = docs.review?.approval ? formatDay(docs.review.approval.created_at) : null;
+
+  return (
+    <View className="gap-1">
+      <View className="items-center px-2 pt-2">
+        <View
+          className="mb-4 h-14 w-14 items-center justify-center rounded-full"
+          style={{ backgroundColor: headline.bg }}
+        >
+          <Icon d={headline.icon} color={headline.tint} size={22} />
+        </View>
+        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+          {headline.title}
+          <Text className="text-secondary">.</Text>
+        </Text>
+        <Text className="mt-1.5 text-center font-madefor text-[14px] leading-[20px]" style={{ color: muted }}>
+          {headline.text}
+        </Text>
+
+        <View className="mt-4 items-center">
+          <View className="flex-row items-center gap-2">
+            <Icon d={icons.armchair} color={colors.secondary} size={16} />
+            <Text numberOfLines={1} className="font-sora-semibold text-[16px] text-primary">
+              {project.name}
+            </Text>
+          </View>
+          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+            {[
+              project.lead_code,
+              approvedDay ? `Approved ${approvedDay}` : reachedDay ? `Started ${reachedDay}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        </View>
+      </View>
+
+      {docs.review ? <ChangeRequestCard review={docs.review} /> : null}
+
+      <View className="mb-3.5 mt-8 flex-row items-center justify-between px-1">
+        <Text
+          accessibilityRole="header"
+          className="font-madefor-medium text-[12px] uppercase tracking-[1px]"
+          style={{ color: muted }}
+        >
+          Presentation file
+        </Text>
+        {docs.presentation_changes_required ? <ReviewTag tone="changes" /> : null}
+      </View>
+      {docs.presentation_documents.length > 0 ? (
+        <View className="gap-2.5">
+          {docs.presentation_documents.map((doc) => (
+            <DocumentRow key={doc.id} document={doc} tag={doc.revised ? 'revised' : undefined} />
+          ))}
+        </View>
+      ) : (
+        <EmptyNote
+          icon={SELECTION_ICONS.presentation}
+          text="Your presentation will appear here once your designer shares it."
+        />
+      )}
+
+      <ReviewActions leadId={project.lead_id} docs={docs} />
+
+      <SectionHeading>{multiple ? `Design selections · ${docs.instances.length} units` : 'Design selections'}</SectionHeading>
+      {docs.instances.length > 0 ? (
+        <View className="gap-3.5">
+          {docs.instances.map((instance, index) => (
+            <InstanceSelectionCard
+              key={instance.id ?? `lead-${index}`}
+              instance={instance}
+              index={index}
+              showTitle={multiple}
+            />
+          ))}
+        </View>
+      ) : (
+        <EmptyNote
+          icon={SELECTION_ICONS.carcass}
+          text="Carcass, shutter and hardware selections will appear here once confirmed."
+        />
+      )}
+    </View>
+  );
+}
+
+function EmptyNote({ icon, text }: { icon: string; text: string }) {
+  return (
+    <View className="flex-row items-center gap-3 rounded-[20px] border border-dashed border-primary/15 bg-white/70 px-4 py-4">
+      <View className="h-9 w-9 items-center justify-center rounded-full" style={{ backgroundColor: canvas }}>
+        <Icon d={icon} color={muted} size={16} />
+      </View>
+      <Text className="flex-1 font-madefor text-[13px] leading-[19px]" style={{ color: muted }}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+function InstanceSelectionCard({
+  instance,
+  index,
+  showTitle,
+}: {
+  instance: InstanceDesignSelections;
+  index: number;
+  showTitle: boolean;
+}) {
+  const filled = SELECTION_ROWS.filter((row) => instance[row.key]?.options.length).length;
+  const complete = filled === SELECTION_ROWS.length;
+
+  return (
+    <View className="overflow-hidden rounded-[22px] border border-primary/10 bg-white" style={cardShadow}>
+      {showTitle ? (
+        <View className="flex-row items-center gap-3 border-b border-primary/5 px-4 py-3.5">
+          <View
+            className="h-8 w-8 items-center justify-center rounded-full"
+            style={{ backgroundColor: colors.primary }}
+          >
+            <Text className="font-sora-semibold text-[12px] text-white">{index + 1}</Text>
+          </View>
+          <Text numberOfLines={1} className="flex-1 font-sora-semibold text-[15px] text-primary">
+            {instance.title}
+          </Text>
+          <View
+            className="rounded-full px-2.5 py-1"
+            style={{ backgroundColor: complete ? '#E5F2E8' : '#FEF3C7' }}
+          >
+            <Text
+              className="font-madefor-semibold text-[11px]"
+              style={{ color: complete ? '#3B6E4C' : '#B45309' }}
+            >
+              {complete ? 'Finalised' : `${filled}/${SELECTION_ROWS.length} selected`}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
+      <View className="px-4 py-1">
+        {SELECTION_ROWS.map((row, rowIndex) => (
+          <SelectionRow
+            key={row.key}
+            label={row.label}
+            tint={row.tint}
+            bg={row.bg}
+            icon={SELECTION_ICONS[row.key]}
+            group={instance[row.key]}
+            last={rowIndex === SELECTION_ROWS.length - 1}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function SelectionRow({
+  label,
+  tint,
+  bg,
+  icon,
+  group,
+  last,
+}: {
+  label: string;
+  tint: string;
+  bg: string;
+  icon: string;
+  group: DesignSelectionGroup | null;
+  last: boolean;
+}) {
+  const options = group?.options ?? [];
+
+  return (
+    <View className={`flex-row gap-3 py-3.5 ${last ? '' : 'border-b border-primary/5'}`}>
+      <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: bg }}>
+        <Icon d={icon} color={tint} size={17} />
+      </View>
+      <View className="flex-1">
+        <View className="flex-row items-center justify-between gap-2">
+          <Text
+            className="font-madefor-medium text-[11px] uppercase tracking-[0.8px]"
+            style={{ color: muted }}
+          >
+            {label}
+          </Text>
+          {group?.changes_required ? (
+            <ReviewTag tone="changes" />
+          ) : group?.revised ? (
+            <ReviewTag tone="revised" />
+          ) : null}
+        </View>
+        {options.length > 0 ? (
+          <View className="mt-1.5 flex-row flex-wrap gap-1.5">
+            {options.map((option) => (
+              <View key={option} className="rounded-full px-2.5 py-1" style={{ backgroundColor: canvas }}>
+                <Text className="font-madefor-semibold text-[12.5px] text-primary">{option}</Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text className="mt-1 font-madefor text-[13px] italic" style={{ color: '#A8988F' }}>
+            To be confirmed
+          </Text>
+        )}
+        {group?.remark ? (
+          <View className="mt-2 flex-row gap-2 rounded-xl px-3 py-2.5" style={{ backgroundColor: '#FBF8F5' }}>
+            <View className="pt-0.5">
+              <Icon d={SELECTION_ICONS.remark} color={muted} size={13} />
+            </View>
+            <Text className="flex-1 font-madefor text-[12.5px] leading-[18px]" style={{ color: body }}>
+              {group.remark}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 const kindLabels: Record<TrackerDocument['kind'], string> = {
   pdf: 'PDF',
   image: 'Image',
@@ -949,7 +1210,7 @@ const DOC_ACTION_ICONS = {
   pdfDoc: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4',
 } as const;
 
-function DocumentRow({ document }: { document: TrackerDocument }) {
+function DocumentRow({ document, tag }: { document: TrackerDocument; tag?: ReviewTagTone }) {
   const [open, setOpen] = useState(false);
   const isImage = document.kind === 'image';
 
@@ -966,9 +1227,12 @@ function DocumentRow({ document }: { document: TrackerDocument }) {
           <Text numberOfLines={1} className="font-madefor-medium text-[13px] text-primary">
             {document.name}
           </Text>
-          <Text className="mt-0.5 font-madefor text-[11px]" style={{ color: muted }}>
-            {`${kindLabels[document.kind]} · ${formatDay(document.uploaded_at)}`}
-          </Text>
+          <View className="mt-0.5 flex-row items-center gap-2">
+            <Text className="font-madefor text-[11px]" style={{ color: muted }}>
+              {`${kindLabels[document.kind]} · ${formatDay(document.uploaded_at)}`}
+            </Text>
+            {tag ? <ReviewTag tone={tag} /> : null}
+          </View>
         </View>
         <View
           className="h-9 w-9 items-center justify-center rounded-full"
