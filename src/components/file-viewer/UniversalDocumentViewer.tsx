@@ -37,7 +37,7 @@ export interface UniversalDocumentViewerProps {
   allowShare?: boolean;
 }
 
-type DocKind = 'pdf' | 'doc' | 'xls' | 'ppt' | 'csv' | 'txt' | 'rtf' | 'unsupported';
+type DocKind = 'pdf' | 'doc' | 'xls' | 'ppt' | 'csv' | 'txt' | 'rtf' | 'video' | 'unsupported';
 
 const ICONS = {
   close: 'M18 6 6 18M6 6l12 12',
@@ -67,6 +67,7 @@ const detectKind = (file: ViewerDocument): DocKind => {
   const ext = getExtension(file.name, file.url);
 
   if (mime === 'application/pdf' || ext === 'pdf') return 'pdf';
+  if (mime.startsWith('video/') || ['mp4', 'mov', 'm4v', 'webm', 'mkv', '3gp'].includes(ext)) return 'video';
   if (mime.includes('csv') || ext === 'csv') return 'csv';
   if (mime === 'text/plain' || ext === 'txt') return 'txt';
   if (mime.includes('rtf') || ext === 'rtf') return 'rtf';
@@ -255,6 +256,14 @@ export function UniversalDocumentViewer({
       setPageInfo(null);
 
       try {
+        if (effectiveKind === 'video') {
+          if (!cancelled) {
+            setLocalUri(sourceUrl);
+            setLoading(false);
+          }
+          return;
+        }
+
         let resolvedUri = sourceUrl;
         if (!sourceUrl.startsWith('file://') && !sourceUrl.startsWith('content://')) {
           const ext = effectiveKind === 'pdf' ? 'pdf' : getExtension(file.name, sourceUrl) || 'bin';
@@ -428,7 +437,7 @@ export function UniversalDocumentViewer({
           </View>
 
           <View className="flex-row items-center gap-2">
-            {allowShare && localUri ? (
+            {allowShare && localUri && !localUri.startsWith('http') ? (
               <Pressable
                 onPress={handleShare}
                 disabled={busyAction !== null}
@@ -445,7 +454,7 @@ export function UniversalDocumentViewer({
                 )}
               </Pressable>
             ) : null}
-            {allowDownload && localUri ? (
+            {allowDownload && localUri && !localUri.startsWith('http') ? (
               <Pressable
                 onPress={handleDownload}
                 disabled={busyAction !== null}
@@ -531,6 +540,17 @@ export function UniversalDocumentViewer({
                 ) : null}
               </View>
             </View>
+          ) : effectiveKind === 'video' ? (
+            <WebView
+              originWhitelist={['*']}
+              source={{
+                html: `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" /><style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;display:flex;align-items:center;justify-content:center;}video{width:100%;max-height:100%;object-fit:contain;outline:none;}</style></head><body><video controls autoplay playsinline src="${escapeHtml(localUri)}"></video></body></html>`,
+              }}
+              allowsInlineMediaPlayback
+              allowsFullscreenVideo
+              mediaPlaybackRequiresUserAction={false}
+              style={{ flex: 1, backgroundColor: '#000000' }}
+            />
           ) : effectiveKind === 'pdf' ? (
             <View className="flex-1">
               <Pdf

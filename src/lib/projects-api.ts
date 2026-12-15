@@ -96,6 +96,33 @@ export interface DispatchSummary {
   pending_materials: PendingMaterialItem[];
 }
 
+export interface InstallationInstaller {
+  id: number;
+  name: string;
+  contact_number: string | null;
+  assigned_date: string;
+}
+
+export interface InstallationDayUpdate {
+  id: number;
+  update_date: string;
+  remark: string | null;
+  created_by: string | null;
+  documents: TrackerDocument[];
+}
+
+export interface InstallationSummary {
+  actual_start_date: string | null;
+  expected_end_date: string | null;
+  actual_completion_date: string | null;
+  carcass_completed?: boolean;
+  carcass_completed_at?: string | null;
+  shutter_completed?: boolean;
+  shutter_completed_at?: string | null;
+  installers: InstallationInstaller[];
+  day_wise_updates: InstallationDayUpdate[];
+}
+
 export type StageKey =
   | 'BOOKING'
   | 'FINAL_MEASUREMENT'
@@ -182,6 +209,7 @@ export interface ProjectTrackerData {
   site_readiness?: SiteReadinessSummary | null;
   dispatch?: DispatchSummary | null;
   production?: ProductionSummary | null;
+  installation?: InstallationSummary | null;
   latest_update: TrackerUpdate | null;
   servicing_feedback?: ServicingFeedback | null;
   can_give_servicing_feedback?: boolean;

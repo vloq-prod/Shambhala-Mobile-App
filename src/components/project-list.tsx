@@ -9,6 +9,7 @@ import {
   ClientApprovalDetailsBody,
   DispatchDetailsBody,
   FinalMeasurementDetailsBody,
+  InstallationDetailsBody,
   MilestoneRow,
   ProductionDetailsView,
   ProjectTracker,
@@ -280,8 +281,10 @@ export function ProjectTrackerScreen({
                       : stageKey === 'DISPATCH'
                         ? '/project/dispatch/[leadId]'
                         : stageKey === 'PRODUCTION'
-                      ? '/project/production/[leadId]'
-                      : '/project/client-approval/[leadId]';
+                          ? '/project/production/[leadId]'
+                          : stageKey === 'INSTALLATION'
+                            ? '/project/installation/[leadId]'
+                            : '/project/client-approval/[leadId]';
               router.push({ pathname, params: { leadId: String(leadId) } });
             }}
           />
@@ -522,6 +525,34 @@ export function DispatchDetailsScreen({
           <View className="rounded-[22px] border border-primary/10 bg-white p-5">
             <Text className="font-madefor text-[14px] text-primary/60">
               Dispatch details are not available yet.
+            </Text>
+          </View>
+        )
+      }
+    />
+  );
+}
+
+/** Dedicated Installation schedule & assigned installers screen. */
+export function InstallationDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      navTitle="Installation"
+      onBack={onBack}
+      renderBody={(data) =>
+        data.installation ? (
+          <InstallationDetailsBody installation={data.installation} project={data.project} />
+        ) : (
+          <View className="rounded-[22px] border border-primary/10 bg-white p-5">
+            <Text className="font-madefor text-[14px] text-primary/60">
+              Installation details are not available yet.
             </Text>
           </View>
         )
