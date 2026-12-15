@@ -15,6 +15,7 @@ import {
   type ClientApprovalSummary,
   type CurrentStage,
   type FinalMeasurementSummary,
+  type ProductionSummary,
   type ProjectTrackerData,
   type StageStatus,
   type TrackerDocument,
@@ -118,7 +119,9 @@ export function ProjectTracker({
 }: {
   data: ProjectTrackerData;
   onOpenUpdates: () => void;
-  onOpenStage?: (stageKey: 'BOOKING' | 'FINAL_MEASUREMENT' | 'CLIENT_APPROVAL') => void;
+  onOpenStage?: (
+    stageKey: 'BOOKING' | 'FINAL_MEASUREMENT' | 'CLIENT_APPROVAL' | 'PRODUCTION',
+  ) => void;
   onServicingLayout?: (y: number) => void;
   onHandoverLayout?: (y: number) => void;
   onUsableHandoverLayout?: (y: number) => void;
@@ -166,7 +169,9 @@ export function ProjectTracker({
                   ? () => onOpenStage('FINAL_MEASUREMENT')
                   : stage.key === 'CLIENT_APPROVAL' && data.client_approval && onOpenStage
                     ? () => onOpenStage('CLIENT_APPROVAL')
-                    : undefined;
+                    : stage.key === 'PRODUCTION' && onOpenStage
+                      ? () => onOpenStage('PRODUCTION')
+                      : undefined;
 
             return (
               <Milestone
@@ -632,6 +637,108 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
         </Pressable>
       </View>
     </Card>
+  );
+}
+
+export function ProductionDetailsView({
+  production,
+}: {
+  production: ProductionSummary | null | undefined;
+}) {
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [viewerImages, setViewerImages] = useState<{ uri: string; name?: string }[]>([]);
+  const [openDoc, setOpenDoc] = useState<TrackerDocument | null>(null);
+
+  const openFiles = (files: TrackerDocument[], idx: number) => {
+    const f = files[idx];
+    if (!f) return;
+    if (f.kind === 'image') {
+      const imgs = files.filter((x) => x.kind === 'image');
+      const imgIdx = imgs.findIndex((x) => x.id === f.id);
+      setViewerImages(imgs.map((x) => ({ uri: x.url, name: x.name })));
+      setViewerIndex(Math.max(0, imgIdx));
+    } else {
+      void WebBrowser.openBrowserAsync(f.url);
+    }
+  };
+
+  const renderFiles = (files: TrackerDocument[], emptyText: string) => {
+    if (!files.length) {
+      return (
+        <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+          {emptyText}
+        </Text>
+      );
+    }
+    return (
+      <View>
+        {files.map((file) => (
+          <DocumentRow key={file.id} document={file} />
+        ))}
+      </View>
+    );
+  };
+
+  return (
+    <View>
+      <Text className="font-sora-semibold text-[22px] text-primary">Production Details</Text>
+      <Text className="mt-1 font-madefor text-[13px]" style={{ color: muted }}>
+        Boxes count, woodwork, hardware, and QC photos.
+      </Text>
+
+      <SectionHeading>No. of Boxes</SectionHeading>
+      <Card className="p-[18px]">
+        <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+          Total Boxes
+        </Text>
+        <Text className="mt-1 font-sora-semibold text-[22px] text-primary">
+          {production?.no_of_boxes ?? 'Not set'}
+        </Text>
+      </Card>
+
+      <SectionHeading>Woodwork</SectionHeading>
+      <Card className="gap-3 p-[18px]">
+        {renderFiles(production?.woodwork_files ?? [], 'No woodwork files uploaded yet.')}
+        {production?.woodwork_remark ? (
+          <Text className="font-madefor text-[13px]" style={{ color: body }}>
+            Remark: {production.woodwork_remark}
+          </Text>
+        ) : null}
+      </Card>
+
+      <SectionHeading>Hardware</SectionHeading>
+      <Card className="gap-3 p-[18px]">
+        {renderFiles(production?.hardware_files ?? [], 'No hardware files uploaded yet.')}
+        {production?.hardware_remark ? (
+          <Text className="font-madefor text-[13px]" style={{ color: body }}>
+            Remark: {production.hardware_remark}
+          </Text>
+        ) : null}
+      </Card>
+
+      <SectionHeading>QC Photos</SectionHeading>
+      <Card className="p-[18px]">
+        {renderFiles(production?.qc_photos ?? [], 'No QC photos uploaded yet.')}
+      </Card>
+
+      <UniversalImageViewer
+        visible={viewerIndex !== null}
+        images={viewerImages}
+        initialIndex={viewerIndex ?? 0}
+        onClose={() => setViewerIndex(null)}
+      />
+      {openDoc ? (
+        <UniversalDocumentViewer
+          visible
+          file={{
+            name: openDoc.name,
+            url: openDoc.url,
+            mimeType: openDoc.kind === 'pdf' ? 'application/pdf' : undefined,
+          }}
+          onClose={() => setOpenDoc(null)}
+        />
+      ) : null}
+    </View>
   );
 }
 
