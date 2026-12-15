@@ -9,7 +9,11 @@ import { colors } from '@/constants/theme';
 import { useChatUnreadTotal } from '@/lib/chat-api';
 import { useComplaints } from '@/lib/complaints';
 import { useProjectDashboard } from '@/lib/dashboard-api';
-import { useClientProjects, useProjectTracker } from '@/lib/projects-api';
+import {
+  useClientProjects,
+  useConfirmUsableHandover,
+  useProjectTracker,
+} from '@/lib/projects-api';
 
 const STAR_PATH =
   'M12 2.8l2.8 5.7 6.3.9-4.55 4.4 1.08 6.25L12 17.1l-5.63 2.95 1.08-6.25L2.9 9.4l6.3-.9z';
@@ -52,6 +56,7 @@ export default function NotificationsScreen() {
   const projects = useClientProjects();
   const activeId = projects.data?.[0]?.id;
   const tracker = useProjectTracker(activeId);
+  const confirmUsableMutation = useConfirmUsableHandover(activeId);
   const dashboard = useProjectDashboard(activeId);
   const { complaints } = useComplaints();
   const chatUnread = useChatUnreadTotal();
@@ -59,6 +64,7 @@ export default function NotificationsScreen() {
   const [dismissedHandover, setDismissedHandover] = useState(false);
   const [dismissedUsableHandover, setDismissedUsableHandover] = useState(false);
 
+  const showUsableHandoverConfirm = Boolean(tracker.data?.needs_usable_handover_confirmation);
   const showServicing = Boolean(tracker.data?.can_give_servicing_feedback) && !dismissedServicing;
   const showHandover = Boolean(tracker.data?.can_give_handover_feedback) && !dismissedHandover;
   const showUsableHandover =
@@ -75,7 +81,8 @@ export default function NotificationsScreen() {
       dashboard.data.payments.remaining <= 0,
   );
 
-  const hasToday = showServicing || showHandover || showUsableHandover || chatUnread > 0;
+  const hasToday =
+    showUsableHandoverConfirm || showServicing || showHandover || showUsableHandover || chatUnread > 0;
   const hasYesterday = isHandedOver || isPaidFull;
   const hasEarlier = openComplaintsCount > 0;
   const hasAny = hasToday || hasYesterday || hasEarlier;
@@ -113,6 +120,51 @@ export default function NotificationsScreen() {
             <View className="mt-2">
               <Text className="mb-2 font-madefor-medium text-[12px] text-primary/60">Today</Text>
               <View className="overflow-hidden rounded-[20px] border border-primary/10 bg-white">
+                {showUsableHandoverConfirm && activeId !== undefined ? (
+                  <View className="p-4">
+                    <View className="flex-row items-start gap-3">
+                      <CircleIcon
+                        d={CHECK_PATH}
+                        bg="rgba(226, 88, 39, 0.12)"
+                        stroke={colors.secondary}
+                      />
+                      <View className="flex-1">
+                        <Pressable
+                          onPress={() =>
+                            router.navigate({
+                              pathname: '/project/[leadId]',
+                              params: { leadId: String(activeId), focus: 'usable_handover' },
+                            })
+                          }
+                        >
+                          <Text className="font-sora-semibold text-[15px] text-primary">
+                            Confirm Usable Handover
+                          </Text>
+                          <Text className="mt-0.5 font-madefor text-[13px] text-primary/70">
+                            Usable handover is complete. Please confirm to proceed to Final Handover.
+                          </Text>
+                        </Pressable>
+                        <View className="mt-3 flex-row gap-2.5">
+                          <Pressable
+                            disabled={confirmUsableMutation.isPending}
+                            onPress={() => confirmUsableMutation.mutate()}
+                            className="rounded-[12px] bg-secondary px-5 py-2.5 active:opacity-85"
+                          >
+                            <Text className="font-madefor-semibold text-[13px] text-white">
+                              {confirmUsableMutation.isPending ? 'Confirming...' : 'Confirm'}
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                ) : null}
+
+                {showUsableHandoverConfirm &&
+                (showUsableHandover || showHandover || showServicing || chatUnread > 0) ? (
+                  <View className="mx-4 h-[1px] bg-primary/10" />
+                ) : null}
+
                 {showUsableHandover && activeId !== undefined ? (
                   <View className="p-4">
                     <View className="flex-row items-start gap-3">

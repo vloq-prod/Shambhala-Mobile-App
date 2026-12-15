@@ -200,7 +200,8 @@ export default function HomeScreen() {
               className="h-12 w-12 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-70"
             >
               <Icon d={dashIcons.bell} color={colors.primary} size={22} />
-              {tracker.data?.can_give_servicing_feedback ||
+              {tracker.data?.needs_usable_handover_confirmation ||
+              tracker.data?.can_give_servicing_feedback ||
               tracker.data?.can_give_handover_feedback ||
               tracker.data?.can_give_usable_handover_feedback ? (
                 <View

@@ -13,6 +13,7 @@ import {
   MilestoneRow,
   ProductionDetailsView,
   ProjectTracker,
+  UsableHandoverDetailsView,
   SiteReadinessDetailsBody,
   UpdateBody,
 } from '@/components/project-tracker';
@@ -284,7 +285,9 @@ export function ProjectTrackerScreen({
                           ? '/project/production/[leadId]'
                           : stageKey === 'INSTALLATION'
                             ? '/project/installation/[leadId]'
-                            : '/project/client-approval/[leadId]';
+                            : stageKey === 'USABLE_HANDOVER'
+                        ? '/project/usable-handover/[leadId]'
+                        : '/project/client-approval/[leadId]';
               router.push({ pathname, params: { leadId: String(leadId) } });
             }}
           />
@@ -383,6 +386,28 @@ function StageDetailShell({
 }
 
 /** Dedicated Booking confirmation details screen. */
+export function UsableHandoverDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      navTitle="Usable handover"
+      onBack={onBack}
+      renderBody={(data) => (
+        <UsableHandoverDetailsView
+          leadId={data.project.lead_id}
+          usableHandover={data.usable_handover}
+        />
+      )}
+    />
+  );
+}
+
 export function ProductionDetailsScreen({
   leadId,
   onBack,

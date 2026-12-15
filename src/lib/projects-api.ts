@@ -215,7 +215,15 @@ export interface ProjectTrackerData {
   can_give_servicing_feedback?: boolean;
   handover_feedback?: HandoverFeedback | null;
   can_give_handover_feedback?: boolean;
-  usable_handover?: { completed_at: string } | null;
+  usable_handover?: {
+    completed?: boolean;
+    completed_at: string | null;
+    client_confirmed?: boolean;
+    client_confirmed_at?: string | null;
+    site_photos?: TrackerDocument[];
+    handover_documents?: TrackerDocument[];
+  } | null;
+  needs_usable_handover_confirmation?: boolean;
   usable_handover_feedback?: UsableHandoverFeedback | null;
   can_give_usable_handover_feedback?: boolean;
 }
@@ -280,8 +288,25 @@ export function useSubmitServicingFeedback(leadId: number | undefined) {
       );
       return data.servicing_feedback;
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker', leadId] });
+    onSuccess: (res) => {
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          needs_usable_handover_confirmation: false,
+          can_give_usable_handover_feedback:
+            !old.usable_handover_feedback && Boolean(old.usable_handover?.completed),
+          usable_handover: old.usable_handover
+            ? {
+                ...old.usable_handover,
+                client_confirmed: true,
+                client_confirmed_at:
+                  res.usable_handover_client_confirmed_at ?? new Date().toISOString(),
+              }
+            : old.usable_handover,
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
     },
   });
 }
@@ -296,8 +321,25 @@ export function useSubmitHandoverFeedback(leadId: number | undefined) {
       );
       return data.handover_feedback;
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker', leadId] });
+    onSuccess: (res) => {
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          needs_usable_handover_confirmation: false,
+          can_give_usable_handover_feedback:
+            !old.usable_handover_feedback && Boolean(old.usable_handover?.completed),
+          usable_handover: old.usable_handover
+            ? {
+                ...old.usable_handover,
+                client_confirmed: true,
+                client_confirmed_at:
+                  res.usable_handover_client_confirmed_at ?? new Date().toISOString(),
+              }
+            : old.usable_handover,
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
     },
   });
 }
@@ -312,8 +354,63 @@ export function useSubmitUsableHandoverFeedback(leadId: number | undefined) {
       );
       return data.usable_handover_feedback;
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker', leadId] });
+    onSuccess: (res) => {
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          needs_usable_handover_confirmation: false,
+          can_give_usable_handover_feedback:
+            !old.usable_handover_feedback && Boolean(old.usable_handover?.completed),
+          usable_handover: old.usable_handover
+            ? {
+                ...old.usable_handover,
+                client_confirmed: true,
+                client_confirmed_at:
+                  res.usable_handover_client_confirmed_at ?? new Date().toISOString(),
+              }
+            : old.usable_handover,
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
+    },
+  });
+}
+
+export function useConfirmUsableHandover(leadId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      console.log('[useConfirmUsableHandover] calling POST for leadId:', leadId);
+      const { data } = await apiClient.post<{
+        usable_handover_client_confirmed: boolean;
+        usable_handover_client_confirmed_at: string;
+      }>(`${PROJECTS_PATH}/${leadId}/usable-handover-confirm`);
+      console.log('[useConfirmUsableHandover] response:', data);
+      return data;
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          needs_usable_handover_confirmation: false,
+          can_give_usable_handover_feedback:
+            !old.usable_handover_feedback && Boolean(old.usable_handover?.completed),
+          usable_handover: old.usable_handover
+            ? {
+                ...old.usable_handover,
+                client_confirmed: true,
+                client_confirmed_at:
+                  res.usable_handover_client_confirmed_at ?? new Date().toISOString(),
+              }
+            : old.usable_handover,
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
+    },
+    onError: (err) => {
+      console.log('[useConfirmUsableHandover] error:', err);
     },
   });
 }
