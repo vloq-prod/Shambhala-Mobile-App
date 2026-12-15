@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useState, type PropsWithChildren } from 'react';
-import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
@@ -24,6 +24,7 @@ import {
   type TrackerFile,
   type TrackerStage,
   type TrackerUpdate,
+  useConfirmUsableHandover,
   useSubmitHandoverFeedback,
   useSubmitServicingFeedback,
   useSubmitUsableHandoverFeedback,
@@ -124,7 +125,7 @@ export function ProjectTracker({
   onOpenStage?: (
     
     stageKey: 'BOOKING' | 'FINAL_MEASUREMENT' | 'CLIENT_APPROVAL' | 'SITE_READINESS' | 'DISPATCH'
-   | 'PRODUCTION',
+   | 'PRODUCTION' | 'USABLE_HANDOVER',
   ) => void;
   onServicingLayout?: (y: number) => void;
   onHandoverLayout?: (y: number) => void;
@@ -157,7 +158,7 @@ export function ProjectTracker({
                   {
                     key: 'USABLE_HANDOVER',
                     name: 'Usable Handover',
-                    status: 'COMPLETED',
+                    status: data.usable_handover.completed ? 'COMPLETED' : 'IN_PROGRESS',
                     started_at: data.usable_handover.completed_at,
                     completed_at: data.usable_handover.completed_at,
                     original_expected_date: null,
@@ -184,7 +185,9 @@ export function ProjectTracker({
                         ? () => onOpenStage('DISPATCH')
                         : stage.key === 'PRODUCTION' && onOpenStage
                       ? () => onOpenStage('PRODUCTION')
-                      : undefined;
+                      : (stage.key as string) === 'USABLE_HANDOVER' && onOpenStage
+                        ? () => onOpenStage('USABLE_HANDOVER')
+                        : undefined;
 
             return (
               <Milestone
@@ -197,6 +200,12 @@ export function ProjectTracker({
             );
           })}
       </Card>
+
+      {data.needs_usable_handover_confirmation ? (
+        <View onLayout={(e) => onUsableHandoverLayout?.(e.nativeEvent.layout.y)}>
+          <UsableHandoverConfirmSection leadId={data.project.lead_id} />
+        </View>
+      ) : null}
 
       {data.usable_handover &&
       (data.can_give_usable_handover_feedback || data.usable_handover_feedback) ? (
@@ -264,6 +273,41 @@ function StarIcon({ filled, size = 36 }: { filled: boolean; size?: number }) {
         strokeLinejoin="round"
       />
     </Svg>
+  );
+}
+
+function UsableHandoverConfirmSection({ leadId }: { leadId: number }) {
+  const confirmMutation = useConfirmUsableHandover(leadId);
+  return (
+    <Card className="mt-4 border border-secondary/25 p-[18px]">
+      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+        Confirmation Needed · Usable Handover
+      </Text>
+      <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+        Confirm Usable Handover
+      </Text>
+      <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: muted }}>
+        Usable handover has been completed. Please confirm below so your project can move to Final Handover.
+      </Text>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        disabled={confirmMutation.isPending}
+        onPress={() => confirmMutation.mutate()}
+        className="mt-3.5 items-center rounded-[12px] bg-secondary py-3"
+      >
+        <Text className="font-madefor-semibold text-[14px] text-white">
+          {confirmMutation.isPending ? 'Confirming...' : 'Confirm'}
+        </Text>
+      </TouchableOpacity>
+      {confirmMutation.isError ? (
+        <Text className="mt-2 font-madefor text-[12px] text-[#DC2626]">
+          {(confirmMutation.error as { response?: { data?: { message?: string } }; message?: string })
+            ?.response?.data?.message ||
+            (confirmMutation.error as Error)?.message ||
+            'Failed to confirm. Please try again.'}
+        </Text>
+      ) : null}
+    </Card>
   );
 }
 
@@ -650,6 +694,57 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
         </Pressable>
       </View>
     </Card>
+  );
+}
+
+export function UsableHandoverDetailsView({
+  leadId,
+  usableHandover,
+}: {
+  leadId?: number;
+  usableHandover: ProjectTrackerData['usable_handover'];
+}) {
+  const sitePhotos = usableHandover?.site_photos ?? [];
+  const handoverDocs = usableHandover?.handover_documents ?? [];
+
+  return (
+    <View>
+      <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+        Site photos and handover documents.
+      </Text>
+
+      {usableHandover?.completed && !usableHandover?.client_confirmed && leadId !== undefined ? (
+        <UsableHandoverConfirmSection leadId={leadId} />
+      ) : usableHandover?.client_confirmed ? (
+        <Card className="mt-4 border border-[#15803D]/25 bg-[#F0FDF4] p-4">
+          <Text className="font-sora-semibold text-[14px] text-[#15803D]">
+            Usable Handover Confirmed
+          </Text>
+        </Card>
+      ) : null}
+
+      <SectionHeading>Site Photos</SectionHeading>
+      <Card className="p-[18px]">
+        {sitePhotos.length ? (
+          sitePhotos.map((doc) => <DocumentRow key={doc.id} document={doc} />)
+        ) : (
+          <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+            No site photos uploaded yet.
+          </Text>
+        )}
+      </Card>
+
+      <SectionHeading>Handover Documents</SectionHeading>
+      <Card className="p-[18px]">
+        {handoverDocs.length ? (
+          handoverDocs.map((doc) => <DocumentRow key={doc.id} document={doc} />)
+        ) : (
+          <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+            No handover documents uploaded yet.
+          </Text>
+        )}
+      </Card>
+    </View>
   );
 }
 
