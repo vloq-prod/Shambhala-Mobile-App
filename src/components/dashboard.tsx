@@ -290,8 +290,8 @@ export function DashboardHero({ data }: { data: DashboardData }) {
         </View>
       </View>
 
-      {/* ERD sits at the top of the dashboard once the project is in Production. */}
-      {data.erd ? (
+      {/* Actual ready date sits at the top of the dashboard once production is ready. */}
+      {data.actual_ready_date ? (
         <View className="mt-5 flex-row items-center gap-3 rounded-[18px] bg-white/10 px-4 py-3.5">
           <View
             className="h-10 w-10 items-center justify-center rounded-full"
@@ -300,12 +300,14 @@ export function DashboardHero({ data }: { data: DashboardData }) {
             <Icon d={dashIcons.truck} color="#FFFFFF" size={19} />
           </View>
           <View className="flex-1">
-            <Text className="font-madefor text-[12px] text-white/70">Estimated ready date</Text>
+            <Text className="font-madefor text-[12px] text-white/70">Actual ready date</Text>
             <Text className="mt-0.5 font-sora-semibold text-[16px] text-white">
-              {formatDay(data.erd)}
+              {formatDay(data.actual_ready_date)}
             </Text>
           </View>
-          <Text className="font-madefor-medium text-[12px] text-white/70">{inDays(data.erd)}</Text>
+          <Text className="font-madefor-medium text-[12px] text-white/70">
+            {inDays(data.actual_ready_date)}
+          </Text>
         </View>
       ) : null}
     </View>

@@ -138,6 +138,7 @@ export const dashboardMock: Record<PreviewScenario, DashboardData> = {
     },
     next: { key: 'DISPATCH', name: 'Dispatch', status: 'PENDING', expected_date: '2026-12-22' },
     erd: '2026-12-18',
+    actual_ready_date: '2026-12-18',
     prepare: {
       title: 'Prepare your site for delivery',
       points: [

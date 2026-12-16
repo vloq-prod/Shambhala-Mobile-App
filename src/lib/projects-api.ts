@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 
 import { apiClient } from '@/lib/apiClient';
 import { IS_DEMO } from '@/lib/demo';
@@ -65,6 +66,106 @@ export interface ClientApprovalSummary {
   quote_documents: TrackerDocument[];
 }
 
+export interface DesignSelectionGroup {
+  /** Chosen finishes / types, e.g. "BWP Ply" or "Laminate · Matte". */
+  options: string[];
+  remark: string | null;
+  /** Flagged in the open change request and not updated yet. */
+  changes_required?: boolean;
+  /** Updated after the client asked for changes. */
+  revised?: boolean;
+}
+
+export interface InstanceDesignSelections {
+  id: number | null;
+  title: string;
+  carcass: DesignSelectionGroup | null;
+  shutter: DesignSelectionGroup | null;
+  hardware: DesignSelectionGroup | null;
+}
+
+export type DesignReviewItemType = 'PRESENTATION' | 'CARCASS' | 'SHUTTER' | 'HANDLES';
+
+export interface DesignReviewItem {
+  type: DesignReviewItemType;
+  label: string;
+  instance_id: number | null;
+  instance_title: string | null;
+  revised: boolean;
+}
+
+/** NOT_READY / READY_TO_REQUEST: team still preparing · PENDING: awaiting the client · CHANGES_REQUIRED · APPROVED. */
+export type DesignReviewStatus =
+  | 'NOT_READY'
+  | 'READY_TO_REQUEST'
+  | 'PENDING'
+  | 'CHANGES_REQUIRED'
+  | 'APPROVED';
+
+export interface DesignReviewSummary {
+  status: DesignReviewStatus;
+  can_decide: boolean;
+  round: number;
+  change_request: {
+    remark: string | null;
+    created_at: string;
+    resent_at: string | null;
+    items: DesignReviewItem[];
+  } | null;
+  approval: { remark: string | null; created_at: string; by_team: boolean } | null;
+}
+
+export type ClientDocsDocument = TrackerDocument & { revised?: boolean };
+
+/** Merged "Client Docs & Approval" stage: lead-level presentation + per-instance selections. */
+export interface ClientDocsSummary {
+  approved: boolean;
+  stage_reached_at: string | null;
+  presentation_documents: ClientDocsDocument[];
+  presentation_changes_required?: boolean;
+  instances: InstanceDesignSelections[];
+  review?: DesignReviewSummary | null;
+}
+
+export type DesignReviewPayload =
+  | { decision: 'APPROVED'; remark?: string }
+  | {
+      decision: 'CHANGES_REQUIRED';
+      remark: string;
+      items: { type: DesignReviewItemType; instance_id: number | null }[];
+    };
+
+/** Client approves the designs or asks for changes; refreshes the tracker afterwards. */
+export function useSubmitDesignReview(leadId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: DesignReviewPayload) => {
+      const { data } = await apiClient.post<{ client_docs: ClientDocsSummary | null }>(
+        `${PROJECTS_PATH}/${leadId}/design-review`,
+        payload,
+      );
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) =>
+        old ? { ...old, client_docs: data.client_docs } : old,
+      );
+      queryClient.invalidateQueries({ queryKey: ['client-project-tracker', leadId] });
+      queryClient.invalidateQueries({ queryKey: ['client-project-updates', leadId] });
+    },
+  });
+}
+
+/** Readable message for a failed review submission. */
+export function designReviewError(error: unknown) {
+  if (isAxiosError(error)) {
+    const message = error.response?.data?.message;
+    if (typeof message === 'string' && message) return message;
+    if (!error.response) return 'No connection. Check your internet and try again.';
+  }
+  return 'Something went wrong. Please try again.';
+}
+
 export interface SiteReadinessItem {
   key: string;
   label: string;
@@ -94,6 +195,33 @@ export interface DispatchSummary {
   dispatch_remark: string | null;
   documents: TrackerDocument[];
   pending_materials: PendingMaterialItem[];
+}
+
+export interface InstallationInstaller {
+  id: number;
+  name: string;
+  contact_number: string | null;
+  assigned_date: string;
+}
+
+export interface InstallationDayUpdate {
+  id: number;
+  update_date: string;
+  remark: string | null;
+  created_by: string | null;
+  documents: TrackerDocument[];
+}
+
+export interface InstallationSummary {
+  actual_start_date: string | null;
+  expected_end_date: string | null;
+  actual_completion_date: string | null;
+  carcass_completed?: boolean;
+  carcass_completed_at?: string | null;
+  shutter_completed?: boolean;
+  shutter_completed_at?: string | null;
+  installers: InstallationInstaller[];
+  day_wise_updates: InstallationDayUpdate[];
 }
 
 export type StageKey =
@@ -179,9 +307,12 @@ export interface ProjectTrackerData {
   booking: BookingConfirmation | null;
   final_measurement?: FinalMeasurementSummary | null;
   client_approval?: ClientApprovalSummary | null;
+  /** Present only for vendors running Client Docs & Approval as one stage. */
+  client_docs?: ClientDocsSummary | null;
   site_readiness?: SiteReadinessSummary | null;
   dispatch?: DispatchSummary | null;
   production?: ProductionSummary | null;
+  installation?: InstallationSummary | null;
   latest_update: TrackerUpdate | null;
   servicing_feedback?: ServicingFeedback | null;
   can_give_servicing_feedback?: boolean;

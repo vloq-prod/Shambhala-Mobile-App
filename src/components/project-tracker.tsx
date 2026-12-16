@@ -1,5 +1,6 @@
 import { format, parseISO } from 'date-fns';
 import * as Haptics from 'expo-haptics';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useState, type PropsWithChildren } from 'react';
@@ -8,14 +9,25 @@ import Svg, { Path } from 'react-native-svg';
 
 import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
 import { UniversalImageViewer } from '@/components/file-viewer/UniversalImageViewer';
+import {
+  ChangeRequestCard,
+  reviewHeadline,
+  ReviewActions,
+  ReviewTag,
+  type ReviewTagTone,
+} from '@/components/design-review';
 import { BrandMark, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import {
   type BookingConfirmation,
   type ClientApprovalSummary,
+  type ClientDocsSummary,
+  type DesignSelectionGroup,
+  type InstanceDesignSelections,
   type CurrentStage,
   type DispatchSummary,
   type FinalMeasurementSummary,
+  type InstallationSummary,
   type ProductionSummary,
   type ProjectTrackerData,
   type SiteReadinessSummary,
@@ -123,9 +135,14 @@ export function ProjectTracker({
   data: ProjectTrackerData;
   onOpenUpdates: () => void;
   onOpenStage?: (
-    
-    stageKey: 'BOOKING' | 'FINAL_MEASUREMENT' | 'CLIENT_APPROVAL' | 'SITE_READINESS' | 'DISPATCH'
-   | 'PRODUCTION' | 'USABLE_HANDOVER',
+    stageKey:
+      | 'BOOKING'
+      | 'FINAL_MEASUREMENT'
+      | 'CLIENT_APPROVAL'
+      | 'SITE_READINESS'
+      | 'DISPATCH'
+      | 'PRODUCTION'
+      | 'INSTALLATION' | 'USABLE_HANDOVER',
   ) => void;
   onServicingLayout?: (y: number) => void;
   onHandoverLayout?: (y: number) => void;
@@ -177,15 +194,19 @@ export function ProjectTracker({
                 ? () => onOpenStage('BOOKING')
                 : stage.key === 'FINAL_MEASUREMENT' && data.final_measurement && onOpenStage
                   ? () => onOpenStage('FINAL_MEASUREMENT')
-                  : stage.key === 'CLIENT_APPROVAL' && data.client_approval && onOpenStage
+                  : stage.key === 'CLIENT_APPROVAL' &&
+                      (data.client_docs || data.client_approval) &&
+                      onOpenStage
                     ? () => onOpenStage('CLIENT_APPROVAL')
                     : stage.key === 'SITE_READINESS' && data.site_readiness && onOpenStage
                       ? () => onOpenStage('SITE_READINESS')
                       : stage.key === 'DISPATCH' && data.dispatch && onOpenStage
                         ? () => onOpenStage('DISPATCH')
                         : stage.key === 'PRODUCTION' && onOpenStage
-                      ? () => onOpenStage('PRODUCTION')
-                      : (stage.key as string) === 'USABLE_HANDOVER' && onOpenStage
+                          ? () => onOpenStage('PRODUCTION')
+                          : stage.key === 'INSTALLATION' && data.installation && onOpenStage
+                            ? () => onOpenStage('INSTALLATION')
+                            : (stage.key as string) === 'USABLE_HANDOVER' && onOpenStage
                         ? () => onOpenStage('USABLE_HANDOVER')
                         : undefined;
 
@@ -1620,6 +1641,191 @@ export function ClientApprovalDetailsBody({
   );
 }
 
+const SELECTION_ICONS = {
+  carcass: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+  shutter: 'M4 3h16v18H4zM12 3v18M9 12h.01M15 12h.01',
+  hardware: 'M8 7h8a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H8M8 7v10M5 9v6',
+  presentation: 'M3 4h18M5 4v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V4M12 16v4M8 20h8M9 11l2-2 2 2 3-3',
+  remark: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+} as const;
+
+const SELECTION_ROWS: {
+  key: 'carcass' | 'shutter' | 'hardware';
+  label: string;
+  tint: string;
+  bg: string;
+}[] = [
+  { key: 'carcass', label: 'Carcass', tint: '#8A5A3B', bg: '#F4ECE6' },
+  { key: 'shutter', label: 'Shutter', tint: '#1E4E8C', bg: '#E6EEF9' },
+  { key: 'hardware', label: 'Hardware', tint: '#3B6E4C', bg: '#E5F2E8' },
+];
+
+/** Merged "Client Docs & Approval" stage: presentation files, then each unit's selections. */
+export function ClientDocsDetailsBody({
+  docs,
+  project,
+}: {
+  docs: ClientDocsSummary;
+  project: ProjectTrackerData['project'];
+}) {
+  const reachedDay = docs.stage_reached_at ? formatDay(docs.stage_reached_at) : null;
+  const multiple = docs.instances.length > 1;
+  const headline = reviewHeadline(docs.review, docs.approved);
+  const approvedDay = docs.review?.approval ? formatDay(docs.review.approval.created_at) : null;
+
+  return (
+    <View className="gap-1">
+      <View className="items-center px-2 pt-2">
+        <View
+          className="mb-4 h-14 w-14 items-center justify-center rounded-full"
+          style={{ backgroundColor: headline.bg }}
+        >
+          <Icon d={headline.icon} color={headline.tint} size={22} />
+        </View>
+        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+          {headline.title}
+          <Text className="text-secondary">.</Text>
+        </Text>
+        <Text className="mt-1.5 text-center font-madefor text-[14px] leading-[20px]" style={{ color: muted }}>
+          {headline.text}
+        </Text>
+
+        <View className="mt-4 items-center">
+          <View className="flex-row items-center gap-2">
+            <Icon d={icons.armchair} color={colors.secondary} size={16} />
+            <Text numberOfLines={1} className="font-sora-semibold text-[16px] text-primary">
+              {project.name}
+            </Text>
+          </View>
+          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+            {[
+              project.lead_code,
+              approvedDay ? `Approved ${approvedDay}` : reachedDay ? `Started ${reachedDay}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        </View>
+      </View>
+
+      {docs.review ? <ChangeRequestCard review={docs.review} /> : null}
+
+      <View className="mb-3.5 mt-8 flex-row items-center justify-between px-1">
+        <Text
+          accessibilityRole="header"
+          className="font-madefor-medium text-[12px] uppercase tracking-[1px]"
+          style={{ color: muted }}
+        >
+          Presentation file
+        </Text>
+        {docs.presentation_changes_required ? <ReviewTag tone="changes" /> : null}
+      </View>
+      {docs.presentation_documents.length > 0 ? (
+        <View className="gap-2.5">
+          {docs.presentation_documents.map((doc) => (
+            <DocumentRow key={doc.id} document={doc} tag={doc.revised ? 'revised' : undefined} />
+          ))}
+        </View>
+      ) : (
+        <EmptyNote
+          icon={SELECTION_ICONS.presentation}
+          text="Your presentation will appear here once your designer shares it."
+        />
+      )}
+
+      <ReviewActions leadId={project.lead_id} docs={docs} />
+
+      <SectionHeading>{multiple ? `Design selections · ${docs.instances.length} units` : 'Design selections'}</SectionHeading>
+      {docs.instances.length > 0 ? (
+        <View className="gap-3.5">
+          {docs.instances.map((instance, index) => (
+            <InstanceSelectionCard
+              key={instance.id ?? `lead-${index}`}
+              instance={instance}
+              index={index}
+              showTitle={multiple}
+            />
+          ))}
+        </View>
+      ) : (
+        <EmptyNote
+          icon={SELECTION_ICONS.carcass}
+          text="Carcass, shutter and hardware selections will appear here once confirmed."
+        />
+      )}
+    </View>
+  );
+}
+
+function EmptyNote({ icon, text }: { icon: string; text: string }) {
+  return (
+    <View className="flex-row items-center gap-3 rounded-[20px] border border-dashed border-primary/15 bg-white/70 px-4 py-4">
+      <View className="h-9 w-9 items-center justify-center rounded-full" style={{ backgroundColor: canvas }}>
+        <Icon d={icon} color={muted} size={16} />
+      </View>
+      <Text className="flex-1 font-madefor text-[13px] leading-[19px]" style={{ color: muted }}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+function InstanceSelectionCard({
+  instance,
+  index,
+  showTitle,
+}: {
+  instance: InstanceDesignSelections;
+  index: number;
+  showTitle: boolean;
+}) {
+  const filled = SELECTION_ROWS.filter((row) => instance[row.key]?.options.length).length;
+  const complete = filled === SELECTION_ROWS.length;
+
+  return (
+    <View className="overflow-hidden rounded-[22px] border border-primary/10 bg-white" style={cardShadow}>
+      {showTitle ? (
+        <View className="flex-row items-center gap-3 border-b border-primary/5 px-4 py-3.5">
+          <View
+            className="h-8 w-8 items-center justify-center rounded-full"
+            style={{ backgroundColor: colors.primary }}
+          >
+            <Text className="font-sora-semibold text-[12px] text-white">{index + 1}</Text>
+          </View>
+          <Text numberOfLines={1} className="flex-1 font-sora-semibold text-[15px] text-primary">
+            {instance.title}
+          </Text>
+          <View
+            className="rounded-full px-2.5 py-1"
+            style={{ backgroundColor: complete ? '#E5F2E8' : '#FEF3C7' }}
+          >
+            <Text
+              className="font-madefor-semibold text-[11px]"
+              style={{ color: complete ? '#3B6E4C' : '#B45309' }}
+            >
+              {complete ? 'Finalised' : `${filled}/${SELECTION_ROWS.length} selected`}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
+      <View className="px-4 py-1">
+        {SELECTION_ROWS.map((row, rowIndex) => (
+          <SelectionRow
+            key={row.key}
+            label={row.label}
+            tint={row.tint}
+            bg={row.bg}
+            icon={SELECTION_ICONS[row.key]}
+            group={instance[row.key]}
+            last={rowIndex === SELECTION_ROWS.length - 1}
+          />
+        ))}
+        </View>
+      </View>
+    );
+  }
+
 export function SiteReadinessDetailsBody({
   readiness,
   project,
@@ -1763,6 +1969,70 @@ export function SiteReadinessDetailsBody({
     </View>
   );
 }
+
+function SelectionRow({
+  label,
+  tint,
+  bg,
+  icon,
+  group,
+  last,
+}: {
+  label: string;
+  tint: string;
+  bg: string;
+  icon: string;
+  group: DesignSelectionGroup | null;
+  last: boolean;
+}) {
+  const options = group?.options ?? [];
+
+  return (
+    <View className={`flex-row gap-3 py-3.5 ${last ? '' : 'border-b border-primary/5'}`}>
+      <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: bg }}>
+        <Icon d={icon} color={tint} size={17} />
+      </View>
+      <View className="flex-1">
+        <View className="flex-row items-center justify-between gap-2">
+          <Text
+            className="font-madefor-medium text-[11px] uppercase tracking-[0.8px]"
+            style={{ color: muted }}
+          >
+            {label}
+          </Text>
+          {group?.changes_required ? (
+            <ReviewTag tone="changes" />
+          ) : group?.revised ? (
+            <ReviewTag tone="revised" />
+          ) : null}
+        </View>
+        {options.length > 0 ? (
+          <View className="mt-1.5 flex-row flex-wrap gap-1.5">
+            {options.map((option) => (
+              <View key={option} className="rounded-full px-2.5 py-1" style={{ backgroundColor: canvas }}>
+                <Text className="font-madefor-semibold text-[12.5px] text-primary">{option}</Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text className="mt-1 font-madefor text-[13px] italic" style={{ color: '#A8988F' }}>
+            To be confirmed
+          </Text>
+        )}
+        {group?.remark ? (
+          <View className="mt-2 flex-row gap-2 rounded-xl px-3 py-2.5" style={{ backgroundColor: '#FBF8F5' }}>
+            <View className="pt-0.5">
+              <Icon d={SELECTION_ICONS.remark} color={muted} size={13} />
+            </View>
+            <Text className="flex-1 font-madefor text-[12.5px] leading-[18px]" style={{ color: body }}>
+              {group.remark}
+            </Text>
+          </View>
+        ) : null}
+        </View>
+      </View>
+    );
+  }
 
 export function DispatchDetailsBody({
   dispatch,
@@ -1921,7 +2191,7 @@ const DOC_ACTION_ICONS = {
   pdfDoc: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4',
 } as const;
 
-function DocumentRow({ document }: { document: TrackerDocument }) {
+function DocumentRow({ document, tag }: { document: TrackerDocument; tag?: ReviewTagTone }) {
   const [open, setOpen] = useState(false);
   const isImage = document.kind === 'image';
 
@@ -1938,9 +2208,12 @@ function DocumentRow({ document }: { document: TrackerDocument }) {
           <Text numberOfLines={1} className="font-madefor-medium text-[13px] text-primary">
             {document.name}
           </Text>
-          <Text className="mt-0.5 font-madefor text-[11px]" style={{ color: muted }}>
-            {`${kindLabels[document.kind]} · ${formatDay(document.uploaded_at)}`}
-          </Text>
+          <View className="mt-0.5 flex-row items-center gap-2">
+            <Text className="font-madefor text-[11px]" style={{ color: muted }}>
+              {`${kindLabels[document.kind]} · ${formatDay(document.uploaded_at)}`}
+            </Text>
+            {tag ? <ReviewTag tone={tag} /> : null}
+          </View>
         </View>
         <View
           className="h-9 w-9 items-center justify-center rounded-full"
@@ -1962,7 +2235,12 @@ function DocumentRow({ document }: { document: TrackerDocument }) {
           file={{
             name: document.name,
             url: document.url,
-            mimeType: document.kind === 'pdf' ? 'application/pdf' : undefined,
+            mimeType:
+              document.kind === 'pdf'
+                ? 'application/pdf'
+                : document.kind === 'video'
+                  ? 'video/mp4'
+                  : undefined,
           }}
           allowDownload={false}
           onClose={() => setOpen(false)}
@@ -2098,7 +2376,7 @@ export function UpdateBody({
               more={index === shown.length - 1 && extra > 0 ? extra : 0}
               onPress={() => {
                 if (file.media_type === 'VIDEO') {
-                  openLink(file.url);
+                  setActiveDoc(file);
                 } else {
                   const idx = photos.findIndex((p) => p.id === file.id);
                   setPhotoIndex(idx >= 0 ? idx : 0);
@@ -2181,5 +2459,478 @@ function MediaTile({
         </View>
       ) : null}
     </Pressable>
+  );
+}
+
+export function InstallationDetailsBody({
+  installation,
+  project,
+}: {
+  installation: InstallationSummary;
+  project: ProjectTrackerData['project'];
+}) {
+  const expectedDay = installation.expected_end_date
+    ? formatDay(installation.expected_end_date)
+    : null;
+  const startDay = installation.actual_start_date
+    ? formatDay(installation.actual_start_date)
+    : null;
+  const completedDay = installation.actual_completion_date
+    ? formatDay(installation.actual_completion_date)
+    : null;
+
+  const updates = installation.day_wise_updates;
+  const [expandedIds, setExpandedIds] = useState<number[]>(() =>
+    updates.length > 0 ? [updates[0].id] : [],
+  );
+
+  const toggleDay = (id: number) => {
+    setExpandedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+  const allExpanded = updates.length > 0 && expandedIds.length === updates.length;
+  const toggleAllDays = () => {
+    setExpandedIds(allExpanded ? [] : updates.map((u) => u.id));
+  };
+
+  return (
+    <View className="gap-5">
+      <View className="items-center px-2 pt-2">
+        <View
+          className="mb-3.5 h-14 w-14 items-center justify-center rounded-full"
+          style={{ backgroundColor: completedDay ? '#E5F2E8' : '#FEF3C7' }}
+        >
+          <Icon
+            d={completedDay ? trackerIcons.check : trackerIcons.clock}
+            color={completedDay ? '#3B6E4C' : '#B45309'}
+            size={22}
+          />
+        </View>
+        <Text className="text-center font-sora-semibold text-[25px] tracking-[-0.7px] text-primary">
+          {expectedDay ? `Expected · ${expectedDay}` : 'Installation details'}
+          <Text className="text-secondary">.</Text>
+        </Text>
+        <Text className="mt-1 text-center font-madefor text-[14px]" style={{ color: muted }}>
+          {project.name} · {project.lead_code}
+        </Text>
+      </View>
+
+      <Card className="p-4">
+        <View className="flex-row gap-2.5">
+          <View className="flex-1 rounded-2xl bg-primary/5 px-3 py-2.5">
+            <Text className="font-madefor text-[11px] uppercase tracking-[0.5px]" style={{ color: muted }}>
+              Expected date
+            </Text>
+            <Text className="mt-1 font-sora-semibold text-[14px] text-primary">
+              {expectedDay ?? 'TBA'}
+            </Text>
+          </View>
+          <View className="flex-1 rounded-2xl bg-primary/5 px-3 py-2.5">
+            <Text className="font-madefor text-[11px] uppercase tracking-[0.5px]" style={{ color: muted }}>
+              {completedDay ? 'Completed' : 'Started'}
+            </Text>
+            <Text className="mt-1 font-sora-semibold text-[14px] text-primary">
+              {completedDay ?? startDay ?? 'Pending'}
+            </Text>
+          </View>
+        </View>
+      </Card>
+
+      <View>
+        <SectionHeading>Installation completion</SectionHeading>
+        <Card className="overflow-hidden">
+          {[
+            {
+              label: 'Carcass installation',
+              done: Boolean(installation.carcass_completed),
+              date: installation.carcass_completed_at
+                ? formatDay(installation.carcass_completed_at)
+                : null,
+            },
+            {
+              label: 'Shutter installation',
+              done: Boolean(installation.shutter_completed),
+              date: installation.shutter_completed_at
+                ? formatDay(installation.shutter_completed_at)
+                : null,
+            },
+          ].map((step, idx, arr) => (
+            <View
+              key={step.label}
+              className={`flex-row items-center justify-between gap-3 px-4 py-3.5 ${
+                idx < arr.length - 1 ? 'border-b border-primary/10' : ''
+              }`}
+            >
+              <View className="flex-row flex-1 items-center gap-3">
+                <View
+                  className="h-8 w-8 items-center justify-center rounded-full"
+                  style={{
+                    backgroundColor: step.done ? '#E5F2E8' : 'rgba(73,54,48,0.08)',
+                  }}
+                >
+                  <Icon
+                    d={step.done ? trackerIcons.check : trackerIcons.clock}
+                    color={step.done ? '#3B6E4C' : 'rgba(73,54,48,0.55)'}
+                    size={15}
+                  />
+                </View>
+                <View className="flex-1">
+                  <Text className="font-madefor-medium text-[14px] text-primary">
+                    {step.label}
+                  </Text>
+                  {step.done && step.date ? (
+                    <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+                      {step.date}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+              <View
+                className="rounded-full px-3 py-1"
+                style={{
+                  backgroundColor: step.done ? '#E5F2E8' : 'rgba(73,54,48,0.08)',
+                }}
+              >
+                <Text
+                  className="font-madefor-semibold text-[12px]"
+                  style={{ color: step.done ? '#3B6E4C' : 'rgba(73,54,48,0.65)' }}
+                >
+                  {step.done ? 'Completed' : 'Pending'}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </Card>
+      </View>
+
+      <View>
+        <View className="mb-3.5 mt-4 flex-row items-center justify-between px-1">
+          <View className="flex-row items-center gap-2">
+            <Text
+              accessibilityRole="header"
+              className="font-madefor-medium text-[12px] uppercase tracking-[1px]"
+              style={{ color: muted }}
+            >
+              Day-wise installation
+            </Text>
+            {updates.length > 0 ? (
+              <View className="rounded-full bg-primary/10 px-2.5 py-0.5">
+                <Text className="font-madefor-semibold text-[11px] text-primary">
+                  {updates.length} {updates.length === 1 ? 'day' : 'days'}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          {updates.length >= 2 ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={toggleAllDays}
+              className="rounded-full border border-secondary/25 bg-secondary/10 px-3 py-1 active:opacity-70"
+            >
+              <Text className="font-madefor-semibold text-[11px] text-secondary">
+                {allExpanded ? 'Collapse all' : 'Expand all'}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {updates.length === 0 ? (
+          <Card className="p-5">
+            <Text className="font-madefor text-[14px]" style={{ color: muted }}>
+              No day-wise updates added yet.
+            </Text>
+          </Card>
+        ) : (
+          <View>
+            {updates.map((update, idx) => {
+              const isOpen = expandedIds.includes(update.id);
+              const isLast = idx === updates.length - 1;
+              const isLatest = idx === 0;
+              const dayNumber = updates.length - idx;
+              const photos = update.documents.filter((d) => d.kind === 'image');
+              const videos = update.documents.filter((d) => d.kind === 'video');
+              const others = update.documents.filter(
+                (d) => d.kind !== 'image' && d.kind !== 'video',
+              );
+              const mediaPreview = update.documents.filter(
+                (d) => d.kind === 'image' || d.kind === 'video',
+              );
+
+              return (
+                <View key={update.id} className="flex-row gap-3">
+                  {/* Left timeline rail */}
+                  <View className="items-center" style={{ width: 34 }}>
+                    <View
+                      className="mt-3.5 h-[34px] w-[34px] items-center justify-center rounded-full"
+                      style={{
+                        backgroundColor: isOpen
+                          ? colors.secondary
+                          : isLatest
+                            ? 'rgba(226,114,91,0.18)'
+                            : '#FFFFFF',
+                        borderWidth: isOpen ? 0 : 1,
+                        borderColor: isLatest ? 'rgba(226,114,91,0.35)' : 'rgba(73,54,48,0.12)',
+                      }}
+                    >
+                      <Text
+                        className="font-sora-semibold text-[11px]"
+                        style={{ color: isOpen ? '#FFFFFF' : colors.secondary }}
+                      >
+                        D{dayNumber}
+                      </Text>
+                    </View>
+                    {!isLast ? (
+                      <View
+                        className="my-1 w-[2px] flex-1 rounded-full"
+                        style={{ backgroundColor: 'rgba(73,54,48,0.1)' }}
+                      />
+                    ) : null}
+                  </View>
+
+                  {/* Right day card */}
+                  <View
+                    style={[
+                      isOpen ? cardShadow : undefined,
+                      {
+                        borderColor: isOpen
+                          ? 'rgba(226,114,91,0.32)'
+                          : 'rgba(73,54,48,0.1)',
+                      },
+                    ]}
+                    className={`flex-1 rounded-[20px] border bg-white ${!isLast ? 'mb-3' : ''}`}
+                  >
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: isOpen }}
+                      onPress={() => toggleDay(update.id)}
+                      className="flex-row items-start gap-3 px-4 py-3.5 active:opacity-75"
+                    >
+                      <View className="flex-1">
+                        <View className="flex-row flex-wrap items-center gap-1.5">
+                          <Text className="font-sora-semibold text-[15px] text-primary">
+                            {formatDay(update.update_date)}
+                          </Text>
+                          {isLatest ? (
+                            <View className="rounded-full bg-secondary/15 px-2 py-0.5">
+                              <Text className="font-madefor-semibold text-[10px] uppercase tracking-[0.4px] text-secondary">
+                                Latest
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
+
+                        <View className="mt-1 flex-row flex-wrap items-center gap-2">
+                          {update.created_by ? (
+                            <Text className="font-madefor text-[11px]" style={{ color: muted }}>
+                              By {update.created_by}
+                            </Text>
+                          ) : null}
+                          {photos.length > 0 ? (
+                            <View className="rounded-full bg-primary/5 px-2 py-0.5">
+                              <Text
+                                className="font-madefor-medium text-[10px]"
+                                style={{ color: muted }}
+                              >
+                                {photos.length} {photos.length === 1 ? 'photo' : 'photos'}
+                              </Text>
+                            </View>
+                          ) : null}
+                          {videos.length > 0 ? (
+                            <View className="rounded-full bg-primary/5 px-2 py-0.5">
+                              <Text
+                                className="font-madefor-medium text-[10px]"
+                                style={{ color: muted }}
+                              >
+                                {videos.length} {videos.length === 1 ? 'video' : 'videos'}
+                              </Text>
+                            </View>
+                          ) : null}
+                          {others.length > 0 ? (
+                            <View className="rounded-full bg-primary/5 px-2 py-0.5">
+                              <Text
+                                className="font-madefor-medium text-[10px]"
+                                style={{ color: muted }}
+                              >
+                                {others.length} {others.length === 1 ? 'doc' : 'docs'}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
+
+                        {!isOpen && update.remark ? (
+                          <Text
+                            numberOfLines={1}
+                            className="mt-1.5 font-madefor text-[12px]"
+                            style={{ color: body }}
+                          >
+                            {update.remark}
+                          </Text>
+                        ) : null}
+
+                        {!isOpen && mediaPreview.length > 0 ? (
+                          <View className="mt-2 flex-row items-center gap-1.5">
+                            {mediaPreview.slice(0, 4).map((m) => (
+                              <View
+                                key={m.id}
+                                className="h-7 w-7 items-center justify-center overflow-hidden rounded-lg border border-primary/10"
+                                style={{
+                                  backgroundColor: m.kind === 'video' ? '#1E1815' : '#EDE6E1',
+                                }}
+                              >
+                                {m.kind === 'video' ? (
+                                  <Icon d={trackerIcons.play} color="#FFFFFF" size={10} />
+                                ) : (
+                                  <Image
+                                    source={{ uri: m.url }}
+                                    contentFit="cover"
+                                    style={{ width: '100%', height: '100%' }}
+                                  />
+                                )}
+                              </View>
+                            ))}
+                            {mediaPreview.length > 4 ? (
+                              <View className="h-7 items-center justify-center rounded-lg bg-primary/5 px-2">
+                                <Text className="font-madefor-semibold text-[10px] text-primary">
+                                  +{mediaPreview.length - 4}
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
+                        ) : null}
+                      </View>
+
+                      <View
+                        className="mt-0.5 h-7 w-7 items-center justify-center rounded-full bg-primary/5"
+                        style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}
+                      >
+                        <Icon
+                          d="m6 9 6 6 6-6"
+                          color="rgba(73,54,48,0.65)"
+                          size={15}
+                        />
+                      </View>
+                    </Pressable>
+
+                    {isOpen ? (
+                      <View className="border-t border-primary/10 px-4 pb-4 pt-3">
+                        {update.remark ? (
+                          <View className="rounded-2xl bg-primary/[0.035] px-3.5 py-3">
+                            <Text className="font-madefor text-[14px] leading-5 text-primary">
+                              {update.remark}
+                            </Text>
+                          </View>
+                        ) : (
+                          <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+                            No remarks for this day.
+                          </Text>
+                        )}
+                        {update.documents.length > 0 ? (
+                          <DayMediaGallery documents={update.documents} />
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function DayMediaGallery({ documents }: { documents: TrackerDocument[] }) {
+  const [photoIndex, setPhotoIndex] = useState<number | null>(null);
+  const [activeVideo, setActiveVideo] = useState<TrackerDocument | null>(null);
+
+  const media = documents.filter((d) => d.kind === 'image' || d.kind === 'video');
+  const photos = media.filter((d) => d.kind === 'image');
+  const otherDocs = documents.filter((d) => d.kind !== 'image' && d.kind !== 'video');
+
+  const rows: TrackerDocument[][] = [];
+  for (let i = 0; i < media.length; i += 4) {
+    rows.push(media.slice(i, i + 4));
+  }
+
+  return (
+    <View className="mt-3 gap-2.5">
+      {rows.length > 0 ? (
+        <View className="gap-2">
+          {rows.map((row, rowIdx) => (
+            <View key={rowIdx} className="flex-row gap-2">
+              {row.map((item) => {
+                const isVideo = item.kind === 'video';
+                return (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="imagebutton"
+                    accessibilityLabel={`${isVideo ? 'Play video' : 'Open photo'} ${item.name}`}
+                    onPress={() => {
+                      if (isVideo) {
+                        setActiveVideo(item);
+                      } else {
+                        const idx = photos.findIndex((p) => p.id === item.id);
+                        setPhotoIndex(idx >= 0 ? idx : 0);
+                      }
+                    }}
+                    className="flex-1 items-center justify-center overflow-hidden rounded-xl border border-primary/10 active:opacity-80"
+                    style={{ aspectRatio: 1, backgroundColor: isVideo ? '#1E1815' : '#EDE6E1' }}
+                  >
+                    {isVideo ? (
+                      <>
+                        <View className="h-8 w-8 items-center justify-center rounded-full bg-white/95 pl-0.5">
+                          <Icon d={trackerIcons.play} color={colors.primary} size={14} />
+                        </View>
+                        <View className="absolute bottom-1 left-1 rounded bg-black/70 px-1 py-0.5">
+          
+                        </View>
+                      </>
+                    ) : (
+                      <Image
+                        source={{ uri: item.url }}
+                        contentFit="cover"
+                        transition={150}
+                        accessible={false}
+                        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+                      />
+                    )}
+                  </Pressable>
+                );
+              })}
+              {Array.from({ length: 4 - row.length }).map((_, emptyIdx) => (
+                <View key={`empty-${emptyIdx}`} className="flex-1" />
+              ))}
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {otherDocs.length > 0 ? (
+        <View className="gap-2">
+          {otherDocs.map((doc) => (
+            <DocumentRow key={doc.id} document={doc} />
+          ))}
+        </View>
+      ) : null}
+
+      <UniversalImageViewer
+        visible={photoIndex !== null}
+        images={photos.map((p) => ({ uri: p.url, name: p.name }))}
+        initialIndex={photoIndex ?? 0}
+        onClose={() => setPhotoIndex(null)}
+      />
+      <UniversalDocumentViewer
+        visible={activeVideo !== null}
+        file={
+          activeVideo
+            ? { name: activeVideo.name, url: activeVideo.url, mimeType: 'video/mp4' }
+            : null
+        }
+        allowDownload={false}
+        onClose={() => setActiveVideo(null)}
+      />
+    </View>
   );
 }

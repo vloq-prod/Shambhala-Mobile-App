@@ -7,8 +7,10 @@ import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-b
 import {
   BookingDetailsBody,
   ClientApprovalDetailsBody,
+  ClientDocsDetailsBody,
   DispatchDetailsBody,
   FinalMeasurementDetailsBody,
+  InstallationDetailsBody,
   MilestoneRow,
   ProductionDetailsView,
   ProjectTracker,
@@ -281,8 +283,10 @@ export function ProjectTrackerScreen({
                       : stageKey === 'DISPATCH'
                         ? '/project/dispatch/[leadId]'
                         : stageKey === 'PRODUCTION'
-                      ? '/project/production/[leadId]'
-                      : stageKey === 'USABLE_HANDOVER'
+                          ? '/project/production/[leadId]'
+                          : stageKey === 'INSTALLATION'
+                            ? '/project/installation/[leadId]'
+                            : stageKey === 'USABLE_HANDOVER'
                         ? '/project/usable-handover/[leadId]'
                         : '/project/client-approval/[leadId]';
               router.push({ pathname, params: { leadId: String(leadId) } });
@@ -479,13 +483,18 @@ export function ClientApprovalDetailsScreen({
   leadId: number | undefined;
   onBack: () => void;
 }) {
+  // Shares the tracker query cache with the shell; decides the merged-stage title.
+  const merged = Boolean(useProjectTracker(leadId).data?.client_docs);
+
   return (
     <StageDetailShell
       leadId={leadId}
-      navTitle="Client approval"
+      navTitle={merged ? 'Client Docs & Approval' : 'Client approval'}
       onBack={onBack}
       renderBody={(data) =>
-        data.client_approval ? (
+        data.client_docs ? (
+          <ClientDocsDetailsBody docs={data.client_docs} project={data.project} />
+        ) : data.client_approval ? (
           <ClientApprovalDetailsBody approval={data.client_approval} project={data.project} />
         ) : (
           <View className="rounded-[22px] border border-primary/10 bg-white p-5">
@@ -547,6 +556,34 @@ export function DispatchDetailsScreen({
           <View className="rounded-[22px] border border-primary/10 bg-white p-5">
             <Text className="font-madefor text-[14px] text-primary/60">
               Dispatch details are not available yet.
+            </Text>
+          </View>
+        )
+      }
+    />
+  );
+}
+
+/** Dedicated Installation schedule & assigned installers screen. */
+export function InstallationDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      navTitle="Installation"
+      onBack={onBack}
+      renderBody={(data) =>
+        data.installation ? (
+          <InstallationDetailsBody installation={data.installation} project={data.project} />
+        ) : (
+          <View className="rounded-[22px] border border-primary/10 bg-white p-5">
+            <Text className="font-madefor text-[14px] text-primary/60">
+              Installation details are not available yet.
             </Text>
           </View>
         )

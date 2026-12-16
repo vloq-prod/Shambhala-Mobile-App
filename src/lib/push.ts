@@ -126,7 +126,9 @@ function openFromPush(data: unknown) {
 export function useClientPush() {
   const queryClient = useQueryClient();
   const isClient = useAppSelector(
-    (state) => Boolean(state.auth.token) && state.auth.accountType === 'client',
+    (state) =>
+      Boolean(state.auth.token) &&
+      (state.auth.accountType === 'client' || state.auth.accountType === 'architect'),
   );
   const lastResponse = Notifications.useLastNotificationResponse();
 

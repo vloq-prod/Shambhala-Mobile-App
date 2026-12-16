@@ -62,7 +62,11 @@ export function complaintError(error: unknown) {
 }
 
 const useSignedInClient = () =>
-  useAppSelector((s) => Boolean(s.auth.token) && s.auth.accountType === 'client');
+  useAppSelector(
+    (s) =>
+      Boolean(s.auth.token) &&
+      (s.auth.accountType === 'client' || s.auth.accountType === 'architect'),
+  );
 
 export function useComplaintMetaQuery() {
   const enabled = useSignedInClient();

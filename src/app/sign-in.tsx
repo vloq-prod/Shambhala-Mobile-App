@@ -26,12 +26,19 @@ import {
   identifyAccount,
   loginSystemUser,
   resendCooldownFrom,
+  sendArchitectOtp,
   sendClientOtp,
+  verifyArchitectOtp,
   verifyClientOtp,
 } from '@/lib/auth-api';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { IS_DEMO } from '@/lib/demo';
-import { type AccountType, setClientCredentials, setCredentials } from '@/store/auth-slice';
+import {
+  type AccountType,
+  setArchitectCredentials,
+  setClientCredentials,
+  setCredentials,
+} from '@/store/auth-slice';
 import { setCustomPrivileges } from '@/store/custom-privileges-slice';
 
 type TextInputHandle = ComponentRef<typeof TextInput>;
@@ -91,7 +98,10 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [bothAccountTypes, setBothAccountTypes] = useState(false);
+  const [availableAccountTypes, setAvailableAccountTypes] = useState<AccountType[]>([]);
+  const [otpAccountType, setOtpAccountType] = useState<'client' | 'architect'>('client');
+  const [choosingType, setChoosingType] = useState<AccountType | null>(null);
+  const multipleAccountTypes = availableAccountTypes.length > 1;
   const [now, setNow] = useState(() => Date.now());
   const [otpExpiresAt, setOtpExpiresAt] = useState<number | null>(null);
   const [resendAt, setResendAt] = useState<number | null>(null);
@@ -149,25 +159,31 @@ export default function SignInScreen() {
     void run(async () => {
       const { email: normalized, account_types } = await identifyAccount(parsed.data);
       setEmail(normalized);
-      const both = account_types.length > 1;
-      setBothAccountTypes(both);
-      if (both) goTo('choose');
+      setAvailableAccountTypes(account_types);
+      if (account_types.length > 1) goTo('choose');
       else await chooseAccount(account_types[0], normalized);
     });
   }
 
   async function chooseAccount(type: AccountType, forEmail = email) {
-    if (type === 'system_user') {
-      setPassword('');
-      goTo('password');
-    } else {
-      await requestOtp(forEmail);
+    setChoosingType(type);
+    try {
+      if (type === 'system_user') {
+        setPassword('');
+        goTo('password');
+      } else {
+        setOtpAccountType(type);
+        await requestOtp(forEmail, type);
+      }
+    } finally {
+      setChoosingType(null);
     }
   }
 
-  async function requestOtp(forEmail = email) {
+  async function requestOtp(forEmail = email, type: 'client' | 'architect' = otpAccountType) {
     try {
-      const data = await sendClientOtp(forEmail);
+      const data =
+        type === 'architect' ? await sendArchitectOtp(forEmail) : await sendClientOtp(forEmail);
       const sentAt = Date.now();
       setNow(sentAt);
       setOtpExpiresAt(sentAt + data.expires_in_seconds * 1000);
@@ -204,8 +220,13 @@ export default function SignInScreen() {
       return;
     }
     void run(async () => {
-      const data = await verifyClientOtp(email, code);
-      dispatch(setClientCredentials(data));
+      if (otpAccountType === 'architect') {
+        const data = await verifyArchitectOtp(email, code);
+        dispatch(setArchitectCredentials(data));
+      } else {
+        const data = await verifyClientOtp(email, code);
+        dispatch(setClientCredentials(data));
+      }
     });
   }
 
@@ -324,7 +345,7 @@ export default function SignInScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Back"
                   disabled={busy}
-                  onPress={() => (bothAccountTypes ? goTo('choose') : changeEmail())}
+                  onPress={() => (multipleAccountTypes ? goTo('choose') : changeEmail())}
                   className="-ml-2 mb-1 h-10 w-10 items-center justify-center active:opacity-70"
                 >
                   <SignInIcon name="back" color={colors.primary} />
@@ -374,23 +395,37 @@ export default function SignInScreen() {
                 <View className="gap-3" style={{ marginTop: compact ? 16 : 20 }}>
                   {emailSummary}
                   <Text className="font-madefor text-[14px] leading-5 text-primary/70">
-                    This email is linked to a team account and a client account.
+                    This email is linked to multiple accounts. Choose how you’d like to sign in.
                   </Text>
-                  <AccountOption
-                    icon="briefcase"
-                    title="I’m a team member"
-                    description="Sign in with your password"
-                    disabled={busy}
-                    onPress={() => void run(() => chooseAccount('system_user'))}
-                  />
-                  <AccountOption
-                    icon="user"
-                    title="I’m a client"
-                    description="Get a one-time code by email"
-                    disabled={busy}
-                    busy={busy}
-                    onPress={() => void run(() => chooseAccount('client'))}
-                  />
+                  {availableAccountTypes.includes('system_user') && (
+                    <AccountOption
+                      icon="briefcase"
+                      title="I’m a team member"
+                      description="Sign in with your password"
+                      disabled={busy}
+                      onPress={() => void run(() => chooseAccount('system_user'))}
+                    />
+                  )}
+                  {availableAccountTypes.includes('client') && (
+                    <AccountOption
+                      icon="user"
+                      title="I’m a client"
+                      description="Get a one-time code by email"
+                      disabled={busy}
+                      busy={busy && choosingType === 'client'}
+                      onPress={() => void run(() => chooseAccount('client'))}
+                    />
+                  )}
+                  {availableAccountTypes.includes('architect') && (
+                    <AccountOption
+                      icon="compass"
+                      title="I’m an architect"
+                      description="Get a one-time code by email"
+                      disabled={busy}
+                      busy={busy && choosingType === 'architect'}
+                      onPress={() => void run(() => chooseAccount('architect'))}
+                    />
+                  )}
                   <ErrorBanner message={error} />
                 </View>
               )}
@@ -768,6 +803,8 @@ const iconPaths = {
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0',
   briefcase:
     'M4 8h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Zm5 0V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2',
+  compass:
+    'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm4.24-14.24-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12Z',
 } as const;
 
 function SignInIcon({
