@@ -1,5 +1,6 @@
 import { format, parseISO } from 'date-fns';
 import * as Haptics from 'expo-haptics';
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useState, type PropsWithChildren } from 'react';
