@@ -188,8 +188,16 @@ export function ProjectTracker({
               : [s],
           )
           .map((stage, index, arr) => {
-            const onPress =
-              stage.key === 'BOOKING' && data.booking && onOpenStage
+            const isCurrent = stage.key === current?.key;
+            const currentIndex = current ? arr.findIndex((s) => s.key === current.key) : -1;
+            const postHandover = project.completed || current?.key === 'SERVICING';
+            const reached =
+              postHandover ||
+              (currentIndex >= 0 && index <= currentIndex) ||
+              stage.status !== 'PENDING';
+            const onPress = !reached
+              ? undefined
+              : stage.key === 'BOOKING' && data.booking && onOpenStage
                 ? () => onOpenStage('BOOKING')
                 : stage.key === 'FINAL_MEASUREMENT' && data.final_measurement && onOpenStage
                   ? () => onOpenStage('FINAL_MEASUREMENT')
@@ -213,7 +221,7 @@ export function ProjectTracker({
               <Milestone
                 key={stage.key}
                 stage={stage}
-                current={stage.key === current?.key}
+                current={isCurrent}
                 last={index === arr.length - 1}
                 onPress={onPress}
               />
