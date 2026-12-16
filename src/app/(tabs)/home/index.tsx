@@ -201,6 +201,11 @@ export default function HomeScreen() {
             >
               <Icon d={dashIcons.bell} color={colors.primary} size={22} />
               {tracker.data?.needs_usable_handover_confirmation ||
+              tracker.data?.current?.key === 'CLIENT_APPROVAL' ||
+              tracker.data?.current?.key === 'SITE_READINESS' ||
+              (tracker.data?.stages?.find((s) => s.key === 'PRODUCTION')?.status === 'COMPLETED' &&
+                tracker.data?.stages?.find((s) => s.key === 'SITE_READINESS')?.status !==
+                  'COMPLETED') ||
               tracker.data?.can_give_servicing_feedback ||
               tracker.data?.can_give_handover_feedback ||
               tracker.data?.can_give_usable_handover_feedback ? (
