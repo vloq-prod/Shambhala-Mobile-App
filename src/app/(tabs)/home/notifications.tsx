@@ -65,6 +65,11 @@ export default function NotificationsScreen() {
   const [dismissedUsableHandover, setDismissedUsableHandover] = useState(false);
 
   const showUsableHandoverConfirm = Boolean(tracker.data?.needs_usable_handover_confirmation);
+  const showPaymentReminder = tracker.data?.current?.key === 'CLIENT_APPROVAL';
+  const showSiteReadinessPaymentReminder =
+    tracker.data?.current?.key === 'SITE_READINESS' ||
+    (tracker.data?.stages?.find((s) => s.key === 'PRODUCTION')?.status === 'COMPLETED' &&
+      tracker.data?.stages?.find((s) => s.key === 'SITE_READINESS')?.status !== 'COMPLETED');
   const showServicing = Boolean(tracker.data?.can_give_servicing_feedback) && !dismissedServicing;
   const showHandover = Boolean(tracker.data?.can_give_handover_feedback) && !dismissedHandover;
   const showUsableHandover =
@@ -82,7 +87,13 @@ export default function NotificationsScreen() {
   );
 
   const hasToday =
-    showUsableHandoverConfirm || showServicing || showHandover || showUsableHandover || chatUnread > 0;
+    showUsableHandoverConfirm ||
+    showPaymentReminder ||
+    showSiteReadinessPaymentReminder ||
+    showServicing ||
+    showHandover ||
+    showUsableHandover ||
+    chatUnread > 0;
   const hasYesterday = isHandedOver || isPaidFull;
   const hasEarlier = openComplaintsCount > 0;
   const hasAny = hasToday || hasYesterday || hasEarlier;
@@ -161,6 +172,65 @@ export default function NotificationsScreen() {
                 ) : null}
 
                 {showUsableHandoverConfirm &&
+                (showPaymentReminder ||
+                  showSiteReadinessPaymentReminder ||
+                  showUsableHandover ||
+                  showHandover ||
+                  showServicing ||
+                  chatUnread > 0) ? (
+                  <View className="mx-4 h-[1px] bg-primary/10" />
+                ) : null}
+
+                {showSiteReadinessPaymentReminder ? (
+                  <View className="flex-row items-center gap-3 p-4">
+                    <CircleIcon
+                      d={CARD_PATH}
+                      bg="rgba(226, 88, 39, 0.12)"
+                      stroke={colors.secondary}
+                    />
+                    <View className="flex-1">
+                      <Text className="font-sora-semibold text-[15px] text-primary">
+                        Payment Reminder · 30% Site Readiness
+                      </Text>
+                      <Text className="mt-0.5 font-madefor text-[13px] text-primary/70">
+                        Your project is ready for Site Readiness. Please complete your 30% payment.
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+
+                {showSiteReadinessPaymentReminder &&
+                (showPaymentReminder || showUsableHandover || showHandover || showServicing || chatUnread > 0) ? (
+                  <View className="mx-4 h-[1px] bg-primary/10" />
+                ) : null}
+
+                {showPaymentReminder && activeId !== undefined ? (
+                  <Pressable
+                    onPress={() =>
+                      router.navigate({
+                        pathname: '/project/client-approval/[leadId]',
+                        params: { leadId: String(activeId) },
+                      })
+                    }
+                    className="flex-row items-center gap-3 p-4 active:opacity-80"
+                  >
+                    <CircleIcon
+                      d={CARD_PATH}
+                      bg="rgba(226, 88, 39, 0.12)"
+                      stroke={colors.secondary}
+                    />
+                    <View className="flex-1">
+                      <Text className="font-sora-semibold text-[15px] text-primary">
+                        Payment Reminder · 60% Client Approval
+                      </Text>
+                      <Text className="mt-0.5 font-madefor text-[13px] text-primary/70">
+                        Your project is in Client Approval. Tap to open.
+                      </Text>
+                    </View>
+                  </Pressable>
+                ) : null}
+
+                {showPaymentReminder &&
                 (showUsableHandover || showHandover || showServicing || chatUnread > 0) ? (
                   <View className="mx-4 h-[1px] bg-primary/10" />
                 ) : null}
