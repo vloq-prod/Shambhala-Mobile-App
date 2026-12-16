@@ -326,9 +326,19 @@ export interface ProjectTrackerData {
     site_photos?: TrackerDocument[];
     handover_documents?: TrackerDocument[];
   } | null;
+  final_handover?: FinalHandoverSummary | null;
   needs_usable_handover_confirmation?: boolean;
   usable_handover_feedback?: UsableHandoverFeedback | null;
   can_give_usable_handover_feedback?: boolean;
+}
+
+export interface FinalHandoverSummary {
+  final_site_photos?: TrackerDocument[];
+  warranty_card_photos?: TrackerDocument[];
+  booklet_photos?: TrackerDocument[];
+  form_photos?: TrackerDocument[];
+  qc_documents?: TrackerDocument[];
+  amc_documents?: TrackerDocument[];
 }
 
 export interface ServicingFeedback {

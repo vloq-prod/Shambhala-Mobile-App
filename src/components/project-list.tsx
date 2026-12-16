@@ -10,6 +10,7 @@ import {
   ClientDocsDetailsBody,
   DispatchDetailsBody,
   FinalMeasurementDetailsBody,
+  HandoverDetailsView,
   InstallationDetailsBody,
   MilestoneRow,
   ProductionDetailsView,
@@ -287,8 +288,10 @@ export function ProjectTrackerScreen({
                           : stageKey === 'INSTALLATION'
                             ? '/project/installation/[leadId]'
                             : stageKey === 'USABLE_HANDOVER'
-                        ? '/project/usable-handover/[leadId]'
-                        : '/project/client-approval/[leadId]';
+                              ? '/project/usable-handover/[leadId]'
+                              : stageKey === 'HANDOVER'
+                                ? '/project/handover/[leadId]'
+                                : '/project/client-approval/[leadId]';
               router.push({ pathname, params: { leadId: String(leadId) } });
             }}
           />
@@ -405,6 +408,23 @@ export function UsableHandoverDetailsScreen({
           usableHandover={data.usable_handover}
         />
       )}
+    />
+  );
+}
+
+export function HandoverDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      navTitle="Handover"
+      onBack={onBack}
+      renderBody={(data) => <HandoverDetailsView finalHandover={data.final_handover} />}
     />
   );
 }

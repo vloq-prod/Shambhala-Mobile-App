@@ -22,6 +22,7 @@ import {
   type ClientApprovalSummary,
   type ClientDocsSummary,
   type DesignSelectionGroup,
+  type FinalHandoverSummary,
   type InstanceDesignSelections,
   type CurrentStage,
   type DispatchSummary,
@@ -141,7 +142,9 @@ export function ProjectTracker({
       | 'SITE_READINESS'
       | 'DISPATCH'
       | 'PRODUCTION'
-      | 'INSTALLATION' | 'USABLE_HANDOVER',
+      | 'INSTALLATION'
+      | 'USABLE_HANDOVER'
+      | 'HANDOVER',
   ) => void;
   onServicingLayout?: (y: number) => void;
   onHandoverLayout?: (y: number) => void;
@@ -214,8 +217,10 @@ export function ProjectTracker({
                           : stage.key === 'INSTALLATION' && data.installation && onOpenStage
                             ? () => onOpenStage('INSTALLATION')
                             : (stage.key as string) === 'USABLE_HANDOVER' && onOpenStage
-                        ? () => onOpenStage('USABLE_HANDOVER')
-                        : undefined;
+                              ? () => onOpenStage('USABLE_HANDOVER')
+                              : stage.key === 'HANDOVER' && data.final_handover && onOpenStage
+                                ? () => onOpenStage('HANDOVER')
+                                : undefined;
 
             return (
               <Milestone
@@ -772,6 +777,193 @@ export function UsableHandoverDetailsView({
           </Text>
         )}
       </Card>
+    </View>
+  );
+}
+
+export function HandoverDetailsView({
+  finalHandover,
+}: {
+  finalHandover: FinalHandoverSummary | null | undefined;
+}) {
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [viewerImages, setViewerImages] = useState<{ uri: string; name?: string }[]>([]);
+
+  const sections: { title: string; subtitle: string; docs: TrackerDocument[] }[] = [
+    {
+      title: 'Final Site Photos',
+      subtitle: 'Completed space after installation',
+      docs: finalHandover?.final_site_photos ?? [],
+    },
+    {
+      title: 'Warranty Card',
+      subtitle: 'Coverage & product warranty details',
+      docs: finalHandover?.warranty_card_photos ?? [],
+    },
+    {
+      title: 'Handover Booklet',
+      subtitle: 'Care guide & usage instructions',
+      docs: finalHandover?.booklet_photos ?? [],
+    },
+    {
+      title: 'Handover Form',
+      subtitle: 'Signed handover confirmation',
+      docs: finalHandover?.form_photos ?? [],
+    },
+    {
+      title: 'QC Documents',
+      subtitle: 'Final quality inspection checklist',
+      docs: finalHandover?.qc_documents ?? [],
+    },
+    {
+      title: 'AMC Documents',
+      subtitle: 'Annual maintenance contract details',
+      docs: finalHandover?.amc_documents ?? [],
+    },
+  ].filter((s) => s.docs.length > 0);
+
+  const allDocs = sections.flatMap((s) => s.docs);
+  const photoCount = allDocs.filter((d) => d.kind === 'image').length;
+  const fileCount = allDocs.length - photoCount;
+
+  const openPhotoGallery = (images: TrackerDocument[], startIndex: number) => {
+    setViewerImages(images.map((img) => ({ uri: img.url, name: img.name })));
+    setViewerIndex(startIndex);
+  };
+
+  return (
+    <View>
+      {/* Summary hero card */}
+      <View className="overflow-hidden rounded-[24px] bg-primary p-5" style={cardShadow}>
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="flex-row items-center gap-2 rounded-full bg-white/15 px-3 py-1">
+            <View
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: colors.secondary }}
+            />
+            <Text className="font-madefor-semibold text-[11px] uppercase tracking-[0.8px] text-white">
+              Final Handover Pack
+            </Text>
+          </View>
+          {allDocs.length > 0 ? (
+            <Text className="font-madefor-medium text-[12px] text-white/75">
+              {`${allDocs.length} ${allDocs.length === 1 ? 'item' : 'items'}`}
+            </Text>
+          ) : null}
+        </View>
+
+        <Text className="mt-3 font-sora-semibold text-[20px] leading-[26px] text-white">
+          Your handover documents
+        </Text>
+        <Text className="mt-1 font-madefor text-[13px] leading-[19px] text-white/75">
+          Site photos, warranty cards, care booklet, and quality inspection records.
+        </Text>
+
+        {allDocs.length > 0 ? (
+          <View className="mt-4 flex-row flex-wrap gap-2">
+            {photoCount > 0 ? (
+              <View className="flex-row items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
+                <Icon d={trackerIcons.image} color="#FFFFFF" size={14} />
+                <Text className="font-madefor-medium text-[12px] text-white">
+                  {`${photoCount} ${photoCount === 1 ? 'photo' : 'photos'}`}
+                </Text>
+              </View>
+            ) : null}
+            {fileCount > 0 ? (
+              <View className="flex-row items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
+                <Icon d={trackerIcons.file} color="#FFFFFF" size={14} />
+                <Text className="font-madefor-medium text-[12px] text-white">
+                  {`${fileCount} ${fileCount === 1 ? 'document' : 'documents'}`}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+
+      {sections.length ? (
+        sections.map((section) => {
+          const images = section.docs.filter((d) => d.kind === 'image');
+          const files = section.docs.filter((d) => d.kind !== 'image');
+          return (
+            <View key={section.title} className="mt-6">
+              <View className="mb-2.5 flex-row items-center justify-between px-1">
+                <View className="flex-1 pr-3">
+                  <Text className="font-sora-semibold text-[15px] text-primary">
+                    {section.title}
+                  </Text>
+                  <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+                    {section.subtitle}
+                  </Text>
+                </View>
+                <View className="rounded-full bg-primary/10 px-2.5 py-1">
+                  <Text className="font-madefor-semibold text-[12px] text-primary">
+                    {section.docs.length}
+                  </Text>
+                </View>
+              </View>
+
+              <View className="gap-3">
+                {images.length > 0 ? (
+                  <View className="flex-row flex-wrap gap-2">
+                    {images.map((img, idx) => (
+                      <Pressable
+                        key={img.id}
+                        accessibilityRole="imagebutton"
+                        accessibilityLabel={`View ${img.name}`}
+                        onPress={() => openPhotoGallery(images, idx)}
+                        className="h-[98px] w-[31.5%] overflow-hidden rounded-2xl active:opacity-80"
+                        style={{ backgroundColor: '#EDE6E1' }}
+                      >
+                        <Image
+                          source={{ uri: img.url }}
+                          contentFit="cover"
+                          transition={150}
+                          style={{ width: '100%', height: '100%' }}
+                        />
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+
+                {files.length > 0 ? (
+                  <View className="gap-2.5">
+                    {files.map((doc) => (
+                      <DocumentRow key={doc.id} document={doc} />
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          );
+        })
+      ) : (
+        <Card className="mt-5 items-center px-6 py-8">
+          <View
+            className="h-12 w-12 items-center justify-center rounded-full"
+            style={{ backgroundColor: '#F3ECE8' }}
+          >
+            <Icon d={trackerIcons.file} color={muted} size={22} />
+          </View>
+          <Text className="mt-3 font-sora-semibold text-[15px] text-primary">
+            No handover documents yet
+          </Text>
+          <Text
+            className="mt-1 text-center font-madefor text-[13px] leading-[19px]"
+            style={{ color: muted }}
+          >
+            Your final site photos, warranty cards, and handover records will appear here once uploaded.
+          </Text>
+        </Card>
+      )}
+
+      <UniversalImageViewer
+        visible={viewerIndex !== null}
+        images={viewerImages}
+        initialIndex={viewerIndex ?? 0}
+        allowDownload={false}
+        onClose={() => setViewerIndex(null)}
+      />
     </View>
   );
 }
