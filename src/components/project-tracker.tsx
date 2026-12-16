@@ -256,17 +256,72 @@ export function ProjectTracker({
       {(() => {
         const servicingStage = data.stages.find((s) => s.key === 'SERVICING');
         if (!servicingStage) return null;
+        const services = data.servicing?.services ?? [];
+        const ordinal = (n: number) => {
+          const mod100 = n % 100;
+          if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+          if (n % 10 === 1) return `${n}st`;
+          if (n % 10 === 2) return `${n}nd`;
+          if (n % 10 === 3) return `${n}rd`;
+          return `${n}th`;
+        };
         return (
           <View
             onLayout={(e) => onServicingLayout?.(e.nativeEvent.layout.y)}
           >
             <SectionHeading>Servicing</SectionHeading>
-            <Card className="px-[18px] pb-1.5">
+            <Card className="px-[18px] pb-3">
               <Milestone
                 stage={servicingStage}
                 current={servicingStage.key === current?.key}
                 last
               />
+              {services.length > 0 ? (
+                <View className="mt-2 gap-2 border-t border-primary/10 pt-3">
+                  {services.map((svc) => {
+                    const isDone = svc.status === 'completed';
+                    const isRejected = svc.status === 'rejected';
+                    const dateStr = formatDay(
+                      isDone ? (svc.completed_at ?? svc.scheduled_for) : svc.scheduled_for,
+                    );
+                    return (
+                      <View
+                        key={svc.id}
+                        className="flex-row items-center justify-between gap-3 rounded-2xl bg-[#FAF7F5] px-3.5 py-2.5"
+                      >
+                        <View className="flex-1">
+                          <Text className="font-sora-semibold text-[13px] text-primary">
+                            {`${ordinal(svc.service_no)} Service${svc.service_type === 'amc' ? ' (AMC)' : ''}`}
+                          </Text>
+                          <Text
+                            className="mt-0.5 font-madefor text-[12px]"
+                            style={{ color: isDone ? '#15803D' : muted }}
+                          >
+                            {isDone
+                              ? `Completed${dateStr ? ` · ${dateStr}` : ''}`
+                              : isRejected
+                                ? `Skipped${dateStr ? ` · ${dateStr}` : ''}`
+                                : `Scheduled${dateStr ? ` · ${dateStr}` : ''}`}
+                          </Text>
+                        </View>
+                        <View
+                          className="rounded-full px-2.5 py-1"
+                          style={{
+                            backgroundColor: isDone ? '#DCFCE7' : '#F1EFEC',
+                          }}
+                        >
+                          <Text
+                            className="font-madefor-semibold text-[11px]"
+                            style={{ color: isDone ? '#15803D' : '#57534E' }}
+                          >
+                            {isDone ? 'Completed' : isRejected ? 'Skipped' : 'Pending'}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
             </Card>
           </View>
         );
