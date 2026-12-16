@@ -82,7 +82,11 @@ function AndroidTabs() {
   return (
     <Tabs
       tabBar={(props) => <FloatingTabBar {...props} />}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
+      screenOptions={{
+        headerShown: false,
+        animation: 'shift',
+        sceneStyle: { backgroundColor: colors.background },
+      }}
     >
       <Tabs.Screen
         name="home"

@@ -1,5 +1,7 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { useEffect, useState } from 'react';
 import { type ColorValue, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -7,6 +9,9 @@ import { colors } from '@/constants/theme';
 
 const BAR_HEIGHT = 66;
 const BAR_GAP = 12;
+const BAR_PADDING = 6;
+const TAB_GAP = 4;
+const SPRING_CONFIG = { damping: 20, stiffness: 220, mass: 0.8 };
 
 const inactiveColor = 'rgba(73,54,48,0.6)';
 
@@ -27,9 +32,27 @@ export function useTabScreenPadding() {
       };
 }
 
-/** Android tab bar: a floating pill. iOS uses the system tab bar (see the tabs layout). */
+/** Android tab bar: a floating pill with a sliding active indicator. */
 export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const [barWidth, setBarWidth] = useState(0);
+  const count = state.routes.length;
+  const tabWidth =
+    barWidth > 0 && count > 0
+      ? (barWidth - BAR_PADDING * 2 - TAB_GAP * (count - 1)) / count
+      : 0;
+
+  const pillX = useSharedValue(0);
+
+  useEffect(() => {
+    if (tabWidth <= 0) return;
+    const target = state.index * (tabWidth + TAB_GAP);
+    pillX.value = withSpring(target, SPRING_CONFIG);
+  }, [state.index, tabWidth, pillX]);
+
+  const pillStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: pillX.value }],
+  }));
 
   const items = state.routes.map((route, index) => {
     const { options } = descriptors[route.key];
@@ -45,36 +68,18 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
     };
 
     return (
-      <Pressable
+      <TabBarItem
         key={route.key}
-        role="tab"
-        accessibilityLabel={`${label}, tab, ${index + 1} of ${state.routes.length}`}
-        accessibilityState={{ selected: focused }}
+        label={label}
+        index={index}
+        total={count}
+        focused={focused}
+        color={color}
+        icon={options.tabBarIcon?.({ focused, color, size: 22 })}
+        badge={options.tabBarBadge}
         onPress={onPress}
         onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
-        className={`flex-1 items-center justify-center gap-1 rounded-full active:opacity-70 ${focused ? 'bg-secondary/20' : ''}`}
-      >
-        <View>
-          {options.tabBarIcon?.({ focused, color, size: 22 })}
-          {options.tabBarBadge !== undefined ? (
-            <View
-              className="absolute -right-2.5 -top-1.5 h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 px-1"
-              style={{ backgroundColor: colors.secondary, borderColor: colors.background }}
-            >
-              <Text className="font-madefor-bold text-[10px] text-white">
-                {String(options.tabBarBadge)}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-        <Text
-          numberOfLines={1}
-          style={{ color }}
-          className={`text-[11px] ${focused ? 'font-madefor-semibold' : 'font-madefor-medium'}`}
-        >
-          {label}
-        </Text>
-      </Pressable>
+      />
     );
   });
 
@@ -83,8 +88,85 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
       pointerEvents="box-none"
       style={[styles.wrapper, { bottom: Math.max(insets.bottom, BAR_GAP) }]}
     >
-      <View style={[styles.bar, styles.solidBar]}>{items}</View>
+      <View
+        style={[styles.bar, styles.solidBar]}
+        onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
+      >
+        {tabWidth > 0 ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.activePill,
+              { width: tabWidth, height: BAR_HEIGHT - BAR_PADDING * 2 },
+              pillStyle,
+            ]}
+          />
+        ) : null}
+        {items}
+      </View>
     </View>
+  );
+}
+
+function TabBarItem({
+  label,
+  index,
+  total,
+  focused,
+  color,
+  icon,
+  badge,
+  onPress,
+  onLongPress,
+}: {
+  label: string;
+  index: number;
+  total: number;
+  focused: boolean;
+  color: ColorValue;
+  icon: React.ReactNode;
+  badge: string | number | undefined;
+  onPress: () => void;
+  onLongPress: () => void;
+}) {
+  const scale = useSharedValue(focused ? 1.08 : 1);
+
+  useEffect(() => {
+    scale.value = withSpring(focused ? 1.08 : 1, SPRING_CONFIG);
+  }, [focused, scale]);
+
+  const iconStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <Pressable
+      role="tab"
+      accessibilityLabel={`${label}, tab, ${index + 1} of ${total}`}
+      accessibilityState={{ selected: focused }}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      className="flex-1 items-center justify-center gap-1 rounded-full active:opacity-70"
+    >
+      <Animated.View style={iconStyle}>
+        {icon}
+        {badge !== undefined ? (
+          <View
+            className="absolute -right-2.5 -top-1.5 h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 px-1"
+            style={{ backgroundColor: colors.secondary, borderColor: colors.background }}
+          >
+            <Text className="font-madefor-bold text-[10px] text-white">{String(badge)}</Text>
+          </View>
+        ) : null}
+      </Animated.View>
+      <Text
+        numberOfLines={1}
+        style={{ color }}
+        className={`text-[11px] ${focused ? 'font-madefor-semibold' : 'font-madefor-medium'}`}
+      >
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -128,10 +210,17 @@ const styles = StyleSheet.create({
     maxWidth: 520,
     height: BAR_HEIGHT,
     flexDirection: 'row',
-    padding: 6,
-    gap: 4,
+    padding: BAR_PADDING,
+    gap: TAB_GAP,
     borderRadius: BAR_HEIGHT / 2,
     overflow: 'hidden',
+  },
+  activePill: {
+    position: 'absolute',
+    left: BAR_PADDING,
+    top: BAR_PADDING,
+    borderRadius: (BAR_HEIGHT - BAR_PADDING * 2) / 2,
+    backgroundColor: 'rgba(226, 88, 39, 0.2)',
   },
   solidBar: {
     backgroundColor: colors.background,
