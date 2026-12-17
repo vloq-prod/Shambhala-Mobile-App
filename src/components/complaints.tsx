@@ -260,11 +260,14 @@ export function ComplaintHero({ complaint }: { complaint: ClientComplaint }) {
   return (
     <View className="overflow-hidden rounded-[28px] bg-primary px-5 pb-5 pt-5">
       <PhotoBackdrop source={cover} />
-      <View className="flex-row items-center justify-between">
-        <Text className="font-madefor-semibold text-[12px] uppercase tracking-[1.2px] text-white/70">
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
+        <Text
+          numberOfLines={1}
+          className="flex-shrink font-madefor-semibold text-[12px] uppercase tracking-[1.2px] text-white/70"
+        >
           {complaint.code}
         </Text>
-        <View className="rounded-full bg-white/95 px-0.5">
+        <View className="self-start rounded-full bg-white/95 px-0.5">
           <StatusBadge complaint={complaint} />
         </View>
       </View>
