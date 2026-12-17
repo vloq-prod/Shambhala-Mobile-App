@@ -83,6 +83,7 @@ export function ProjectTabs({
   selectedId: number;
   onSelect: (id: number) => void;
 }) {
+  const { palette, isDark } = useTheme();
   if (bookings.length < 2) return null;
   const fill = bookings.length === 2;
   return (
@@ -95,6 +96,8 @@ export function ProjectTabs({
     >
       {bookings.map((b) => {
         const active = b.id === selectedId;
+        const activeBg = isDark ? '#352720' : colors.primary;
+        const activeBorder = isDark ? colors.secondary : colors.primary;
         return (
           <Pressable
             key={b.id}
@@ -102,10 +105,14 @@ export function ProjectTabs({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             accessibilityLabel={`${b.name}, booking ${b.lead_code}`}
-            style={active ? cardShadow : undefined}
-            className={`min-w-[170px] flex-row items-center gap-2.5 rounded-[18px] border py-2.5 pl-2.5 pr-4 active:opacity-80 ${fill ? 'flex-1' : ''} ${
-              active ? 'border-primary bg-primary' : 'border-primary/10 bg-white'
-            }`}
+            style={[
+              active ? cardShadow : undefined,
+              {
+                backgroundColor: active ? activeBg : palette.surface,
+                borderColor: active ? activeBorder : palette.border,
+              },
+            ]}
+            className={`min-w-[170px] flex-row items-center gap-2.5 rounded-[18px] border py-2.5 pl-2.5 pr-4 active:opacity-80 ${fill ? 'flex-1' : ''}`}
           >
             <Image
               source={projectPhoto(b.id)}
@@ -121,17 +128,19 @@ export function ProjectTabs({
             <View className="flex-1">
               <Text
                 numberOfLines={1}
-                className={`font-sora-semibold text-[14px] ${active ? 'text-white' : 'text-primary'}`}
+                style={{ color: active ? '#FFFFFF' : palette.text }}
+                className="font-sora-semibold text-[14px]"
               >
                 {b.name}
               </Text>
               <View className="mt-0.5 flex-row items-center gap-1.5">
                 <View
                   className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: active ? colors.secondary : '#C9C2BC' }}
+                  style={{ backgroundColor: active ? colors.secondary : isDark ? 'rgba(245,239,234,0.35)' : '#C9C2BC' }}
                 />
                 <Text
-                  className={`font-madefor text-[12px] ${active ? 'text-white/70' : 'text-primary/60'}`}
+                  style={{ color: active ? 'rgba(255,255,255,0.72)' : palette.textMuted }}
+                  className="font-madefor text-[12px]"
                 >
                   {b.lead_code}
                 </Text>
@@ -580,10 +589,14 @@ export function PaymentsCard({
 /* ------------------------------- Prepare --------------------------------- */
 
 export function PrepareCard({ prepare }: { prepare: NonNullable<DashboardData['prepare']> }) {
+  const { palette, isDark } = useTheme();
   return (
     <View
-      className="overflow-hidden rounded-[24px] border border-secondary/20"
-      style={{ backgroundColor: '#FDF1EA' }}
+      className="overflow-hidden rounded-[24px] border"
+      style={{
+        backgroundColor: isDark ? palette.surface : '#FDF1EA',
+        borderColor: isDark ? palette.border : 'rgba(226, 88, 39, 0.2)',
+      }}
     >
       <Image
         source={dashboardImages.livingBright}
@@ -604,7 +617,7 @@ export function PrepareCard({ prepare }: { prepare: NonNullable<DashboardData['p
             <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
               Before the next stage
             </Text>
-            <Text className="mt-0.5 font-sora-semibold text-[15px] text-primary">
+            <Text style={{ color: palette.text }} className="mt-0.5 font-sora-semibold text-[15px]">
               {prepare.title}
             </Text>
           </View>
@@ -612,10 +625,13 @@ export function PrepareCard({ prepare }: { prepare: NonNullable<DashboardData['p
         <View className="mt-3.5 gap-2.5">
           {prepare.points.map((point) => (
             <View key={point} className="flex-row items-center gap-2.5">
-              <View className="h-5 w-5 items-center justify-center rounded-full bg-white">
+              <View
+                style={{ backgroundColor: isDark ? palette.surfaceMuted : '#FFFFFF' }}
+                className="h-5 w-5 items-center justify-center rounded-full"
+              >
                 <Icon d={dashIcons.check} color={colors.secondary} size={12} />
               </View>
-              <Text className="flex-1 font-madefor text-[14px]" style={{ color: body }}>
+              <Text className="flex-1 font-madefor text-[14px]" style={{ color: palette.textMuted }}>
                 {point}
               </Text>
             </View>
