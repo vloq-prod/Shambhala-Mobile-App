@@ -416,7 +416,12 @@ export function journeyOf(c: ClientComplaint) {
 
   push('registered', 'Complaint registered', true, c.raised_at);
   const reviewDone = !!c.review && c.review.outcome !== 'more_info';
-  push('reviewed', 'Reviewed by our team', reviewDone, c.review?.at ?? null);
+  push(
+    'reviewed',
+    reviewDone ? 'Reviewed by our team' : 'Under review',
+    reviewDone,
+    c.review?.at ?? null,
+  );
 
   if (
     c.review?.outcome === 'not_approved' ||
