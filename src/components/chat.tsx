@@ -6,8 +6,10 @@ import {
   ActivityIndicator,
   Animated,
   Easing,
+  Keyboard,
   Linking,
   Modal,
+  Platform,
   Pressable,
   Text,
   TextInput,
@@ -1496,7 +1498,19 @@ export function Composer({
   onTyping?: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [text, setText] = useState('');
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => setKeyboardOpen(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardOpen(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
   const [locked, setLocked] = useState(false);
   const [hint, setHint] = useState(false);
   const [pulse] = useState(() => new Animated.Value(1));
@@ -1610,7 +1624,13 @@ export function Composer({
   return (
     <Glass
       fallback={chatCanvas}
-      style={{ paddingBottom: Math.max(insets.bottom, 8), paddingTop: 6, paddingHorizontal: 8 }}
+      style={{
+        paddingBottom: keyboardOpen
+          ? 8
+          : Math.max(insets.bottom, 8) + (Platform.OS === 'android' && insets.bottom > 0 ? 4 : 0),
+        paddingTop: 6,
+        paddingHorizontal: 8,
+      }}
     >
       {hint ? (
         <View className="mb-1.5 self-end rounded-[12px] bg-primary px-3 py-2">
