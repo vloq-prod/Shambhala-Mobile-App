@@ -204,7 +204,6 @@ export function ComplaintCard({
 }) {
   const { palette } = useTheme();
   const action = pendingAction(complaint);
-  const cover = complaint.media.find((m) => m.kind === 'photo');
   return (
     <Pressable
       onPress={onPress}

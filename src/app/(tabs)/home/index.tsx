@@ -185,7 +185,7 @@ export default function HomeScreen() {
           <View className="mb-5 flex-row items-center justify-between gap-3 px-1">
             <View className="flex-1">
               <Text className="font-madefor text-[15px]" style={{ color: palette.textMuted }}>
-                {greeting()}
+                Welcome,
               </Text>
               <Text
                 accessibilityRole="header"
@@ -229,7 +229,7 @@ export default function HomeScreen() {
 
           {data ? (
             <>
-              <DashboardHero data={data} onPress={openTracker} />
+              <DashboardHero data={data} />
 
               {complaintsEnabled ? (
                 <View className="mt-4">
@@ -422,60 +422,6 @@ function Segments<T extends string | number>({
 const searchIconPath = 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.35-4.35';
 const pinIconPath =
   'M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Zm0-8a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z';
-const rulerIconPath =
-  'M14.5 3.5 20.5 9.5 9.5 20.5 3.5 14.5 14.5 3.5zM12 6l2 2M9.5 8.5l2 2M7 11l2 2';
-
-const ARCHITECT_STAGE_BUCKETS = [
-  {
-    key: 'design',
-    label: 'Design & approval',
-    color: '#D8CBC3',
-    stages: new Set([
-      'open-lead',
-      'initial-site-measurement-stage',
-      'designing-stage',
-      'booking-stage',
-      'final-site-measurement-stage',
-      'client-documentation-stage',
-      'client-approval-stage',
-    ]),
-  },
-  {
-    key: 'production',
-    label: 'Production',
-    color: colors.secondary,
-    stages: new Set(['tech-check-stage', 'order-login-stage', 'production-stage']),
-  },
-  {
-    key: 'dispatch',
-    label: 'Dispatch & site',
-    color: '#8A6B5E',
-    stages: new Set([
-      'ready-to-dispatch-stage',
-      'site-readiness-stage',
-      'dispatch-planning-stage',
-      'dispatch-stage',
-    ]),
-  },
-  {
-    key: 'installation',
-    label: 'Installation',
-    color: colors.primary,
-    stages: new Set(['under-installation-stage']),
-  },
-  {
-    key: 'handed_over',
-    label: 'Handed over',
-    color: '#1F7A4D',
-    stages: new Set(['final-handover-stage', 'servicing-stage', 'project-completed']),
-  },
-] as const;
-
-function bucketForStage(stage: string | null) {
-  if (!stage) return 'design';
-  const match = ARCHITECT_STAGE_BUCKETS.find((b) => b.stages.has(stage));
-  return match?.key ?? 'design';
-}
 
 type ArchitectSort = 'newest' | 'name' | 'stage';
 
@@ -513,14 +459,25 @@ function ArchitectHome({
   const padding = useTabScreenPadding();
   const { palette } = useTheme();
   const [query, setQuery] = useState('');
-  const [selectedBucket, setSelectedBucket] = useState<string | null>(null);
+  const [selectedStage, setSelectedStage] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<ArchitectSort>('newest');
 
   const allLeads = projects ?? [];
 
+  const stageCounts = new Map<string, number>();
+  for (const lead of allLeads) {
+    if (!lead.stage) continue;
+    stageCounts.set(lead.stage, (stageCounts.get(lead.stage) ?? 0) + 1);
+  }
+  const stageFilters = Array.from(stageCounts.entries()).map(([slug, count]) => ({
+    slug,
+    label: stageLabel(slug) ?? slug,
+    count,
+  }));
+
   const q = query.trim().toLowerCase();
   const filteredLeads = allLeads
-    .filter((lead) => (selectedBucket ? bucketForStage(lead.stage) === selectedBucket : true))
+    .filter((lead) => (selectedStage ? lead.stage === selectedStage : true))
     .filter((lead) =>
       q
         ? [lead.name, lead.lead_code, lead.site_address ?? '', projectTitle(lead, '')]
@@ -540,10 +497,6 @@ function ArchitectHome({
     return 0;
   });
 
-  const activeBucketMeta = selectedBucket
-    ? ARCHITECT_STAGE_BUCKETS.find((b) => b.key === selectedBucket)
-    : undefined;
-
   return (
     <View className="flex-1" style={{ backgroundColor: palette.background }}>
       <ScrollView
@@ -559,239 +512,121 @@ function ArchitectHome({
         }
       >
         <View className="mx-auto w-full max-w-[520px] flex-1">
-          {/* Architect header */}
-          <View className="mb-5 flex-row items-start justify-between gap-3 px-1">
+          {/* Greeting + assigned lead count */}
+          <View className="mb-5 flex-row items-center justify-between gap-3 px-1">
             <View className="flex-1">
-              <View
-                style={{ backgroundColor: palette.chipBg }}
-                className="mb-2.5 flex-row items-center gap-1.5 self-start rounded-full px-3 py-1"
-              >
-                <Icon d={rulerIconPath} color={palette.primary} size={13} />
-                <Text className="font-madefor-medium text-[12px]" style={{ color: palette.text }}>
-                  Architect partner
-                </Text>
-              </View>
+              <Text className="font-madefor text-[15px] text-primary/70">Welcome,</Text>
               <Text
                 accessibilityRole="header"
-                numberOfLines={2}
+                numberOfLines={1}
                 style={{ color: palette.text }}
-                className="font-sora-semibold text-[25px] leading-[32px] tracking-[-0.6px]"
+                className="mt-0.5 font-sora-semibold text-[28px] leading-[36px] tracking-[-1px]"
               >
-                {`${greeting()} ${displayName}`}
-              </Text>
-              <Text className="mt-1 font-madefor text-[14px]" style={{ color: palette.textMuted }}>
-                {"Here's how your clients' homes are coming along."}
+                {displayName}
+                <Text className="text-secondary">.</Text>
               </Text>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Notifications, new updates"
-              hitSlop={8}
-              onPress={() => router.push('/home/notifications' as never)}
-              style={{ backgroundColor: palette.surface, borderColor: palette.border }}
-              className="mt-1 h-11 w-11 items-center justify-center rounded-full border active:opacity-70"
-            >
-              <Icon d={dashIcons.bell} color={palette.primary} size={20} />
-              <View
-                className="absolute right-[10px] top-[9px] h-[9px] w-[9px] rounded-full border-2"
-                style={{ backgroundColor: '#EF4444', borderColor: palette.surface }}
-              />
-            </Pressable>
-          </View>
-
-          {allLeads.length > 0 ? (
-            <View
-              style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
-              className="mb-4 rounded-[24px] border p-4"
-            >
-              <View className="flex-row items-center justify-between gap-2">
-                <Text className="font-sora-semibold text-[16px]" style={{ color: palette.text }}>
-                  Projects by stage
+            <View className="flex-row items-center gap-2.5">
+              <View className="rounded-full border border-primary/10 bg-white px-3.5 py-2">
+                <Text className="font-sora-semibold text-[13px] text-primary">
+                  {allLeads.length} {allLeads.length === 1 ? 'Lead' : 'Leads'}
                 </Text>
-                <Text className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
-                  {`${allLeads.length} total`}
-                </Text>
-              </View>
-
-              {(() => {
-                const counts = new Map<string, number>();
-                for (const lead of allLeads) {
-                  const k = bucketForStage(lead.stage);
-                  counts.set(k, (counts.get(k) ?? 0) + 1);
-                }
-                const items = ARCHITECT_STAGE_BUCKETS.map((b) => ({
-                  ...b,
-                  count: counts.get(b.key) ?? 0,
-                }));
-                const nonZero = items.filter((b) => b.count > 0);
-                return (
-                  <>
-                    <View className="mt-3.5 h-3 flex-row gap-1">
-                      {nonZero.map((b) => {
-                        const active = selectedBucket === b.key;
-                        const dimmed = selectedBucket !== null && !active;
-                        return (
-                          <Pressable
-                            key={b.key}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Filter by ${b.label}`}
-                            onPress={() =>
-                              setSelectedBucket((prev) => (prev === b.key ? null : b.key))
-                            }
-                            className="h-full rounded-full"
-                            style={{
-                              flex: b.count,
-                              backgroundColor: b.color,
-                              opacity: dimmed ? 0.3 : 1,
-                            }}
-                          />
-                        );
-                      })}
-                    </View>
-
-                    <View className="mt-4 flex-row flex-wrap">
-                      {items.map((b, idx) => {
-                        const active = selectedBucket === b.key;
-                        const empty = b.count === 0;
-                        return (
-                          <Pressable
-                            key={b.key}
-                            disabled={empty}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: active }}
-                            onPress={() =>
-                              setSelectedBucket((prev) => (prev === b.key ? null : b.key))
-                            }
-                            className={`w-1/2 py-1 ${idx % 2 === 0 ? 'pr-1.5' : 'pl-1.5'} ${
-                              empty ? 'opacity-45' : 'active:opacity-75'
-                            }`}
-                          >
-                            <View
-                              className="flex-row items-center justify-between gap-2 rounded-xl px-2.5 py-1.5"
-                              style={{
-                                backgroundColor: active ? palette.surfaceMuted : 'transparent',
-                                borderWidth: 1,
-                                borderColor: active ? palette.border : 'transparent',
-                              }}
-                            >
-                              <View className="min-w-0 flex-1 flex-row items-center gap-2">
-                                <View
-                                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                                  style={{ backgroundColor: b.color }}
-                                />
-                                <Text
-                                  numberOfLines={1}
-                                  style={{ color: active ? palette.text : palette.textMuted }}
-                                  className={`flex-1 text-[12px] ${
-                                    active ? 'font-madefor-semibold' : 'font-madefor'
-                                  }`}
-                                >
-                                  {b.label}
-                                </Text>
-                              </View>
-                              <Text
-                                className="shrink-0 font-sora-semibold text-[13px]"
-                                style={{ color: palette.text }}
-                              >
-                                {b.count}
-                              </Text>
-                            </View>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </>
-                );
-              })()}
-            </View>
-          ) : null}
-
-          {!isPending && !isError && allLeads.length > 0 ? (
-            <SectionTitle
-              action={
-                activeBucketMeta ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setSelectedBucket(null)}
-                    hitSlop={8}
-                    className="active:opacity-70"
-                  >
-                    <Text className="font-madefor-medium text-[13px] text-secondary">
-                      Show all
-                    </Text>
-                  </Pressable>
-                ) : undefined
-              }
-            >
-              {activeBucketMeta
-                ? `${activeBucketMeta.label} (${sortedLeads.length})`
-                : 'Assigned leads'}
-            </SectionTitle>
-          ) : null}
-
-          {allLeads.length >= 2 ? (
-            <View className="mb-3 flex-row items-center gap-2">
-              <View
-                style={{ backgroundColor: palette.surface, borderColor: palette.border }}
-                className="flex-1 flex-row items-center gap-2 rounded-2xl border px-3.5"
-              >
-                <Icon d={searchIconPath} color={palette.textMuted} size={18} />
-                <TextInput
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder="Search client, code, site…"
-                  placeholderTextColor={palette.textMuted}
-                  style={{ color: palette.text }}
-                  className="min-h-11 flex-1 font-madefor text-[14px]"
-                  returnKeyType="search"
-                />
-                {query ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Clear search"
-                    onPress={() => setQuery('')}
-                    className="py-2 pl-1 active:opacity-70"
-                  >
-                    <Text className="font-madefor-medium text-[12px] text-secondary">Clear</Text>
-                  </Pressable>
-                ) : null}
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Sort by ${SORT_LABELS[sortBy]}. Tap to change.`}
-                onPress={() => setSortBy((prev) => NEXT_SORT[prev])}
-                style={{ backgroundColor: palette.surface, borderColor: palette.border }}
-                className="min-h-11 justify-center rounded-2xl border px-3.5 active:opacity-75"
+                accessibilityLabel="Notifications, new updates"
+                hitSlop={8}
+                onPress={() => router.push('/home/notifications' as never)}
+                className="h-12 w-12 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-70"
               >
-                <Text className="font-madefor-medium text-[12px]" style={{ color: palette.text }}>
-                  {SORT_LABELS[sortBy]}
-                </Text>
+                <Icon d={dashIcons.bell} color={colors.primary} size={22} />
+                <View
+                  className="absolute right-[11px] top-[10px] h-[10px] w-[10px] rounded-full border-2 border-white"
+                  style={{ backgroundColor: '#EF4444' }}
+                />
               </Pressable>
+            </View>
+          </View>
+
+          {allLeads.length >= 2 ? (
+            <View className="mb-3 flex-row items-center gap-2.5 rounded-2xl border border-primary/10 bg-white px-3.5">
+              <Icon d={searchIconPath} color="rgba(73,54,48,0.45)" size={18} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search by client, lead code, or site…"
+                placeholderTextColor="rgba(73,54,48,0.45)"
+                className="min-h-11 flex-1 font-madefor text-[14px] text-primary"
+                returnKeyType="search"
+              />
+              {query ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                  onPress={() => setQuery('')}
+                  className="py-2 pl-2 active:opacity-70"
+                >
+                  <Text className="font-madefor-medium text-[12px] text-secondary">Clear</Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : null}
 
+          {complaintsEnabled ? (
+            <View className="mb-4">
+              <ComplaintsHomeCard
+                complaints={complaints}
+                onOpen={() => router.push('/home/complaints')}
+                onRaise={() => router.push('/home/complaints/new')}
+              />
+            </View>
+          ) : null}
+
+          {stageFilters.length > 1 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ flexGrow: 0 }}
+              className="-mx-5 mb-2"
+              contentContainerStyle={{ paddingHorizontal: 20, gap: 8, alignItems: 'center' }}
+            >
+              {[
+                { slug: null as string | null, label: 'All', count: allLeads.length },
+                ...stageFilters,
+              ].map((f) => {
+                const active = selectedStage === f.slug;
+                return (
+                  <Pressable
+                    key={f.slug ?? 'all'}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setSelectedStage(f.slug === null ? null : active ? null : f.slug)}
+                    style={{
+                      backgroundColor: active ? colors.primary : '#FFFFFF',
+                      borderColor: active ? colors.primary : 'rgba(73,54,48,0.15)',
+                      borderWidth: 1,
+                      borderRadius: 999,
+                      paddingHorizontal: 14,
+                      paddingVertical: 8,
+                    }}
+                    className="active:opacity-75"
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={{ color: active ? '#FFFFFF' : 'rgba(73,54,48,0.75)' }}
+                      className="font-madefor-medium text-[12px]"
+                    >
+                      {f.label} ({f.count})
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : null}
+
           {isPending ? (
-            <View className="mt-2 gap-3">
-              {[0, 1, 2].map((i) => (
-                <View
-                  key={i}
-                  style={cardShadow}
-                  className="rounded-[24px] border border-primary/10 bg-white p-4"
-                >
-                  <View className="flex-row items-center justify-between gap-4">
-                    <View className="flex-1 gap-2.5">
-                      <View className="h-5 w-24 rounded-full bg-primary/10" />
-                      <View className="h-6 w-44 rounded-lg bg-primary/10" />
-                      <View className="h-4 w-32 rounded-lg bg-primary/5" />
-                    </View>
-                    <View className="h-[62px] w-[62px] rounded-full bg-primary/10" />
-                  </View>
-                  <View className="mt-4 flex-row gap-2 border-t border-primary/10 pt-3">
-                    <View className="h-6 w-24 rounded-full bg-primary/10" />
-                    <View className="h-6 w-16 rounded-full bg-primary/5" />
-                  </View>
-                </View>
-              ))}
+            <View className="items-center py-20">
+              <ActivityIndicator color={colors.secondary} />
             </View>
           ) : isError ? (
             <Notice
@@ -811,18 +646,30 @@ function ArchitectHome({
               actionLabel="Reset filters"
               onAction={() => {
                 setQuery('');
-                setSelectedBucket(null);
+                setSelectedStage(null);
               }}
             />
           ) : (
             <View className="gap-3">
+              <View className="flex-row items-center justify-between">
+                <SectionTitle>Assigned leads</SectionTitle>
+                {sortedLeads.length >= 2 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Sort by ${SORT_LABELS[sortBy]}. Tap to change.`}
+                    onPress={() => setSortBy((prev) => NEXT_SORT[prev])}
+                    className="mt-5 rounded-full border border-primary/15 bg-white px-3 py-1.5 active:opacity-75"
+                  >
+                    <Text className="font-madefor-medium text-[12px] text-primary/75">
+                      Sort: {SORT_LABELS[sortBy]}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
               {sortedLeads.map((lead) => {
                 const stage = stageLabel(lead.stage);
                 const count = lead.instance_count;
                 const progress = stageProgress(lead.stage);
-                const bucketKey = bucketForStage(lead.stage);
-                const bucketColor =
-                  ARCHITECT_STAGE_BUCKETS.find((b) => b.key === bucketKey)?.color ?? colors.secondary;
                 return (
                   <Pressable
                     key={lead.id}
@@ -839,35 +686,21 @@ function ArchitectHome({
                   >
                     <View className="flex-row items-center gap-3.5">
                       <View className="flex-1">
-                        <View className="flex-row items-center gap-2">
-                          <View
-                            style={{ backgroundColor: palette.surfaceMuted }}
-                            className="flex-row items-center gap-1.5 rounded-full px-2.5 py-1"
-                          >
-                            <View
-                              className="h-2 w-2 rounded-full"
-                              style={{ backgroundColor: bucketColor }}
-                            />
-                            <Text
-                              className="font-madefor-semibold text-[11px] uppercase tracking-[0.8px]"
-                              style={{ color: palette.text }}
-                            >
-                              {lead.lead_code}
-                            </Text>
-                          </View>
+                        <View className="self-start rounded-full bg-secondary/10 px-2.5 py-1">
+                          <Text className="font-madefor-semibold text-[11px] uppercase tracking-[0.8px] text-secondary">
+                            {lead.lead_code}
+                          </Text>
                         </View>
                         <Text
                           numberOfLines={1}
-                          style={{ color: palette.text }}
-                          className="mt-2 font-sora-semibold text-[18px] leading-[24px]"
+                          className="mt-2 font-sora-semibold text-[19px] leading-[24px] text-primary"
                         >
                           {lead.name || projectTitle(lead)}
                         </Text>
                         {lead.name ? (
                           <Text
                             numberOfLines={1}
-                            style={{ color: palette.textMuted }}
-                            className="mt-0.5 font-madefor-medium text-[13px]"
+                            className="mt-0.5 font-madefor-medium text-[13px] text-primary/75"
                           >
                             {projectTitle(lead)}
                           </Text>
@@ -889,41 +722,32 @@ function ArchitectHome({
                       </View>
                       <ProgressRing
                         percent={progress}
-                        size={60}
+                        size={62}
                         stroke={5.5}
-                        color={bucketColor}
-                        track={palette.border}
+                        track="rgba(73,54,48,0.09)"
                       >
                         <Text className="font-sora-semibold text-[13px]" style={{ color: palette.text }}>
                           {progress}%
                         </Text>
                       </ProgressRing>
                     </View>
-                    <View
-                      className="mt-3.5 flex-row items-center justify-between gap-2 pt-3"
-                      style={{ borderTopWidth: 1, borderTopColor: palette.border }}
-                    >
-                      <View className="flex-1 flex-row flex-wrap items-center gap-2">
+                    <View className="mt-3.5 flex-row flex-wrap items-center justify-between gap-2 border-t border-primary/10 pt-3">
+                      <View className="flex-row flex-wrap items-center gap-2">
                         {stage ? <Chip label={stage} tone="accent" /> : null}
                         <Chip label={`${count} ${count === 1 ? 'item' : 'items'}`} />
                       </View>
-                      <Icon d={icons.chevronRight} color={muted} size={18} />
+                      <View className="flex-row items-center gap-1">
+                        <Text className="font-madefor-semibold text-[12px] text-secondary">
+                          View
+                        </Text>
+                        <Icon d={icons.chevronRight} color={colors.secondary} size={16} />
+                      </View>
                     </View>
                   </Pressable>
                 );
               })}
             </View>
           )}
-
-          {complaintsEnabled ? (
-            <View className="mt-5">
-              <ComplaintsHomeCard
-                complaints={complaints}
-                onOpen={() => router.push('/home/complaints')}
-                onRaise={() => router.push('/home/complaints/new')}
-              />
-            </View>
-          ) : null}
 
           <BrandMark />
         </View>
