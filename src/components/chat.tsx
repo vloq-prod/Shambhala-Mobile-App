@@ -1,7 +1,7 @@
 import { format, isToday, isYesterday, parseISO } from 'date-fns';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { type PropsWithChildren, useCallback, useEffect, useRef, useState } from 'react';
+import { type PropsWithChildren, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -11,6 +11,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   View,
@@ -71,6 +72,7 @@ export const chatIcons = {
   play: 'M7 4v16l13-8z',
   pause: 'M8 5v14M16 5v14',
   reply: 'M9 17 4 12l5-5M20 18v-2a4 4 0 0 0-4-4H4',
+  copy: 'M9 9h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6',
   close: 'M18 6 6 18M6 6l12 12',
   lock: 'M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z',
@@ -722,6 +724,37 @@ function LinkPreviewCard({ url, own, onLongPress }: { url: string; own: boolean;
   );
 }
 
+function renderTextWithMentions(
+  segment: string,
+  mentionColor: string,
+  keyPrefix: string,
+) {
+  const MENTION_RE = /(^|\s)(@[A-Za-z0-9._-]+(?:\s+[A-Z][A-Za-z0-9._-]*){0,2})/g;
+  const nodes: ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let i = 0;
+  while ((match = MENTION_RE.exec(segment)) !== null) {
+    const lead = match[1];
+    const mention = match[2];
+    const mentionStart = match.index + lead.length;
+    if (mentionStart > lastIndex) {
+      nodes.push(<Text key={`${keyPrefix}-t-${i}`}>{segment.slice(lastIndex, mentionStart)}</Text>);
+    }
+    nodes.push(
+      <Text key={`${keyPrefix}-m-${i}`} style={{ color: mentionColor, fontWeight: '600' }}>
+        {mention}
+      </Text>,
+    );
+    lastIndex = mentionStart + mention.length;
+    i += 1;
+  }
+  if (lastIndex < segment.length) {
+    nodes.push(<Text key={`${keyPrefix}-end`}>{segment.slice(lastIndex)}</Text>);
+  }
+  return nodes.length ? nodes : segment;
+}
+
 function LinkedText({
   text,
   className,
@@ -734,6 +767,7 @@ function LinkedText({
   onLongPress?: () => void;
 }) {
   const { isDark } = useTheme();
+  const mentionColor = isDark ? '#FF9A68' : colors.secondary;
   const parts = text.split(URL_PART_RE);
   return (
     <Text className={className} style={style}>
@@ -754,7 +788,7 @@ function LinkedText({
             </Text>
           );
         }
-        return <Text key={idx}>{part}</Text>;
+        return <Text key={idx}>{renderTextWithMentions(part, mentionColor, `p-${idx}`)}</Text>;
       })}
     </Text>
   );
@@ -1678,6 +1712,16 @@ export function Composer({
   const author = replyingTo ? memberById(thread, replyingTo.senderId) : null;
   const canSend = text.trim().length > 0;
   const holdingMic = isRecording && !locked;
+  const mentionMatch = !isRecording ? text.match(/(?:^|\s)@([^\s@]*)$/) : null;
+  const mentionQuery = mentionMatch ? mentionMatch[1].toLowerCase() : null;
+  const mentionCandidates =
+    mentionQuery !== null
+      ? thread.members.filter((m) => m.name.toLowerCase().includes(mentionQuery))
+      : [];
+  const pickMention = (member: ChatMember) => {
+    setText((prev) => prev.replace(/@[^\s@]*$/, `@${member.name} `));
+    void Haptics.selectionAsync().catch(() => undefined);
+  };
   const cancelOpacity = drag.x.interpolate({
     inputRange: [-CANCEL_AT, 0],
     outputRange: [0.2, 1],
@@ -1695,6 +1739,37 @@ export function Composer({
         paddingHorizontal: 8,
       }}
     >
+      {mentionCandidates.length > 0 ? (
+        <View
+          style={{
+            backgroundColor: palette.surface,
+            borderWidth: 1,
+            borderColor: palette.border,
+            maxHeight: 144,
+          }}
+          className="mb-1.5 overflow-hidden rounded-[14px]"
+        >
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            {mentionCandidates.map((m) => (
+              <Pressable
+                key={m.id}
+                onPress={() => pickMention(m)}
+                accessibilityRole="button"
+                accessibilityLabel={`Mention ${m.name}`}
+                className="flex-row items-center gap-2 px-3 py-2 active:opacity-65"
+              >
+                <Avatar name={m.name} size={22} />
+                <Text numberOfLines={1} style={{ color: palette.text }} className="flex-1 font-madefor-medium text-[13px]">
+                  {m.name}
+                </Text>
+                <Text className="font-madefor text-[11px]" style={{ color: palette.textMuted }}>
+                  {m.role}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
       {hint ? (
         <View className="mb-1.5 self-end rounded-[12px] bg-primary px-3 py-2">
           <Text className="font-madefor-medium text-[13px] text-white">

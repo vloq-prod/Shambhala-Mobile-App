@@ -1,5 +1,7 @@
 import { Image } from 'expo-image';
+import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
+import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -722,6 +724,31 @@ function ChatView({ chat }: { chat: ChatController }) {
             setActionsFor(null);
           }}
         />
+        {(() => {
+          if (!actionsFor || actionsFor.deleted) return null;
+          const copyText =
+            actionsFor.kind === 'text'
+              ? actionsFor.text
+              : actionsFor.kind === 'photo'
+                ? actionsFor.caption ?? null
+                : actionsFor.kind === 'document'
+                  ? actionsFor.name
+                  : actionsFor.kind === 'auto'
+                    ? [actionsFor.title, actionsFor.body].filter(Boolean).join('\n')
+                    : null;
+          if (!copyText) return null;
+          return (
+            <SheetAction
+              icon={chatIcons.copy}
+              label="Copy"
+              onPress={() => {
+                void Clipboard.setStringAsync(copyText);
+                void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+                setActionsFor(null);
+              }}
+            />
+          );
+        })()}
         {canDelete ? (
           <SheetAction
             icon={chatIcons.trash}
