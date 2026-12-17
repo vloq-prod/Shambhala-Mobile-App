@@ -829,9 +829,9 @@ function ArchitectHome({
                     accessibilityRole="button"
                     accessibilityHint="Opens lead tracker"
                     onPress={() =>
-                      router.push({
+                      router.navigate({
                         pathname: '/project/[leadId]',
-                        params: { leadId: String(lead.id) },
+                        params: { leadId: String(lead.id), from: 'home' },
                       })
                     }
                     style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
