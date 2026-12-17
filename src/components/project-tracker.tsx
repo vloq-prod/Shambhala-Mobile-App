@@ -1033,16 +1033,16 @@ export function HandoverDetailsView({
         <Card className="mt-5 items-center px-6 py-8">
           <View
             className="h-12 w-12 items-center justify-center rounded-full"
-            style={{ backgroundColor: '#F3ECE8' }}
+            style={{ backgroundColor: palette.surfaceMuted }}
           >
-            <Icon d={trackerIcons.file} color={muted} size={22} />
+            <Icon d={trackerIcons.file} color={palette.textMuted} size={22} />
           </View>
-          <Text className="mt-3 font-sora-semibold text-[15px] text-primary">
+          <Text style={{ color: palette.text }} className="mt-3 font-sora-semibold text-[15px]">
             No handover documents yet
           </Text>
           <Text
             className="mt-1 text-center font-madefor text-[13px] leading-[19px]"
-            style={{ color: muted }}
+            style={{ color: palette.textMuted }}
           >
             Your final site photos, warranty cards, and handover records will appear here once uploaded.
           </Text>
@@ -1065,6 +1065,7 @@ export function ProductionDetailsView({
 }: {
   production: ProductionSummary | null | undefined;
 }) {
+  const { palette } = useTheme();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [viewerImages, setViewerImages] = useState<{ uri: string; name?: string }[]>([]);
   const [openDoc, setOpenDoc] = useState<TrackerDocument | null>(null);
@@ -1085,7 +1086,7 @@ export function ProductionDetailsView({
   const renderFiles = (files: TrackerDocument[], emptyText: string) => {
     if (!files.length) {
       return (
-        <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+        <Text className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
           {emptyText}
         </Text>
       );
@@ -1101,17 +1102,17 @@ export function ProductionDetailsView({
 
   return (
     <View>
-      <Text className="font-sora-semibold text-[22px] text-primary">Production Details</Text>
-      <Text className="mt-1 font-madefor text-[13px]" style={{ color: muted }}>
+      <Text style={{ color: palette.text }} className="font-sora-semibold text-[22px]">Production Details</Text>
+      <Text className="mt-1 font-madefor text-[13px]" style={{ color: palette.textMuted }}>
         Boxes count, woodwork, hardware, and QC photos.
       </Text>
 
       <SectionHeading>No. of Boxes</SectionHeading>
       <Card className="p-[18px]">
-        <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+        <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           Total Boxes
         </Text>
-        <Text className="mt-1 font-sora-semibold text-[22px] text-primary">
+        <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[22px]">
           {production?.no_of_boxes ?? 'Not set'}
         </Text>
       </Card>
@@ -1120,7 +1121,7 @@ export function ProductionDetailsView({
       <Card className="gap-3 p-[18px]">
         {renderFiles(production?.woodwork_files ?? [], 'No woodwork files uploaded yet.')}
         {production?.woodwork_remark ? (
-          <Text className="font-madefor text-[13px]" style={{ color: body }}>
+          <Text className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
             Remark: {production.woodwork_remark}
           </Text>
         ) : null}
@@ -1418,32 +1419,33 @@ function ItemStatuses({ stage }: { stage: TrackerStage }) {
 
 /** On Hold / Delayed: reason and action are always shown, with the dates that apply. */
 function HoldCard({ stage }: { stage: CurrentStage }) {
+  const { palette, isDark } = useTheme();
   const hold = stage.hold!;
   const onHold = hold.status === 'ON_HOLD';
   const tone = onHold
     ? {
-        border: '#FCD34D',
-        head: '#FFFBEB',
-        line: '#FDE68A',
-        icon: '#B45309',
-        iconBg: '#FEF3C7',
-        title: '#78350F',
-        sub: '#92400E',
+        border: isDark ? 'rgba(252,211,77,0.35)' : '#FCD34D',
+        head: isDark ? 'rgba(245,158,11,0.14)' : '#FFFBEB',
+        line: isDark ? 'rgba(252,211,77,0.22)' : '#FDE68A',
+        icon: isDark ? '#FBBF24' : '#B45309',
+        iconBg: isDark ? 'rgba(245,158,11,0.22)' : '#FEF3C7',
+        title: isDark ? '#FDE68A' : '#78350F',
+        sub: isDark ? '#FCD34D' : '#92400E',
       }
     : {
-        border: '#FCA5A5',
-        head: '#FEF2F2',
-        line: '#FECACA',
-        icon: '#B91C1C',
-        iconBg: '#FEE2E2',
-        title: '#7F1D1D',
-        sub: '#991B1B',
+        border: isDark ? 'rgba(252,165,165,0.35)' : '#FCA5A5',
+        head: isDark ? 'rgba(239,68,68,0.14)' : '#FEF2F2',
+        line: isDark ? 'rgba(252,165,165,0.22)' : '#FECACA',
+        icon: isDark ? '#F87171' : '#B91C1C',
+        iconBg: isDark ? 'rgba(239,68,68,0.22)' : '#FEE2E2',
+        title: isDark ? '#FECACA' : '#7F1D1D',
+        sub: isDark ? '#FCA5A5' : '#991B1B',
       };
 
   return (
     <View
-      className="mt-4 overflow-hidden rounded-[24px] border bg-white"
-      style={[cardShadow, { borderColor: tone.border }]}
+      className="mt-4 overflow-hidden rounded-[24px] border"
+      style={[cardShadow, { backgroundColor: palette.surface, borderColor: tone.border }]}
     >
       <View
         className="flex-row items-center gap-3 border-b px-5 py-4"
@@ -1471,22 +1473,22 @@ function HoldCard({ stage }: { stage: CurrentStage }) {
         {!onHold && stage.revised ? (
           <View
             className="flex-row items-center justify-between rounded-2xl p-3.5"
-            style={{ backgroundColor: canvas }}
+            style={{ backgroundColor: palette.surfaceMuted }}
           >
             <View>
-              <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+              <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                 Original date
               </Text>
               <View className="mt-1">
                 <DetailText struck>{formatDay(stage.original_expected_date) ?? '—'}</DetailText>
               </View>
             </View>
-            <Icon d={trackerIcons.arrow} color={muted} size={20} />
+            <Icon d={trackerIcons.arrow} color={palette.textMuted} size={20} />
             <View className="items-end">
-              <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+              <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                 Revised date
               </Text>
-              <Text className="mt-1 font-madefor-bold text-[15px] text-primary">
+              <Text style={{ color: palette.text }} className="mt-1 font-madefor-bold text-[15px]">
                 {formatDay(stage.latest_expected_date)}
               </Text>
             </View>
@@ -1499,21 +1501,21 @@ function HoldCard({ stage }: { stage: CurrentStage }) {
         {onHold ? (
           <View
             className="flex-row justify-between rounded-2xl p-3.5"
-            style={{ backgroundColor: canvas }}
+            style={{ backgroundColor: palette.surfaceMuted }}
           >
             <View className="w-[47%]">
-              <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+              <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                 Expected to resume
               </Text>
-              <Text className="mt-1 font-madefor-bold text-[15px] text-primary">
+              <Text style={{ color: palette.text }} className="mt-1 font-madefor-bold text-[15px]">
                 {formatDay(hold.resume_date) ?? 'To be confirmed'}
               </Text>
             </View>
             <View className="w-[47%]">
-              <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+              <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                 Responsible team
               </Text>
-              <Text className="mt-1 font-madefor-bold text-[15px] text-primary">
+              <Text style={{ color: palette.text }} className="mt-1 font-madefor-bold text-[15px]">
                 {stage.department}
               </Text>
             </View>
@@ -1682,6 +1684,7 @@ export function BookingDetailsBody({
   // const balance = total !== null ? Math.max(total - advance, 0) : null;
   // const paidPct = total && total > 0 ? Math.min(Math.max((advance / total) * 100, 0), 100) : 0;
   // const savings = mrp !== null && total !== null && mrp > total ? mrp - total : 0;
+  const { palette, isDark } = useTheme();
   const confirmedDay = booking.confirmed_at ? formatDay(booking.confirmed_at) : null;
 
   return (
@@ -1690,47 +1693,50 @@ export function BookingDetailsBody({
       <View className="items-center px-2 pt-2">
         <View
           className="mb-4 h-14 w-14 items-center justify-center rounded-full"
-          style={{ backgroundColor: '#E5F2E8' }}
+          style={{ backgroundColor: isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8' }}
         >
           <View
             className="h-7 w-7 items-center justify-center rounded-full border-[1.8px]"
-            style={{ borderColor: '#3B6E4C' }}
+            style={{ borderColor: isDark ? '#6EE7B7' : '#3B6E4C' }}
           >
-            <Icon d={trackerIcons.check} color="#3B6E4C" size={14} />
+            <Icon d={trackerIcons.check} color={isDark ? '#6EE7B7' : '#3B6E4C'} size={14} />
           </View>
         </View>
-        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+        <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[26px] tracking-[-0.7px]">
           Booking confirmed<Text className="text-secondary">.</Text>
         </Text>
-        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: muted }}>
+        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: palette.textMuted }}>
           Your dream space is one step closer.
         </Text>
 
         <View className="mt-4 items-center">
           <View className="flex-row items-center gap-2">
             <Icon d={icons.armchair} color={colors.secondary} size={16} />
-            <Text numberOfLines={1} className="font-sora-semibold text-[16px] text-primary">
+            <Text style={{ color: palette.text }} numberOfLines={1} className="font-sora-semibold text-[16px]">
               {project.name}
             </Text>
           </View>
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
             {[project.lead_code, confirmedDay ? `Confirmed on ${confirmedDay}` : null].filter(Boolean).join(' · ')}
           </Text>
         </View>
       </View>
 
       {/* Payment Milestone Card */}
-      <View className="rounded-[22px] border border-primary/10 bg-white p-5">
+      <View
+        style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
+        className="rounded-[22px] p-5"
+      >
         <View className="flex-row items-center justify-between">
           <Text
             className="font-madefor-medium text-[11px] uppercase tracking-[0.8px]"
-            style={{ color: muted }}
+            style={{ color: palette.textMuted }}
           >
             Payment status
           </Text>
           <View className="flex-row items-center gap-1.5">
-            <View className="h-2 w-2 rounded-full" style={{ backgroundColor: '#2F6B43' }} />
-            <Text className="font-madefor-semibold text-[12px]" style={{ color: '#2F6B43' }}>
+            <View className="h-2 w-2 rounded-full" style={{ backgroundColor: isDark ? '#6EE7B7' : '#2F6B43' }} />
+            <Text className="font-madefor-semibold text-[12px]" style={{ color: isDark ? '#6EE7B7' : '#2F6B43' }}>
               Booking advance
             </Text>
           </View>
@@ -1738,29 +1744,29 @@ export function BookingDetailsBody({
 
         <View className="mt-4 flex-row items-end justify-between">
           <View>
-            <Text className="font-sora-semibold text-[34px] leading-[38px] tracking-[-1px]" style={{ color: '#2F6B43' }}>
+            <Text className="font-sora-semibold text-[34px] leading-[38px] tracking-[-1px]" style={{ color: isDark ? '#6EE7B7' : '#2F6B43' }}>
               10%
             </Text>
-            <Text className="mt-0.5 font-madefor-medium text-[13px]" style={{ color: body }}>
+            <Text className="mt-0.5 font-madefor-medium text-[13px]" style={{ color: palette.textMuted }}>
               Payment completed
             </Text>
           </View>
 
           <View className="items-end">
-            <Text className="font-sora-semibold text-[22px] leading-[28px] tracking-[-0.6px] text-primary">
+            <Text style={{ color: palette.text }} className="font-sora-semibold text-[22px] leading-[28px] tracking-[-0.6px]">
               90%
             </Text>
-            <Text className="mt-0.5 font-madefor text-[13px]" style={{ color: muted }}>
+            <Text className="mt-0.5 font-madefor text-[13px]" style={{ color: palette.textMuted }}>
               Pending
             </Text>
           </View>
         </View>
 
-        <View className="mt-4 h-2 overflow-hidden rounded-full" style={{ backgroundColor: '#EFE7E0' }}>
-          <View className="h-full rounded-full" style={{ width: '10%', backgroundColor: '#2F6B43' }} />
+        <View className="mt-4 h-2 overflow-hidden rounded-full" style={{ backgroundColor: palette.surfaceMuted }}>
+          <View className="h-full rounded-full" style={{ width: '10%', backgroundColor: isDark ? '#6EE7B7' : '#2F6B43' }} />
         </View>
 
-        <Text className="mt-3 font-madefor text-[12px] leading-[18px]" style={{ color: muted }}>
+        <Text className="mt-3 font-madefor text-[12px] leading-[18px]" style={{ color: palette.textMuted }}>
           Booking advance received. Remaining balance will follow your project milestones.
         </Text>
       </View>
@@ -1793,6 +1799,7 @@ export function FinalMeasurementDetailsBody({
   fm: FinalMeasurementSummary;
   project: ProjectTrackerData['project'];
 }) {
+  const { palette, isDark } = useTheme();
   const completedDay = fm.completed_at ? formatDay(fm.completed_at) : null;
   const hasAnyDocs = fm.measurement_documents.length > 0 || fm.site_photos.length > 0;
 
@@ -1802,41 +1809,44 @@ export function FinalMeasurementDetailsBody({
       <View className="items-center px-2 pt-2">
         <View
           className="mb-4 h-14 w-14 items-center justify-center rounded-full"
-          style={{ backgroundColor: '#E5F2E8' }}
+          style={{ backgroundColor: isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8' }}
         >
           <View
             className="h-7 w-7 items-center justify-center rounded-full border-[1.8px]"
-            style={{ borderColor: '#3B6E4C' }}
+            style={{ borderColor: isDark ? '#6EE7B7' : '#3B6E4C' }}
           >
-            <Icon d={trackerIcons.check} color="#3B6E4C" size={14} />
+            <Icon d={trackerIcons.check} color={isDark ? '#6EE7B7' : '#3B6E4C'} size={14} />
           </View>
         </View>
-        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+        <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[26px] tracking-[-0.7px]">
           Final measurement done<Text className="text-secondary">.</Text>
         </Text>
-        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: muted }}>
+        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: palette.textMuted }}>
           Your site dimensions and photos are captured.
         </Text>
 
         <View className="mt-4 items-center">
           <View className="flex-row items-center gap-2">
             <Icon d={icons.armchair} color={colors.secondary} size={16} />
-            <Text numberOfLines={1} className="font-sora-semibold text-[16px] text-primary">
+            <Text style={{ color: palette.text }} numberOfLines={1} className="font-sora-semibold text-[16px]">
               {project.name}
             </Text>
           </View>
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
             {[project.lead_code, completedDay ? `Completed on ${completedDay}` : null].filter(Boolean).join(' · ')}
           </Text>
         </View>
       </View>
 
       {fm.notes ? (
-        <View className="rounded-[22px] border border-primary/10 bg-white p-5">
-          <Text className="mb-1.5 font-madefor-medium text-[12px]" style={{ color: muted }}>
+        <View
+          style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
+          className="rounded-[22px] p-5"
+        >
+          <Text className="mb-1.5 font-madefor-medium text-[12px]" style={{ color: palette.textMuted }}>
             Measurement notes
           </Text>
-          <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: body }}>
+          <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: palette.text }}>
             {fm.notes}
           </Text>
         </View>
@@ -1865,8 +1875,11 @@ export function FinalMeasurementDetailsBody({
       ) : null}
 
       {!hasAnyDocs ? (
-        <View className="rounded-[22px] border border-primary/10 bg-white p-5">
-          <Text className="font-madefor text-[14px] leading-[20px]" style={{ color: muted }}>
+        <View
+          style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
+          className="rounded-[22px] p-5"
+        >
+          <Text className="font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
             No measurement documents or site photos uploaded yet.
           </Text>
         </View>
@@ -1882,6 +1895,7 @@ export function ClientApprovalDetailsBody({
   approval: ClientApprovalSummary;
   project: ProjectTrackerData['project'];
 }) {
+  const { palette, isDark } = useTheme();
   const reachedDay = approval.stage_reached_at ? formatDay(approval.stage_reached_at) : null;
   const hasAnyDocs = approval.ppt_documents.length > 0 || approval.quote_documents.length > 0;
 
@@ -1890,19 +1904,23 @@ export function ClientApprovalDetailsBody({
       <View className="items-center px-2 pt-2">
         <View
           className="mb-4 h-14 w-14 items-center justify-center rounded-full"
-          style={{ backgroundColor: approval.approved ? '#E5F2E8' : '#FEF3C7' }}
+          style={{
+            backgroundColor: approval.approved
+              ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+              : isDark ? 'rgba(245,158,11,0.2)' : '#FEF3C7',
+          }}
         >
           <Icon
             d={approval.approved ? trackerIcons.check : trackerIcons.clock}
-            color={approval.approved ? '#3B6E4C' : '#B45309'}
+            color={approval.approved ? (isDark ? '#6EE7B7' : '#3B6E4C') : (isDark ? '#FBBF24' : '#B45309')}
             size={22}
           />
         </View>
-        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+        <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[26px] tracking-[-0.7px]">
           {approval.approved ? 'Designs approved' : 'Ready for review'}
           <Text className="text-secondary">.</Text>
         </Text>
-        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: muted }}>
+        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: palette.textMuted }}>
           {approval.approved
             ? 'Your approved presentation and quotation are below.'
             : 'Review the presentation and quotation shared by your design team.'}
@@ -1911,11 +1929,11 @@ export function ClientApprovalDetailsBody({
         <View className="mt-4 items-center">
           <View className="flex-row items-center gap-2">
             <Icon d={icons.armchair} color={colors.secondary} size={16} />
-            <Text numberOfLines={1} className="font-sora-semibold text-[16px] text-primary">
+            <Text style={{ color: palette.text }} numberOfLines={1} className="font-sora-semibold text-[16px]">
               {project.name}
             </Text>
           </View>
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
             {[project.lead_code, reachedDay ? `Shared on ${reachedDay}` : null].filter(Boolean).join(' · ')}
           </Text>
         </View>
@@ -1944,8 +1962,11 @@ export function ClientApprovalDetailsBody({
       ) : null}
 
       {!hasAnyDocs ? (
-        <View className="rounded-[22px] border border-primary/10 bg-white p-5">
-          <Text className="font-madefor text-[14px] leading-[20px]" style={{ color: muted }}>
+        <View
+          style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
+          className="rounded-[22px] p-5"
+        >
+          <Text className="font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
             No presentation or quotation documents have been shared yet.
           </Text>
         </View>
@@ -1981,6 +2002,7 @@ export function ClientDocsDetailsBody({
   docs: ClientDocsSummary;
   project: ProjectTrackerData['project'];
 }) {
+  const { palette } = useTheme();
   const reachedDay = docs.stage_reached_at ? formatDay(docs.stage_reached_at) : null;
   const multiple = docs.instances.length > 1;
   const headline = reviewHeadline(docs.review, docs.approved);
@@ -1995,22 +2017,22 @@ export function ClientDocsDetailsBody({
         >
           <Icon d={headline.icon} color={headline.tint} size={22} />
         </View>
-        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+        <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[26px] tracking-[-0.7px]">
           {headline.title}
           <Text className="text-secondary">.</Text>
         </Text>
-        <Text className="mt-1.5 text-center font-madefor text-[14px] leading-[20px]" style={{ color: muted }}>
+        <Text className="mt-1.5 text-center font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
           {headline.text}
         </Text>
 
         <View className="mt-4 items-center">
           <View className="flex-row items-center gap-2">
             <Icon d={icons.armchair} color={colors.secondary} size={16} />
-            <Text numberOfLines={1} className="font-sora-semibold text-[16px] text-primary">
+            <Text style={{ color: palette.text }} numberOfLines={1} className="font-sora-semibold text-[16px]">
               {project.name}
             </Text>
           </View>
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
             {[
               project.lead_code,
               approvedDay ? `Approved ${approvedDay}` : reachedDay ? `Started ${reachedDay}` : null,
@@ -2071,12 +2093,16 @@ export function ClientDocsDetailsBody({
 }
 
 function EmptyNote({ icon, text }: { icon: string; text: string }) {
+  const { palette } = useTheme();
   return (
-    <View className="flex-row items-center gap-3 rounded-[20px] border border-dashed border-primary/15 bg-white/70 px-4 py-4">
-      <View className="h-9 w-9 items-center justify-center rounded-full" style={{ backgroundColor: canvas }}>
-        <Icon d={icon} color={muted} size={16} />
+    <View
+      style={{ backgroundColor: palette.surface, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.border }}
+      className="flex-row items-center gap-3 rounded-[20px] px-4 py-4"
+    >
+      <View className="h-9 w-9 items-center justify-center rounded-full" style={{ backgroundColor: palette.surfaceMuted }}>
+        <Icon d={icon} color={palette.textMuted} size={16} />
       </View>
-      <Text className="flex-1 font-madefor text-[13px] leading-[19px]" style={{ color: muted }}>
+      <Text className="flex-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
         {text}
       </Text>
     </View>
@@ -2092,29 +2118,44 @@ function InstanceSelectionCard({
   index: number;
   showTitle: boolean;
 }) {
+  const { palette, isDark } = useTheme();
   const filled = SELECTION_ROWS.filter((row) => instance[row.key]?.options.length).length;
   const complete = filled === SELECTION_ROWS.length;
 
   return (
-    <View className="overflow-hidden rounded-[22px] border border-primary/10 bg-white" style={cardShadow}>
+    <View
+      className="overflow-hidden rounded-[22px]"
+      style={[cardShadow, { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }]}
+    >
       {showTitle ? (
-        <View className="flex-row items-center gap-3 border-b border-primary/5 px-4 py-3.5">
+        <View
+          style={{ borderBottomWidth: 1, borderBottomColor: palette.border }}
+          className="flex-row items-center gap-3 px-4 py-3.5"
+        >
           <View
             className="h-8 w-8 items-center justify-center rounded-full"
-            style={{ backgroundColor: colors.primary }}
+            style={{ backgroundColor: palette.primary }}
           >
-            <Text className="font-sora-semibold text-[12px] text-white">{index + 1}</Text>
+            <Text style={{ color: isDark ? '#171210' : '#FFFFFF' }} className="font-sora-semibold text-[12px]">{index + 1}</Text>
           </View>
-          <Text numberOfLines={1} className="flex-1 font-sora-semibold text-[15px] text-primary">
+          <Text style={{ color: palette.text }} numberOfLines={1} className="flex-1 font-sora-semibold text-[15px]">
             {instance.title}
           </Text>
           <View
             className="rounded-full px-2.5 py-1"
-            style={{ backgroundColor: complete ? '#E5F2E8' : '#FEF3C7' }}
+            style={{
+              backgroundColor: complete
+                ? isDark ? 'rgba(59,110,76,0.25)' : '#E5F2E8'
+                : isDark ? 'rgba(245,158,11,0.2)' : '#FEF3C7',
+            }}
           >
             <Text
               className="font-madefor-semibold text-[11px]"
-              style={{ color: complete ? '#3B6E4C' : '#B45309' }}
+              style={{
+                color: complete
+                  ? isDark ? '#6EE7B7' : '#3B6E4C'
+                  : isDark ? '#FBBF24' : '#B45309',
+              }}
             >
               {complete ? 'Finalised' : `${filled}/${SELECTION_ROWS.length} selected`}
             </Text>
@@ -2146,6 +2187,7 @@ export function SiteReadinessDetailsBody({
   readiness: SiteReadinessSummary;
   project: ProjectTrackerData['project'];
 }) {
+  const { palette, isDark } = useTheme();
   const total = readiness.items.length;
   const readyCount = readiness.items.filter((i) => i.value === true).length;
   const notReadyCount = readiness.items.filter((i) => i.value === false).length;
@@ -2157,19 +2199,23 @@ export function SiteReadinessDetailsBody({
       <View className="items-center px-2 pt-2">
         <View
           className="mb-4 h-14 w-14 items-center justify-center rounded-full"
-          style={{ backgroundColor: readiness.completed ? '#E5F2E8' : '#FEF3C7' }}
+          style={{
+            backgroundColor: readiness.completed
+              ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+              : isDark ? 'rgba(245,158,11,0.2)' : '#FEF3C7',
+          }}
         >
           <Icon
             d={readiness.completed ? trackerIcons.check : trackerIcons.clock}
-            color={readiness.completed ? '#3B6E4C' : '#B45309'}
+            color={readiness.completed ? (isDark ? '#6EE7B7' : '#3B6E4C') : (isDark ? '#FBBF24' : '#B45309')}
             size={22}
           />
         </View>
-        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+        <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[26px] tracking-[-0.7px]">
           {readiness.completed ? 'Site readiness complete' : 'Site readiness checklist'}
           <Text className="text-secondary">.</Text>
         </Text>
-        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: muted }}>
+        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: palette.textMuted }}>
           {project.name} · {project.lead_code}
         </Text>
       </View>
@@ -2177,40 +2223,40 @@ export function SiteReadinessDetailsBody({
       {total > 0 ? (
         <Card className="p-4">
           <View className="flex-row items-center justify-between">
-            <Text className="font-sora-semibold text-[15px] text-primary">Readiness progress</Text>
+            <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">Readiness progress</Text>
             <Text className="font-sora-semibold text-[15px] text-secondary">{readyPct}%</Text>
           </View>
-          <View className="mt-2.5 h-2 overflow-hidden rounded-full bg-primary/10">
+          <View style={{ backgroundColor: palette.surfaceMuted }} className="mt-2.5 h-2 overflow-hidden rounded-full">
             <View
               className="h-full rounded-full"
               style={{
                 width: `${readyPct}%`,
-                backgroundColor: readiness.completed ? '#3B6E4C' : colors.secondary,
+                backgroundColor: readiness.completed ? (isDark ? '#6EE7B7' : '#3B6E4C') : colors.secondary,
               }}
             />
           </View>
           <View className="mt-3.5 flex-row gap-2">
-            <View className="flex-1 rounded-2xl bg-primary/5 px-3 py-2.5">
-              <Text className="font-madefor text-[11px] uppercase tracking-[0.6px] text-primary/55">
+            <View style={{ backgroundColor: palette.surfaceMuted }} className="flex-1 rounded-2xl px-3 py-2.5">
+              <Text style={{ color: palette.textMuted }} className="font-madefor text-[11px] uppercase tracking-[0.6px]">
                 Ready
               </Text>
-              <Text className="mt-0.5 font-sora-semibold text-[17px]" style={{ color: '#3B6E4C' }}>
+              <Text className="mt-0.5 font-sora-semibold text-[17px]" style={{ color: isDark ? '#6EE7B7' : '#3B6E4C' }}>
                 {readyCount}
               </Text>
             </View>
-            <View className="flex-1 rounded-2xl bg-primary/5 px-3 py-2.5">
-              <Text className="font-madefor text-[11px] uppercase tracking-[0.6px] text-primary/55">
+            <View style={{ backgroundColor: palette.surfaceMuted }} className="flex-1 rounded-2xl px-3 py-2.5">
+              <Text style={{ color: palette.textMuted }} className="font-madefor text-[11px] uppercase tracking-[0.6px]">
                 Not ready
               </Text>
-              <Text className="mt-0.5 font-sora-semibold text-[17px]" style={{ color: '#B91C1C' }}>
+              <Text className="mt-0.5 font-sora-semibold text-[17px]" style={{ color: isDark ? '#F87171' : '#B91C1C' }}>
                 {notReadyCount}
               </Text>
             </View>
-            <View className="flex-1 rounded-2xl bg-primary/5 px-3 py-2.5">
-              <Text className="font-madefor text-[11px] uppercase tracking-[0.6px] text-primary/55">
+            <View style={{ backgroundColor: palette.surfaceMuted }} className="flex-1 rounded-2xl px-3 py-2.5">
+              <Text style={{ color: palette.textMuted }} className="font-madefor text-[11px] uppercase tracking-[0.6px]">
                 Pending
               </Text>
-              <Text className="mt-0.5 font-sora-semibold text-[17px] text-primary">
+              <Text style={{ color: palette.text }} className="mt-0.5 font-sora-semibold text-[17px]">
                 {pendingCount}
               </Text>
             </View>
@@ -2223,7 +2269,7 @@ export function SiteReadinessDetailsBody({
         <Card className="overflow-hidden">
           {total === 0 ? (
             <View className="p-5">
-              <Text className="font-madefor text-[14px]" style={{ color: muted }}>
+              <Text className="font-madefor text-[14px]" style={{ color: palette.textMuted }}>
                 No checklist items configured.
               </Text>
             </View>
@@ -2231,13 +2277,22 @@ export function SiteReadinessDetailsBody({
             readiness.items.map((item, idx) => {
               const isYes = item.value === true;
               const isNo = item.value === false;
-              const badgeBg = isYes ? '#E5F2E8' : isNo ? '#FEE2E2' : 'rgba(73,54,48,0.08)';
-              const badgeText = isYes ? '#3B6E4C' : isNo ? '#B91C1C' : 'rgba(73,54,48,0.65)';
+              const badgeBg = isYes
+                ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+                : isNo
+                  ? isDark ? 'rgba(239,68,68,0.2)' : '#FEE2E2'
+                  : palette.surfaceMuted;
+              const badgeText = isYes
+                ? isDark ? '#6EE7B7' : '#3B6E4C'
+                : isNo
+                  ? isDark ? '#F87171' : '#B91C1C'
+                  : palette.textMuted;
               const badgeLabel = isYes ? 'Yes' : isNo ? 'No' : 'Pending';
               return (
                 <View
                   key={item.key}
-                  className={`px-4 py-3.5 ${idx < total - 1 ? 'border-b border-primary/10' : ''}`}
+                  style={idx < total - 1 ? { borderBottomWidth: 1, borderBottomColor: palette.border } : undefined}
+                  className="px-4 py-3.5"
                 >
                   <View className="flex-row items-center gap-3">
                     <View
@@ -2257,7 +2312,7 @@ export function SiteReadinessDetailsBody({
                         </Text>
                       )}
                     </View>
-                    <Text className="flex-1 font-madefor-medium text-[14px] leading-5 text-primary">
+                    <Text style={{ color: palette.text }} className="flex-1 font-madefor-medium text-[14px] leading-5">
                       {item.label}
                     </Text>
                     <View className="rounded-full px-3 py-1" style={{ backgroundColor: badgeBg }}>
@@ -2267,8 +2322,8 @@ export function SiteReadinessDetailsBody({
                     </View>
                   </View>
                   {item.remark ? (
-                    <View className="mt-2.5 ml-11 rounded-xl bg-primary/5 px-3 py-2">
-                      <Text className="font-madefor text-[12px] leading-4" style={{ color: muted }}>
+                    <View style={{ backgroundColor: palette.surfaceMuted }} className="mt-2.5 ml-11 rounded-xl px-3 py-2">
+                      <Text className="font-madefor text-[12px] leading-4" style={{ color: palette.textMuted }}>
                         {item.remark}
                       </Text>
                     </View>
@@ -2298,10 +2353,14 @@ function SelectionRow({
   group: DesignSelectionGroup | null;
   last: boolean;
 }) {
+  const { palette } = useTheme();
   const options = group?.options ?? [];
 
   return (
-    <View className={`flex-row gap-3 py-3.5 ${last ? '' : 'border-b border-primary/5'}`}>
+    <View
+      style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: palette.border }}
+      className="flex-row gap-3 py-3.5"
+    >
       <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: bg }}>
         <Icon d={icon} color={tint} size={17} />
       </View>
@@ -2309,7 +2368,7 @@ function SelectionRow({
         <View className="flex-row items-center justify-between gap-2">
           <Text
             className="font-madefor-medium text-[11px] uppercase tracking-[0.8px]"
-            style={{ color: muted }}
+            style={{ color: palette.textMuted }}
           >
             {label}
           </Text>
@@ -2322,13 +2381,13 @@ function SelectionRow({
         {options.length > 0 ? (
           <View className="mt-1.5 flex-row flex-wrap gap-1.5">
             {options.map((option) => (
-              <View key={option} className="rounded-full px-2.5 py-1" style={{ backgroundColor: canvas }}>
-                <Text className="font-madefor-semibold text-[12.5px] text-primary">{option}</Text>
+              <View key={option} className="rounded-full px-2.5 py-1" style={{ backgroundColor: palette.surfaceMuted }}>
+                <Text style={{ color: palette.text }} className="font-madefor-semibold text-[12.5px]">{option}</Text>
               </View>
             ))}
           </View>
         ) : (
-          <Text className="mt-1 font-madefor text-[13px] italic" style={{ color: '#A8988F' }}>
+          <Text className="mt-1 font-madefor text-[13px] italic" style={{ color: palette.textMuted }}>
             To be confirmed
           </Text>
         )}
@@ -2354,6 +2413,7 @@ export function DispatchDetailsBody({
   dispatch: DispatchSummary;
   project: ProjectTrackerData['project'];
 }) {
+  const { palette, isDark } = useTheme();
   const hasDetails = Boolean(
     dispatch.dispatch_date ||
       dispatch.driver_name ||
@@ -2368,19 +2428,23 @@ export function DispatchDetailsBody({
       <View className="items-center px-2 pt-2">
         <View
           className="mb-4 h-14 w-14 items-center justify-center rounded-full"
-          style={{ backgroundColor: dispatch.dispatch_date ? '#E5F2E8' : '#FEF3C7' }}
+          style={{
+            backgroundColor: dispatch.dispatch_date
+              ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+              : isDark ? 'rgba(245,158,11,0.2)' : '#FEF3C7',
+          }}
         >
           <Icon
             d={dispatch.dispatch_date ? trackerIcons.check : trackerIcons.clock}
-            color={dispatch.dispatch_date ? '#3B6E4C' : '#B45309'}
+            color={dispatch.dispatch_date ? (isDark ? '#6EE7B7' : '#3B6E4C') : (isDark ? '#FBBF24' : '#B45309')}
             size={22}
           />
         </View>
-        <Text className="text-center font-sora-semibold text-[26px] tracking-[-0.7px] text-primary">
+        <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[26px] tracking-[-0.7px]">
           {dispatchDay ? `Dispatched · ${dispatchDay}` : 'Dispatch details'}
           <Text className="text-secondary">.</Text>
         </Text>
-        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: muted }}>
+        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: palette.textMuted }}>
           {project.name} · {project.lead_code}
         </Text>
       </View>
@@ -2390,7 +2454,7 @@ export function DispatchDetailsBody({
         <Card className="overflow-hidden">
           {!hasDetails ? (
             <View className="p-5">
-              <Text className="font-madefor text-[14px]" style={{ color: muted }}>
+              <Text className="font-madefor text-[14px]" style={{ color: palette.textMuted }}>
                 Dispatch details have not been added yet.
               </Text>
             </View>
@@ -2406,14 +2470,13 @@ export function DispatchDetailsBody({
               .map((row, idx, arr) => (
                 <View
                   key={row.label}
-                  className={`flex-row items-start justify-between gap-4 px-4 py-3.5 ${
-                    idx < arr.length - 1 ? 'border-b border-primary/10' : ''
-                  }`}
+                  style={idx < arr.length - 1 ? { borderBottomWidth: 1, borderBottomColor: palette.border } : undefined}
+                  className="flex-row items-start justify-between gap-4 px-4 py-3.5"
                 >
-                  <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+                  <Text className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
                     {row.label}
                   </Text>
-                  <Text className="flex-1 text-right font-madefor-medium text-[14px] text-primary">
+                  <Text style={{ color: palette.text }} className="flex-1 text-right font-madefor-medium text-[14px]">
                     {row.value}
                   </Text>
                 </View>
@@ -2432,7 +2495,7 @@ export function DispatchDetailsBody({
           </View>
         ) : (
           <Card className="p-5">
-            <Text className="font-madefor text-[14px]" style={{ color: muted }}>
+            <Text className="font-madefor text-[14px]" style={{ color: palette.textMuted }}>
               No dispatch documents uploaded yet.
             </Text>
           </Card>
@@ -2444,7 +2507,7 @@ export function DispatchDetailsBody({
         <Card className="overflow-hidden">
           {dispatch.pending_materials.length === 0 ? (
             <View className="p-5">
-              <Text className="font-madefor text-[14px]" style={{ color: muted }}>
+              <Text className="font-madefor text-[14px]" style={{ color: palette.textMuted }}>
                 No pending materials recorded.
               </Text>
             </View>
@@ -2455,21 +2518,32 @@ export function DispatchDetailsBody({
               return (
                 <View
                   key={item.id}
-                  className={`px-4 py-3.5 ${
-                    idx < dispatch.pending_materials.length - 1 ? 'border-b border-primary/10' : ''
-                  }`}
+                  style={
+                    idx < dispatch.pending_materials.length - 1
+                      ? { borderBottomWidth: 1, borderBottomColor: palette.border }
+                      : undefined
+                  }
+                  className="px-4 py-3.5"
                 >
                   <View className="flex-row items-start justify-between gap-3">
-                    <Text className="flex-1 font-madefor-medium text-[14px] leading-5 text-primary">
+                    <Text style={{ color: palette.text }} className="flex-1 font-madefor-medium text-[14px] leading-5">
                       {item.remark || 'Pending material'}
                     </Text>
                     <View
                       className="rounded-full px-3 py-1"
-                      style={{ backgroundColor: completed ? '#E5F2E8' : '#FEF3C7' }}
+                      style={{
+                        backgroundColor: completed
+                          ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+                          : isDark ? 'rgba(245,158,11,0.2)' : '#FEF3C7',
+                      }}
                     >
                       <Text
                         className="font-madefor-semibold text-[11px] capitalize"
-                        style={{ color: completed ? '#3B6E4C' : '#B45309' }}
+                        style={{
+                          color: completed
+                            ? isDark ? '#6EE7B7' : '#3B6E4C'
+                            : isDark ? '#FBBF24' : '#B45309',
+                        }}
                       >
                         {item.status}
                       </Text>
@@ -2532,9 +2606,9 @@ function DocumentRow({ document, tag }: { document: TrackerDocument; tag?: Revie
         </View>
         <View
           className="h-9 w-9 items-center justify-center rounded-full"
-          style={{ backgroundColor: '#F7F4F1' }}
+          style={{ backgroundColor: palette.surfaceMuted }}
         >
-          <Icon d={DOC_ACTION_ICONS.eye} color={colors.primary} size={16} />
+          <Icon d={DOC_ACTION_ICONS.eye} color={palette.primary} size={16} />
         </View>
       </Pressable>
       {isImage ? (
@@ -2587,16 +2661,18 @@ function FileBadge({ kind, pdf }: { kind?: TrackerDocument['kind']; pdf?: boolea
 }
 
 function ViewAllButton({ onPress }: { onPress: () => void }) {
+  const { palette } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      className="mt-4 min-h-[46px] flex-row items-center justify-center gap-1.5 rounded-full border border-primary/15 active:opacity-70"
+      style={{ borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface }}
+      className="mt-4 min-h-[46px] flex-row items-center justify-center gap-1.5 rounded-full active:opacity-70"
     >
-      <Text className="font-madefor-semibold text-[14px] text-primary">
+      <Text style={{ color: palette.text }} className="font-madefor-semibold text-[14px]">
         View all project updates
       </Text>
-      <Icon d={icons.chevronRight} color={colors.primary} size={16} />
+      <Icon d={icons.chevronRight} color={palette.primary} size={16} />
     </Pressable>
   );
 }
@@ -2711,14 +2787,15 @@ export function UpdateBody({
           accessibilityRole="button"
           accessibilityLabel={`Open ${file.name}`}
           onPress={() => setActiveDoc(file)}
-          className="mt-3 min-h-14 flex-row items-center gap-3 rounded-[14px] border border-primary/10 px-3 py-2 active:opacity-60"
+          style={{ borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surfaceMuted }}
+          className="mt-3 min-h-14 flex-row items-center gap-3 rounded-[14px] px-3 py-2 active:opacity-60"
         >
           <FileBadge pdf />
           <View className="flex-1">
-            <Text numberOfLines={1} className="font-madefor-medium text-[14px] text-primary">
+            <Text style={{ color: palette.text }} numberOfLines={1} className="font-madefor-medium text-[14px]">
               {file.name}
             </Text>
-            <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+            <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
               Tap to open
             </Text>
           </View>
@@ -2788,6 +2865,7 @@ export function InstallationDetailsBody({
   installation: InstallationSummary;
   project: ProjectTrackerData['project'];
 }) {
+  const { palette, isDark } = useTheme();
   const expectedDay = installation.expected_end_date
     ? formatDay(installation.expected_end_date)
     : null;
@@ -2818,38 +2896,42 @@ export function InstallationDetailsBody({
       <View className="items-center px-2 pt-2">
         <View
           className="mb-3.5 h-14 w-14 items-center justify-center rounded-full"
-          style={{ backgroundColor: completedDay ? '#E5F2E8' : '#FEF3C7' }}
+          style={{
+            backgroundColor: completedDay
+              ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+              : isDark ? 'rgba(245,158,11,0.2)' : '#FEF3C7',
+          }}
         >
           <Icon
             d={completedDay ? trackerIcons.check : trackerIcons.clock}
-            color={completedDay ? '#3B6E4C' : '#B45309'}
+            color={completedDay ? (isDark ? '#6EE7B7' : '#3B6E4C') : (isDark ? '#FBBF24' : '#B45309')}
             size={22}
           />
         </View>
-        <Text className="text-center font-sora-semibold text-[25px] tracking-[-0.7px] text-primary">
+        <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[25px] tracking-[-0.7px]">
           {expectedDay ? `Expected · ${expectedDay}` : 'Installation details'}
           <Text className="text-secondary">.</Text>
         </Text>
-        <Text className="mt-1 text-center font-madefor text-[14px]" style={{ color: muted }}>
+        <Text className="mt-1 text-center font-madefor text-[14px]" style={{ color: palette.textMuted }}>
           {project.name} · {project.lead_code}
         </Text>
       </View>
 
       <Card className="p-4">
         <View className="flex-row gap-2.5">
-          <View className="flex-1 rounded-2xl bg-primary/5 px-3 py-2.5">
-            <Text className="font-madefor text-[11px] uppercase tracking-[0.5px]" style={{ color: muted }}>
+          <View style={{ backgroundColor: palette.surfaceMuted }} className="flex-1 rounded-2xl px-3 py-2.5">
+            <Text className="font-madefor text-[11px] uppercase tracking-[0.5px]" style={{ color: palette.textMuted }}>
               Expected date
             </Text>
-            <Text className="mt-1 font-sora-semibold text-[14px] text-primary">
+            <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[14px]">
               {expectedDay ?? 'TBA'}
             </Text>
           </View>
-          <View className="flex-1 rounded-2xl bg-primary/5 px-3 py-2.5">
-            <Text className="font-madefor text-[11px] uppercase tracking-[0.5px]" style={{ color: muted }}>
+          <View style={{ backgroundColor: palette.surfaceMuted }} className="flex-1 rounded-2xl px-3 py-2.5">
+            <Text className="font-madefor text-[11px] uppercase tracking-[0.5px]" style={{ color: palette.textMuted }}>
               {completedDay ? 'Completed' : 'Started'}
             </Text>
-            <Text className="mt-1 font-sora-semibold text-[14px] text-primary">
+            <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[14px]">
               {completedDay ?? startDay ?? 'Pending'}
             </Text>
           </View>
@@ -2877,29 +2959,30 @@ export function InstallationDetailsBody({
           ].map((step, idx, arr) => (
             <View
               key={step.label}
-              className={`flex-row items-center justify-between gap-3 px-4 py-3.5 ${
-                idx < arr.length - 1 ? 'border-b border-primary/10' : ''
-              }`}
+              style={idx < arr.length - 1 ? { borderBottomWidth: 1, borderBottomColor: palette.border } : undefined}
+              className="flex-row items-center justify-between gap-3 px-4 py-3.5"
             >
               <View className="flex-row flex-1 items-center gap-3">
                 <View
                   className="h-8 w-8 items-center justify-center rounded-full"
                   style={{
-                    backgroundColor: step.done ? '#E5F2E8' : 'rgba(73,54,48,0.08)',
+                    backgroundColor: step.done
+                      ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+                      : palette.surfaceMuted,
                   }}
                 >
                   <Icon
                     d={step.done ? trackerIcons.check : trackerIcons.clock}
-                    color={step.done ? '#3B6E4C' : 'rgba(73,54,48,0.55)'}
+                    color={step.done ? (isDark ? '#6EE7B7' : '#3B6E4C') : palette.textMuted}
                     size={15}
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="font-madefor-medium text-[14px] text-primary">
+                  <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px]">
                     {step.label}
                   </Text>
                   {step.done && step.date ? (
-                    <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+                    <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                       {step.date}
                     </Text>
                   ) : null}
@@ -2987,9 +3070,9 @@ export function InstallationDetailsBody({
                           ? colors.secondary
                           : isLatest
                             ? 'rgba(226,114,91,0.18)'
-                            : '#FFFFFF',
+                            : palette.surface,
                         borderWidth: isOpen ? 0 : 1,
-                        borderColor: isLatest ? 'rgba(226,114,91,0.35)' : 'rgba(73,54,48,0.12)',
+                        borderColor: isLatest ? 'rgba(226,114,91,0.35)' : palette.border,
                       }}
                     >
                       <Text
@@ -3002,7 +3085,7 @@ export function InstallationDetailsBody({
                     {!isLast ? (
                       <View
                         className="my-1 w-[2px] flex-1 rounded-full"
-                        style={{ backgroundColor: 'rgba(73,54,48,0.1)' }}
+                        style={{ backgroundColor: palette.border }}
                       />
                     ) : null}
                   </View>
@@ -3012,12 +3095,13 @@ export function InstallationDetailsBody({
                     style={[
                       isOpen ? cardShadow : undefined,
                       {
+                        backgroundColor: palette.surface,
                         borderColor: isOpen
                           ? 'rgba(226,114,91,0.32)'
-                          : 'rgba(73,54,48,0.1)',
+                          : palette.border,
                       },
                     ]}
-                    className={`flex-1 rounded-[20px] border bg-white ${!isLast ? 'mb-3' : ''}`}
+                    className={`flex-1 rounded-[20px] border ${!isLast ? 'mb-3' : ''}`}
                   >
                     <Pressable
                       accessibilityRole="button"
@@ -3027,7 +3111,7 @@ export function InstallationDetailsBody({
                     >
                       <View className="flex-1">
                         <View className="flex-row flex-wrap items-center gap-1.5">
-                          <Text className="font-sora-semibold text-[15px] text-primary">
+                          <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
                             {formatDay(update.update_date)}
                           </Text>
                           {isLatest ? (
@@ -3041,35 +3125,35 @@ export function InstallationDetailsBody({
 
                         <View className="mt-1 flex-row flex-wrap items-center gap-2">
                           {update.created_by ? (
-                            <Text className="font-madefor text-[11px]" style={{ color: muted }}>
+                            <Text className="font-madefor text-[11px]" style={{ color: palette.textMuted }}>
                               By {update.created_by}
                             </Text>
                           ) : null}
                           {photos.length > 0 ? (
-                            <View className="rounded-full bg-primary/5 px-2 py-0.5">
+                            <View style={{ backgroundColor: palette.surfaceMuted }} className="rounded-full px-2 py-0.5">
                               <Text
                                 className="font-madefor-medium text-[10px]"
-                                style={{ color: muted }}
+                                style={{ color: palette.textMuted }}
                               >
                                 {photos.length} {photos.length === 1 ? 'photo' : 'photos'}
                               </Text>
                             </View>
                           ) : null}
                           {videos.length > 0 ? (
-                            <View className="rounded-full bg-primary/5 px-2 py-0.5">
+                            <View style={{ backgroundColor: palette.surfaceMuted }} className="rounded-full px-2 py-0.5">
                               <Text
                                 className="font-madefor-medium text-[10px]"
-                                style={{ color: muted }}
+                                style={{ color: palette.textMuted }}
                               >
                                 {videos.length} {videos.length === 1 ? 'video' : 'videos'}
                               </Text>
                             </View>
                           ) : null}
                           {others.length > 0 ? (
-                            <View className="rounded-full bg-primary/5 px-2 py-0.5">
+                            <View style={{ backgroundColor: palette.surfaceMuted }} className="rounded-full px-2 py-0.5">
                               <Text
                                 className="font-madefor-medium text-[10px]"
-                                style={{ color: muted }}
+                                style={{ color: palette.textMuted }}
                               >
                                 {others.length} {others.length === 1 ? 'doc' : 'docs'}
                               </Text>
@@ -3081,7 +3165,7 @@ export function InstallationDetailsBody({
                           <Text
                             numberOfLines={1}
                             className="mt-1.5 font-madefor text-[12px]"
-                            style={{ color: body }}
+                            style={{ color: palette.textMuted }}
                           >
                             {update.remark}
                           </Text>
@@ -3092,9 +3176,11 @@ export function InstallationDetailsBody({
                             {mediaPreview.slice(0, 4).map((m) => (
                               <View
                                 key={m.id}
-                                className="h-7 w-7 items-center justify-center overflow-hidden rounded-lg border border-primary/10"
+                                className="h-7 w-7 items-center justify-center overflow-hidden rounded-lg"
                                 style={{
-                                  backgroundColor: m.kind === 'video' ? '#1E1815' : '#EDE6E1',
+                                  backgroundColor: m.kind === 'video' ? '#1E1815' : palette.surfaceMuted,
+                                  borderWidth: 1,
+                                  borderColor: palette.border,
                                 }}
                               >
                                 {m.kind === 'video' ? (
@@ -3109,8 +3195,8 @@ export function InstallationDetailsBody({
                               </View>
                             ))}
                             {mediaPreview.length > 4 ? (
-                              <View className="h-7 items-center justify-center rounded-lg bg-primary/5 px-2">
-                                <Text className="font-madefor-semibold text-[10px] text-primary">
+                              <View style={{ backgroundColor: palette.surfaceMuted }} className="h-7 items-center justify-center rounded-lg px-2">
+                                <Text style={{ color: palette.text }} className="font-madefor-semibold text-[10px]">
                                   +{mediaPreview.length - 4}
                                 </Text>
                               </View>
@@ -3120,27 +3206,27 @@ export function InstallationDetailsBody({
                       </View>
 
                       <View
-                        className="mt-0.5 h-7 w-7 items-center justify-center rounded-full bg-primary/5"
-                        style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}
+                        className="mt-0.5 h-7 w-7 items-center justify-center rounded-full"
+                        style={{ backgroundColor: palette.surfaceMuted, transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}
                       >
                         <Icon
                           d="m6 9 6 6 6-6"
-                          color="rgba(73,54,48,0.65)"
+                          color={palette.textMuted}
                           size={15}
                         />
                       </View>
                     </Pressable>
 
                     {isOpen ? (
-                      <View className="border-t border-primary/10 px-4 pb-4 pt-3">
+                      <View style={{ borderTopWidth: 1, borderTopColor: palette.border }} className="px-4 pb-4 pt-3">
                         {update.remark ? (
-                          <View className="rounded-2xl bg-primary/[0.035] px-3.5 py-3">
-                            <Text className="font-madefor text-[14px] leading-5 text-primary">
+                          <View style={{ backgroundColor: palette.surfaceMuted }} className="rounded-2xl px-3.5 py-3">
+                            <Text style={{ color: palette.text }} className="font-madefor text-[14px] leading-5">
                               {update.remark}
                             </Text>
                           </View>
                         ) : (
-                          <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+                          <Text className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
                             No remarks for this day.
                           </Text>
                         )}
