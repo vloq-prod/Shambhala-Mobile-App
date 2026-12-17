@@ -203,7 +203,6 @@ export function ComplaintCard({
   onPress: () => void;
 }) {
   const { palette } = useTheme();
-  const cover = complaint.media[0];
   const action = pendingAction(complaint);
   return (
     <Pressable
@@ -213,20 +212,7 @@ export function ComplaintCard({
       style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
       className="mb-3 overflow-hidden rounded-[22px] border active:opacity-90"
     >
-      <View className="flex-row gap-3.5 p-4">
-        <View
-          className="h-[68px] w-[68px] overflow-hidden rounded-[16px]"
-          style={{ backgroundColor: palette.surfaceMuted }}
-        >
-          {cover ? (
-            <Image
-              source={cover.source}
-              contentFit="cover"
-              style={{ flex: 1 }}
-              accessible={false}
-            />
-          ) : null}
-        </View>
+      <View className="p-4">
         <View className="flex-1">
           <View className="flex-row items-center justify-between gap-2">
             <Text
@@ -421,6 +407,7 @@ export function MediaStrip({ media, size = 76 }: { media: ComplaintMedia[]; size
 /* -------------------------------- Journey --------------------------------- */
 
 export function Journey({ complaint }: { complaint: ClientComplaint }) {
+  const { palette, isDark } = useTheme();
   const steps = journeyOf(complaint);
   return (
     <Card>
@@ -436,7 +423,7 @@ export function Journey({ complaint }: { complaint: ClientComplaint }) {
                 style={{
                   backgroundColor: done ? '#22C55E' : current ? colors.secondary : 'transparent',
                   borderWidth: done || current ? 0 : 2,
-                  borderColor: 'rgba(73,54,48,0.18)',
+                  borderColor: palette.border,
                 }}
               >
                 {done ? (
@@ -449,7 +436,7 @@ export function Journey({ complaint }: { complaint: ClientComplaint }) {
                 <View
                   className="my-1 w-[2px] flex-1 rounded-full"
                   style={{
-                    backgroundColor: done ? '#22C55E' : 'rgba(73,54,48,0.12)',
+                    backgroundColor: done ? '#22C55E' : palette.border,
                     minHeight: 18,
                   }}
                 />
@@ -457,14 +444,15 @@ export function Journey({ complaint }: { complaint: ClientComplaint }) {
             </View>
             <View className={`flex-1 ${last ? '' : 'pb-4'}`}>
               <Text
-                className={`font-sora-semibold text-[14px] ${done || current ? 'text-primary' : 'text-primary/45'}`}
+                style={{ color: done || current ? palette.text : palette.textMuted }}
+                className="font-sora-semibold text-[14px]"
               >
                 {s.label}
               </Text>
               {current ? (
                 <Text className="font-madefor-medium text-[12px] text-secondary">In progress</Text>
               ) : s.detail && done ? (
-                <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+                <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                   {formatDay(s.detail)}
                 </Text>
               ) : null}
@@ -479,21 +467,25 @@ export function Journey({ complaint }: { complaint: ClientComplaint }) {
 /* ------------------------------ Review result ------------------------------ */
 
 export function ReviewCard({ complaint }: { complaint: ClientComplaint }) {
+  const { palette, isDark } = useTheme();
   const r = complaint.review;
   if (!r || r.outcome === 'more_info') return null;
   if (r.outcome === 'remote') {
     return (
       <InfoCard icon={cIcons.lightbulb} title="Resolved remotely" tint="#15803D">
-        <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: body }}>
+        <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: palette.textMuted }}>
           Our team reviewed your complaint and it can be fixed without a visit. Please follow these
           steps:
         </Text>
-        <View className="mt-3 rounded-[16px] bg-[#F0FDF4] p-4">
-          <Text className="font-madefor-medium text-[14px] leading-[21px] text-primary">
+        <View
+          style={{ backgroundColor: isDark ? 'rgba(34,197,94,0.14)' : '#F0FDF4' }}
+          className="mt-3 rounded-[16px] p-4"
+        >
+          <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px] leading-[21px]">
             {r.remote_instructions}
           </Text>
         </View>
-        <Text className="mt-3 font-madefor text-[12px]" style={{ color: muted }}>
+        <Text className="mt-3 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           Still facing the issue? Message your team in Chat.
         </Text>
       </InfoCard>
@@ -502,7 +494,7 @@ export function ReviewCard({ complaint }: { complaint: ClientComplaint }) {
   if (r.outcome === 'not_approved') {
     return (
       <InfoCard icon={cIcons.info} title="Not approved" tint="#B91C1C">
-        <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: body }}>
+        <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: palette.textMuted }}>
           {r.remarks ?? 'Our team reviewed this complaint and could not approve it.'}
         </Text>
       </InfoCard>
@@ -510,10 +502,10 @@ export function ReviewCard({ complaint }: { complaint: ClientComplaint }) {
   }
   return (
     <InfoCard icon={cIcons.check} title="Approved for visit" tint="#15803D">
-      <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: body }}>
+      <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: palette.textMuted }}>
         {r.remarks ?? 'Our team has approved a site visit for this complaint.'}
       </Text>
-      <Text className="mt-1.5 font-madefor text-[12px]" style={{ color: muted }}>
+      <Text className="mt-1.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
         {formatDateTime(r.at)}
       </Text>
     </InfoCard>
@@ -529,6 +521,7 @@ export function MoreInfoCard({
   complaint: ClientComplaint;
   onReply: (text: string, media: ComplaintMedia[]) => Promise<unknown>;
 }) {
+  const { palette } = useTheme();
   const open = complaint.info_requests.find((q) => !q.reply);
   const [busy, run] = useAction();
   const answered = complaint.info_requests.filter((q) => q.reply);
@@ -543,11 +536,11 @@ export function MoreInfoCard({
           title="More information required"
           subtitle="Our team needs a few more details to review your complaint."
         >
-          <View className="mb-4 rounded-[16px] border-l-[3px] border-secondary bg-primary/[0.04] p-4">
-            <Text className="font-madefor-medium text-[14px] leading-[21px] text-primary">
+          <View style={{ backgroundColor: palette.surfaceMuted }} className="mb-4 rounded-[16px] border-l-[3px] border-secondary p-4">
+            <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px] leading-[21px]">
               {open.question}
             </Text>
-            <Text className="mt-2 font-madefor text-[11px]" style={{ color: muted }}>
+            <Text className="mt-2 font-madefor text-[11px]" style={{ color: palette.textMuted }}>
               {`Asked ${formatDateTime(open.at)}`}
             </Text>
           </View>
@@ -555,11 +548,17 @@ export function MoreInfoCard({
             value={text}
             onChangeText={setText}
             placeholder="Type your reply"
-            placeholderTextColor="rgba(73,54,48,0.4)"
+            placeholderTextColor={palette.textMuted}
             multiline
             maxLength={2000}
-            className="min-h-[96px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
-            style={{ textAlignVertical: 'top' }}
+            className="min-h-[96px] rounded-[16px] px-4 py-3 font-madefor text-[15px]"
+            style={{
+              textAlignVertical: 'top',
+              backgroundColor: palette.surfaceMuted,
+              borderWidth: 1,
+              borderColor: palette.border,
+              color: palette.text,
+            }}
             accessibilityLabel="Your reply"
           />
           <View className="mt-3">
@@ -1681,13 +1680,15 @@ export function PrimaryButton({
 }
 
 export function SecondaryButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const { palette } = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      className="min-h-[52px] items-center justify-center rounded-full border border-primary/20 px-6 active:opacity-70"
+      style={{ borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface }}
+      className="min-h-[52px] items-center justify-center rounded-full px-6 active:opacity-70"
     >
-      <Text className="font-sora-semibold text-[15px] text-primary">{label}</Text>
+      <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">{label}</Text>
     </Pressable>
   );
 }
@@ -1788,6 +1789,7 @@ export function Sheet({
   subtitle,
   children,
 }: PropsWithChildren<{ visible: boolean; onClose: () => void; title: string; subtitle?: string }>) {
+  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <Modal
@@ -1807,21 +1809,22 @@ export function Sheet({
         <View
           className="max-h-[92%] rounded-t-[32px] pt-3"
           style={{
-            backgroundColor: colors.background,
+            backgroundColor: palette.background,
             paddingBottom: Math.max(insets.bottom, 16) + 8,
           }}
         >
-          <View className="mb-3 h-1.5 w-11 self-center rounded-full bg-primary/15" />
+          <View style={{ backgroundColor: palette.border }} className="mb-3 h-1.5 w-11 self-center rounded-full" />
           <View className="mb-4 flex-row items-start justify-between gap-3 px-5">
             <View className="flex-1">
               <Text
                 accessibilityRole="header"
-                className="font-sora-semibold text-[22px] tracking-[-0.5px] text-primary"
+                style={{ color: palette.text }}
+                className="font-sora-semibold text-[22px] tracking-[-0.5px]"
               >
                 {title}
               </Text>
               {subtitle ? (
-                <Text className="mt-0.5 font-madefor text-[13px]" style={{ color: muted }}>
+                <Text className="mt-0.5 font-madefor text-[13px]" style={{ color: palette.textMuted }}>
                   {subtitle}
                 </Text>
               ) : null}

@@ -54,11 +54,20 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
     transform: [{ translateX: pillX.value }],
   }));
 
+  const darkBarBg = '#2B211C';
+  const barBg = isDark ? darkBarBg : colors.background;
+
   const items = state.routes.map((route, index) => {
     const { options } = descriptors[route.key];
     const focused = index === state.index;
     const label = options.title ?? route.name;
-    const color = focused ? colors.secondary : palette.textMuted;
+    const color = focused
+      ? isDark
+        ? '#FFFFFF'
+        : colors.secondary
+      : isDark
+        ? 'rgba(245, 239, 234, 0.72)'
+        : palette.textMuted;
 
     const onPress = () => {
       const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -74,10 +83,11 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
         index={index}
         total={count}
         focused={focused}
+        isDark={isDark}
         color={color}
         icon={options.tabBarIcon?.({ focused, color, size: 22 })}
         badge={options.tabBarBadge}
-        badgeBorderColor={palette.background}
+        badgeBorderColor={focused && isDark ? colors.secondary : barBg}
         onPress={onPress}
         onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
       />
@@ -94,8 +104,10 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
           styles.bar,
           styles.solidBar,
           {
-            backgroundColor: isDark ? palette.surface : colors.background,
-            borderColor: palette.border,
+            backgroundColor: barBg,
+            borderColor: isDark ? 'rgba(245, 239, 234, 0.16)' : palette.border,
+            shadowColor: isDark ? '#000000' : colors.primary,
+            shadowOpacity: isDark ? 0.42 : 0.16,
           },
         ]}
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
@@ -105,7 +117,11 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
             pointerEvents="none"
             style={[
               styles.activePill,
-              { width: tabWidth, height: BAR_HEIGHT - BAR_PADDING * 2 },
+              {
+                width: tabWidth,
+                height: BAR_HEIGHT - BAR_PADDING * 2,
+                backgroundColor: isDark ? colors.secondary : 'rgba(226, 88, 39, 0.2)',
+              },
               pillStyle,
             ]}
           />
@@ -121,6 +137,7 @@ function TabBarItem({
   index,
   total,
   focused,
+  isDark,
   color,
   icon,
   badge,
@@ -132,6 +149,7 @@ function TabBarItem({
   index: number;
   total: number;
   focused: boolean;
+  isDark: boolean;
   color: ColorValue;
   icon: React.ReactNode;
   badge: string | number | undefined;
@@ -163,9 +181,17 @@ function TabBarItem({
         {badge !== undefined ? (
           <View
             className="absolute -right-2.5 -top-1.5 h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 px-1"
-            style={{ backgroundColor: colors.secondary, borderColor: badgeBorderColor }}
+            style={{
+              backgroundColor: focused && isDark ? '#FFFFFF' : colors.secondary,
+              borderColor: badgeBorderColor,
+            }}
           >
-            <Text className="font-madefor-bold text-[10px] text-white">{String(badge)}</Text>
+            <Text
+              className="font-madefor-bold text-[10px]"
+              style={{ color: focused && isDark ? colors.secondary : '#FFFFFF' }}
+            >
+              {String(badge)}
+            </Text>
           </View>
         ) : null}
       </Animated.View>
