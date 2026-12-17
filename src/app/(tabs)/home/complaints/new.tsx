@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { type ReactNode, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import {
   KeyboardAwareScrollView,
   type KeyboardAwareScrollViewRef,
@@ -62,14 +62,25 @@ function categoryLook(name: string) {
   const n = name.toLowerCase();
   if (n.includes('shutter') || n.includes('gap'))
     return { icon: gi.door, hint: 'Alignment, gaps, sagging' };
-  if (n.includes('hinge') || n.includes('channel'))
-    return { icon: cIcons.wrench, hint: 'Hinges, drawers, runners' };
-  if (n.includes('water') || n.includes('swell'))
+  if (n.includes('carcass'))
+    return { icon: 'M4 4h16v16H4zM8 8h8v8H8z', hint: 'Something else' };
+  if (n.includes('install'))
+    return { icon: 'M3 7l4-4 14 14-4 4zM14 4l6 6M4 14l6 6', hint: 'Something else' };
+  if (n.includes('align') || n.includes('adjust'))
+    return { icon: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6', hint: 'Something else' };
+  if (n.includes('hardware') || n.includes('hinge') || n.includes('channel'))
+    return {
+      icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+      hint: 'Something else',
+    };
+  if (n.includes('civil') || n.includes('site'))
+    return { icon: 'M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M2 21h20', hint: 'Something else' };
+  if (n.includes('water') || n.includes('moisture') || n.includes('swell'))
     return { icon: gi.drop, hint: 'Swelling, moisture marks' };
   if (n.includes('handle') || n.includes('accessor'))
-    return { icon: gi.handle, hint: 'Handles, baskets, fittings' };
-  if (n.includes('surface') || n.includes('laminate'))
-    return { icon: gi.layers, hint: 'Peeling, scratches, chips' };
+    return { icon: gi.basket, hint: 'Handles, baskets, fittings' };
+  if (n.includes('finish') || n.includes('surface') || n.includes('laminate'))
+    return { icon: 'M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7', hint: 'Peeling, scratches, chips' };
   if (n.includes('light') || n.includes('profile'))
     return { icon: cIcons.lightbulb, hint: 'LED, profiles, wiring' };
   return { icon: gi.dots, hint: 'Something else' };
@@ -100,7 +111,7 @@ export default function NewComplaintScreen() {
   const [leadId, setLeadId] = useState<number | undefined>(undefined);
   // The first eligible booking until the client picks another.
   const project = projects.find((p) => p.lead_id === leadId) ?? projects[0];
-  const [category, setCategory] = useState<{ id: number; name: string } | null>(null);
+  const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
   const [product, setProduct] = useState<{ id: number; name: string } | null>(null);
   const [component, setComponent] = useState<Component | null>(null);
   const [description, setDescription] = useState('');
@@ -112,7 +123,7 @@ export default function NewComplaintScreen() {
   const hasPhoto = media.some((m) => m.kind === 'photo');
   const altInvalid = altMobile.trim() !== '' && altMobile.replace(/\D/g, '').length < 10;
   const canContinue = [
-    !!category,
+    categories.length > 0,
     hasPhoto && description.trim().length >= MIN_DESCRIPTION,
     !altInvalid,
   ][step];
@@ -130,12 +141,12 @@ export default function NewComplaintScreen() {
   };
 
   const submit = () => {
-    if (!project || !category) return;
+    if (!project || categories.length === 0) return;
     void runSubmit(async () => {
       const created = await actions.create({
         lead_id: project.lead_id,
-        category_id: category.id,
-        category: category.name,
+        category_id: categories[0].id,
+        category: categories.map((c) => c.name).join(', '),
         instance_id: product?.id ?? null,
         product: product?.name ?? null,
         component,
@@ -201,7 +212,10 @@ export default function NewComplaintScreen() {
           <Reanimated.View key={step} entering={entering}>
             {step === 0 ? (
               <>
-                <Heading title="What’s wrong?" subtitle="Pick the option closest to your issue." />
+                <Heading
+                  title="What’s wrong?"
+                  subtitle="Pick one or more options closest to your issue."
+                />
                 {projects.length > 1 ? (
                   <ProjectPicker
                     projects={projects}
@@ -209,7 +223,7 @@ export default function NewComplaintScreen() {
                     onChange={(id) => {
                       setLeadId(id);
                       setProduct(null);
-                      setCategory(null);
+                      setCategories([]);
                     }}
                   />
                 ) : null}
@@ -222,8 +236,14 @@ export default function NewComplaintScreen() {
                         title={c.name}
                         hint={look.hint}
                         icon={look.icon}
-                        selected={category?.id === c.id}
-                        onPress={() => setCategory(c)}
+                        selected={categories.some((x) => x.id === c.id)}
+                        onPress={() =>
+                          setCategories((prev) =>
+                            prev.some((x) => x.id === c.id)
+                              ? prev.filter((x) => x.id !== c.id)
+                              : [...prev, c],
+                          )
+                        }
                       />
                     );
                   })}
@@ -383,7 +403,7 @@ export default function NewComplaintScreen() {
 
                 <SubHeading>Summary</SubHeading>
                 <Summary
-                  category={category?.name ?? null}
+                  category={categories.map((c) => c.name).join(', ') || null}
                   product={product?.name ?? null}
                   component={component}
                   description={description}
@@ -736,9 +756,43 @@ function DateStrip({
   value: string | null;
   onChange: (v: string | null) => void;
 }) {
-  const days = Array.from({ length: 14 }, (_, i) => addDays(new Date(), i + 1));
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [viewMonth, setViewMonth] = useState(() => {
+    const base = value ? parseISO(value) : new Date();
+    return new Date(base.getFullYear(), base.getMonth(), 1);
+  });
+  const days = Array.from({ length: 31 }, (_, i) => addDays(new Date(), i + 1));
+  const inStrip = value ? days.some((d) => format(d, 'yyyy-MM-dd') === value) : true;
+  const customSelected = Boolean(value && !inStrip);
+
+  const today = new Date();
+  const todayKey = format(today, 'yyyy-MM-dd');
+  const minMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+  const maxMonth = new Date(today.getFullYear(), today.getMonth() + 6, 1);
+  const year = viewMonth.getFullYear();
+  const month = viewMonth.getMonth();
+  const canPrev = year > minMonth.getFullYear() || month > minMonth.getMonth();
+  const canNext =
+    year < maxMonth.getFullYear() ||
+    (year === maxMonth.getFullYear() && month < maxMonth.getMonth());
+  const firstDow = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const calendarCells: (Date | null)[] = [
+    ...Array.from({ length: firstDow }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, i) => new Date(year, month, i + 1)),
+  ];
   return (
-    <ScrollView
+    <>
+      <View className="mb-2 flex-row justify-end">
+        <Pressable onPress={() => setPickerOpen(true)} hitSlop={8} className="active:opacity-70">
+          <Text className="font-sora-semibold text-[12px] text-secondary">
+            {customSelected && value
+              ? `Select date (${format(parseISO(value), 'd MMM')})`
+              : 'Select date'}
+          </Text>
+        </Pressable>
+      </View>
+      <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ gap: 8 }}
@@ -766,6 +820,7 @@ function DateStrip({
         return (
           <Pressable
             key={key}
+            disabled={sunday}
             onPress={() => onChange(active ? null : key)}
             accessibilityRole="radio"
             accessibilityState={{ selected: active }}
@@ -796,6 +851,113 @@ function DateStrip({
         );
       })}
     </ScrollView>
+    <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
+      <Pressable
+        onPress={() => setPickerOpen(false)}
+        className="flex-1 items-center justify-center bg-black/40 px-5"
+      >
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          className="w-full max-w-[340px] rounded-[24px] bg-white p-5"
+        >
+          <View className="mb-4 flex-row items-center justify-between">
+            <Pressable
+              disabled={!canPrev}
+              onPress={() => setViewMonth(new Date(year, month - 1, 1))}
+              hitSlop={10}
+              className="h-8 w-8 items-center justify-center rounded-full active:bg-primary/5"
+              style={{ opacity: canPrev ? 1 : 0.25 }}
+            >
+              <Text className="font-sora-semibold text-[16px] text-primary">‹</Text>
+            </Pressable>
+            <Text className="font-sora-semibold text-[15px] text-primary">
+              {format(viewMonth, 'MMMM yyyy')}
+            </Text>
+            <Pressable
+              disabled={!canNext}
+              onPress={() => setViewMonth(new Date(year, month + 1, 1))}
+              hitSlop={10}
+              className="h-8 w-8 items-center justify-center rounded-full active:bg-primary/5"
+              style={{ opacity: canNext ? 1 : 0.25 }}
+            >
+              <Text className="font-sora-semibold text-[16px] text-primary">›</Text>
+            </Pressable>
+          </View>
+
+          <View className="mb-2 flex-row border-b border-primary/10 pb-2">
+            {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((w) => (
+              <Text
+                key={w}
+                className="w-[14.28%] text-center font-madefor-medium text-[12px] text-primary/55"
+              >
+                {w}
+              </Text>
+            ))}
+          </View>
+
+          <View className="flex-row flex-wrap">
+            {calendarCells.map((cell, idx) => {
+              if (!cell) {
+                return <View key={`empty-${idx}`} className="h-10 w-[14.28%]" />;
+              }
+              const key = format(cell, 'yyyy-MM-dd');
+              const isDisabled = key <= todayKey || cell.getDay() === 0;
+              const isToday = key === todayKey;
+              const isSelected = key === value;
+              return (
+                <View key={key} className="h-10 w-[14.28%] items-center justify-center">
+                  <Pressable
+                    disabled={isDisabled}
+                    onPress={() => {
+                      onChange(key);
+                      setPickerOpen(false);
+                    }}
+                    className="h-9 w-9 items-center justify-center rounded-[10px]"
+                    style={{
+                      backgroundColor: isSelected ? colors.primary : 'transparent',
+                      borderWidth: isToday && !isSelected ? 1 : 0,
+                      borderColor: colors.primary,
+                    }}
+                  >
+                    <Text
+                      className="font-madefor-medium text-[13px]"
+                      style={{
+                        color: isSelected
+                          ? '#FFFFFF'
+                          : isDisabled
+                            ? 'rgba(73,54,48,0.28)'
+                            : colors.primary,
+                      }}
+                    >
+                      {cell.getDate()}
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+
+          <View className="mt-3 flex-row items-center justify-between border-t border-primary/10 pt-3">
+            <Pressable
+              onPress={() => {
+                onChange(null);
+                setPickerOpen(false);
+              }}
+              hitSlop={8}
+            >
+              <Text className="font-madefor-medium text-[13px] text-primary/60">Clear</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setViewMonth(new Date(today.getFullYear(), today.getMonth(), 1))}
+              hitSlop={8}
+            >
+              <Text className="font-sora-semibold text-[13px] text-primary">Today</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+    </>
   );
 }
 

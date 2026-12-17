@@ -362,7 +362,6 @@ export default function SignInScreen() {
                 <View style={{ marginTop: compact ? 22 : 28 }}>
                   <Field
                     label="Email"
-                    icon="mail"
                     error={fieldError}
                     labelIcon="mail"
                     hint="Please enter your email ID."
@@ -519,17 +518,7 @@ export default function SignInScreen() {
                         fontSize: 18,
                       }}
                     />
-                    <View className="mt-2 flex-row items-center justify-between">
-                      <Text
-                        accessibilityLiveRegion="polite"
-                        className={`font-madefor text-[13px] ${otpExpired ? 'text-secondary' : 'text-primary/70'}`}
-                      >
-                        {otpExpiresAt === null
-                          ? ' '
-                          : otpExpired
-                            ? 'Code expired'
-                            : `Expires in ${formatSeconds(otpExpiresIn)}`}
-                      </Text>
+                    <View className="mt-2 flex-row items-center justify-end">
                       {resendIn > 0 ? (
                         <Text className="min-h-11 py-3 font-madefor-medium text-[13px] text-primary/50">
                           Resend code in {formatSeconds(resendIn)}
@@ -628,7 +617,7 @@ function Field({
   ref?: Ref<TextInputHandle>;
   label: string;
   labelIcon?: keyof typeof iconPaths;
-  icon: keyof typeof iconPaths;
+  icon?: keyof typeof iconPaths;
   error: string | null;
   hint?: string;
   accessory?: ReactNode;
@@ -649,9 +638,11 @@ function Field({
         style={[styles.fieldFocus, { shadowOpacity: focused ? 0.14 : 0 }]}
         className={`flex-row items-center rounded-xl border bg-primary/5 ${error || focused ? 'border-secondary' : 'border-primary/20'}`}
       >
-        <View className="pl-4">
-          <SignInIcon name={icon} color={focused ? colors.secondary : colors.primary} />
-        </View>
+        {icon ? (
+          <View className="pl-4">
+            <SignInIcon name={icon} color={focused ? colors.secondary : colors.primary} />
+          </View>
+        ) : null}
         <TextInput
           ref={ref}
           accessibilityLabel={label}
@@ -666,7 +657,7 @@ function Field({
           }}
           placeholderTextColor="#8C7C75"
           selectionColor={colors.secondary}
-          className="min-h-[48px] flex-1 px-3 py-3 text-[14px] text-primary"
+          className={`min-h-[48px] flex-1 ${icon ? 'px-3' : 'px-4'} py-3 text-[14px] text-primary`}
           style={[{ fontFamily: fonts.madefor.regular }, inputStyle]}
           {...inputProps}
         />

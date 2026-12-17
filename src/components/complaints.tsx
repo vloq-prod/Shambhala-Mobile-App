@@ -196,7 +196,6 @@ export function ComplaintCard({
   onPress: () => void;
 }) {
   const action = pendingAction(complaint);
-  const cover = complaint.media.find((m) => m.kind === 'photo');
   return (
     <Pressable
       onPress={onPress}
@@ -206,16 +205,6 @@ export function ComplaintCard({
       className="mb-3 overflow-hidden rounded-[22px] border border-primary/10 bg-white active:opacity-90"
     >
       <View className="flex-row gap-3.5 p-4">
-        <View className="h-[68px] w-[68px] overflow-hidden rounded-[16px] bg-primary/10">
-          {cover ? (
-            <Image
-              source={cover.source}
-              contentFit="cover"
-              style={{ flex: 1 }}
-              accessible={false}
-            />
-          ) : null}
-        </View>
         <View className="flex-1">
           <View className="flex-row items-center justify-between gap-2">
             <Text

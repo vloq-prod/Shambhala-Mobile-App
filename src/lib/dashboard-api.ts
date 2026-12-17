@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { apiClient } from '@/lib/apiClient';
 import type { StageKey, StageStatus, TrackerStage } from '@/lib/projects-api';
@@ -119,5 +119,6 @@ export function useProjectDashboard(leadId: number | undefined, enabled = true) 
     },
     enabled: enabled && leadId !== undefined,
     staleTime: 60_000,
+    placeholderData: keepPreviousData,
   });
 }

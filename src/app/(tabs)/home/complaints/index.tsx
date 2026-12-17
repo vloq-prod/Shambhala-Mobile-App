@@ -49,11 +49,10 @@ export default function ComplaintsScreen() {
           <Pressable
             onPress={raise}
             accessibilityRole="button"
-            className="mb-5 min-h-[56px] flex-row items-center justify-center gap-2 rounded-full active:opacity-85"
-            style={{ backgroundColor: colors.secondary }}
+            className="mb-2 self-end flex-row items-center gap-1 px-1 py-1 active:opacity-70"
           >
-            <Icon d={cIcons.plus} color="#FFFFFF" size={20} />
-            <Text className="font-sora-semibold text-[15px] text-white">Raise a complaint</Text>
+            <Text className="font-sora-semibold text-[12px] text-secondary">Raise complaint</Text>
+            <Icon d={cIcons.plus} color={colors.secondary} size={12} />
           </Pressable>
 
           <View className="mb-4 flex-row gap-1.5 rounded-full bg-primary/5 p-1">

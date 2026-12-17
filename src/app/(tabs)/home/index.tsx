@@ -182,7 +182,7 @@ export default function HomeScreen() {
           {/* Greeting + notifications */}
           <View className="mb-5 flex-row items-center justify-between gap-3 px-1">
             <View className="flex-1">
-              <Text className="font-madefor text-[15px] text-primary/70">{greeting()}</Text>
+              <Text className="font-madefor text-[15px] text-primary/70">Welcome,</Text>
               <Text
                 accessibilityRole="header"
                 numberOfLines={1}
@@ -508,7 +508,7 @@ function ArchitectHome({
           {/* Greeting + assigned lead count */}
           <View className="mb-5 flex-row items-center justify-between gap-3 px-1">
             <View className="flex-1">
-              <Text className="font-madefor text-[15px] text-primary/70">{greeting()}</Text>
+              <Text className="font-madefor text-[15px] text-primary/70">Welcome,</Text>
               <Text
                 accessibilityRole="header"
                 numberOfLines={1}
