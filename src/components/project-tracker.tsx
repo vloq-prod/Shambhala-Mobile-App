@@ -17,6 +17,7 @@ import {
 } from '@/components/design-review';
 import { BrandMark, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
+import { useTheme } from '@/providers/theme-provider';
 import {
   type BookingConfirmation,
   type ClientApprovalSummary,
@@ -102,11 +103,12 @@ export function StatusChip({ status, onDark = false }: { status: StageStatus; on
 }
 
 export function SectionHeading({ children }: { children: string }) {
+  const { palette } = useTheme();
   return (
     <Text
       accessibilityRole="header"
       className="mb-3.5 mt-8 px-1 font-madefor-medium text-[12px] uppercase tracking-[1px]"
-      style={{ color: muted }}
+      style={{ color: palette.textMuted }}
     >
       {children}
     </Text>
@@ -114,10 +116,11 @@ export function SectionHeading({ children }: { children: string }) {
 }
 
 function Card({ children, className = '' }: PropsWithChildren<{ className?: string }>) {
+  const { palette } = useTheme();
   return (
     <View
-      style={cardShadow}
-      className={`rounded-[24px] border border-primary/10 bg-white p-5 ${className}`}
+      style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
+      className={`rounded-[24px] border p-5 ${className}`}
     >
       {children}
     </View>
@@ -256,6 +259,7 @@ export function ProjectTracker({
       {(() => {
         const servicingStage = data.stages.find((s) => s.key === 'SERVICING');
         if (!servicingStage) return null;
+        const { palette } = useTheme();
         const services = data.servicing?.services ?? [];
         const ordinal = (n: number) => {
           const mod100 = n % 100;
@@ -277,7 +281,10 @@ export function ProjectTracker({
                 last
               />
               {services.length > 0 ? (
-                <View className="mt-2 gap-2 border-t border-primary/10 pt-3">
+                <View
+                  className="mt-2 gap-2 pt-3"
+                  style={{ borderTopWidth: 1, borderTopColor: palette.border }}
+                >
                   {services.map((svc) => {
                     const isDone = svc.status === 'completed';
                     const isRejected = svc.status === 'rejected';
@@ -287,15 +294,19 @@ export function ProjectTracker({
                     return (
                       <View
                         key={svc.id}
-                        className="flex-row items-center justify-between gap-3 rounded-2xl bg-[#FAF7F5] px-3.5 py-2.5"
+                        className="flex-row items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5"
+                        style={{ backgroundColor: palette.surfaceMuted }}
                       >
                         <View className="flex-1">
-                          <Text className="font-sora-semibold text-[13px] text-primary">
+                          <Text
+                            className="font-sora-semibold text-[13px]"
+                            style={{ color: palette.text }}
+                          >
                             {`${ordinal(svc.service_no)} Service${svc.service_type === 'amc' ? ' (AMC)' : ''}`}
                           </Text>
                           <Text
                             className="mt-0.5 font-madefor text-[12px]"
-                            style={{ color: isDone ? '#15803D' : muted }}
+                            style={{ color: isDone ? '#15803D' : palette.textMuted }}
                           >
                             {isDone
                               ? `Completed${dateStr ? ` · ${dateStr}` : ''}`
@@ -365,16 +376,17 @@ function StarIcon({ filled, size = 36 }: { filled: boolean; size?: number }) {
 }
 
 function UsableHandoverConfirmSection({ leadId }: { leadId: number }) {
+  const { palette } = useTheme();
   const confirmMutation = useConfirmUsableHandover(leadId);
   return (
     <Card className="mt-4 border border-secondary/25 p-[18px]">
       <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
         Confirmation Needed · Usable Handover
       </Text>
-      <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+      <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
         Confirm Usable Handover
       </Text>
-      <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: muted }}>
+      <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
         Usable handover has been completed. Please confirm below so your project can move to Final Handover.
       </Text>
       <TouchableOpacity
@@ -400,6 +412,7 @@ function UsableHandoverConfirmSection({ leadId }: { leadId: number }) {
 }
 
 function UsableHandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
+  const { palette } = useTheme();
   const submitMutation = useSubmitUsableHandoverFeedback(data.project.lead_id);
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState(0);
@@ -409,7 +422,7 @@ function UsableHandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
     const uf = data.usable_handover_feedback;
     return (
       <Card className="mt-4 p-[18px]">
-        <Text className="font-sora-semibold text-[16px] text-primary">
+        <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
           Your Usable Handover Feedback (Submitted)
         </Text>
         <View className="mt-2.5 flex-row gap-1">
@@ -418,11 +431,11 @@ function UsableHandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
           ))}
         </View>
         {uf.remarks ? (
-          <Text className="mt-2 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+          <Text className="mt-2 font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
             {`“${uf.remarks}”`}
           </Text>
         ) : null}
-        <Text className="mt-2 font-madefor text-[12px]" style={{ color: muted }}>
+        <Text className="mt-2 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           Submitted on {format(parseISO(uf.submitted_at), 'd MMM yyyy')}
         </Text>
       </Card>
@@ -435,10 +448,10 @@ function UsableHandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
         <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
           Action Needed · Usable Handover
         </Text>
-        <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+        <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
           Share your usable handover feedback
         </Text>
-        <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: body }}>
+        <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
           Your usable handover is complete! Tap below to rate your experience.
         </Text>
         <Pressable
@@ -456,10 +469,10 @@ function UsableHandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
       <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
         Action Needed · Usable Handover
       </Text>
-      <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+      <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
         Usable Handover Feedback
       </Text>
-      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
         How was your usable handover experience? Was everything ready for use as expected?
       </Text>
 
@@ -482,19 +495,26 @@ function UsableHandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
         value={remarks}
         onChangeText={setRemarks}
         placeholder="Additional comments (optional)"
-        placeholderTextColor="rgba(73,54,48,0.4)"
+        placeholderTextColor={palette.textMuted}
         multiline
         maxLength={2000}
-        className="min-h-[92px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
-        style={{ textAlignVertical: 'top' }}
+        className="min-h-[92px] rounded-[16px] px-4 py-3 font-madefor text-[15px]"
+        style={{
+          textAlignVertical: 'top',
+          backgroundColor: palette.surfaceMuted,
+          borderWidth: 1,
+          borderColor: palette.border,
+          color: palette.text,
+        }}
       />
 
       <View className="mt-4 flex-row gap-2.5">
         <Pressable
           onPress={() => setOpen(false)}
-          className="flex-1 items-center rounded-[14px] border border-primary/15 py-3 active:opacity-80"
+          style={{ borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface }}
+          className="flex-1 items-center rounded-[14px] py-3 active:opacity-80"
         >
-          <Text className="font-madefor-semibold text-[14px] text-primary">Cancel</Text>
+          <Text style={{ color: palette.text }} className="font-madefor-semibold text-[14px]">Cancel</Text>
         </Pressable>
         <Pressable
           disabled={rating === 0 || submitMutation.isPending}
@@ -528,6 +548,7 @@ function UsableHandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
 }
 
 function HandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
+  const { palette } = useTheme();
   const submitMutation = useSubmitHandoverFeedback(data.project.lead_id);
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState(0);
@@ -537,7 +558,7 @@ function HandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
     const hf = data.handover_feedback;
     return (
       <Card className="mt-4 p-[18px]">
-        <Text className="font-sora-semibold text-[16px] text-primary">
+        <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
           Your Final Handover Feedback (Submitted)
         </Text>
         <View className="mt-2.5 flex-row gap-1">
@@ -546,11 +567,11 @@ function HandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
           ))}
         </View>
         {hf.remarks ? (
-          <Text className="mt-2 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+          <Text className="mt-2 font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
             {`“${hf.remarks}”`}
           </Text>
         ) : null}
-        <Text className="mt-2 font-madefor text-[12px]" style={{ color: muted }}>
+        <Text className="mt-2 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           Submitted on {format(parseISO(hf.submitted_at), 'd MMM yyyy')}
         </Text>
       </Card>
@@ -563,10 +584,10 @@ function HandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
         <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
           Action Needed · Final Handover
         </Text>
-        <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+        <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
           Share your final handover feedback
         </Text>
-        <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: body }}>
+        <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
           Your final handover is complete! Tap below to rate your experience.
         </Text>
         <Pressable
@@ -584,10 +605,10 @@ function HandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
       <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
         Action Needed · Final Handover
       </Text>
-      <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+      <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
         Final Handover Feedback
       </Text>
-      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
         How was your final handover experience? Was everything delivered and handed over to your
         satisfaction?
       </Text>
@@ -611,19 +632,26 @@ function HandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
         value={remarks}
         onChangeText={setRemarks}
         placeholder="Additional comments (optional)"
-        placeholderTextColor="rgba(73,54,48,0.4)"
+        placeholderTextColor={palette.textMuted}
         multiline
         maxLength={2000}
-        className="min-h-[92px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
-        style={{ textAlignVertical: 'top' }}
+        className="min-h-[92px] rounded-[16px] px-4 py-3 font-madefor text-[15px]"
+        style={{
+          textAlignVertical: 'top',
+          backgroundColor: palette.surfaceMuted,
+          borderWidth: 1,
+          borderColor: palette.border,
+          color: palette.text,
+        }}
       />
 
       <View className="mt-4 flex-row gap-2.5">
         <Pressable
           onPress={() => setOpen(false)}
-          className="flex-1 items-center rounded-[14px] border border-primary/15 py-3 active:opacity-80"
+          style={{ borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface }}
+          className="flex-1 items-center rounded-[14px] py-3 active:opacity-80"
         >
-          <Text className="font-madefor-semibold text-[14px] text-primary">Cancel</Text>
+          <Text style={{ color: palette.text }} className="font-madefor-semibold text-[14px]">Cancel</Text>
         </Pressable>
         <Pressable
           disabled={rating === 0 || submitMutation.isPending}
@@ -657,6 +685,7 @@ function HandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
 }
 
 function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
+  const { palette } = useTheme();
   const submitMutation = useSubmitServicingFeedback(data.project.lead_id);
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState(0);
@@ -666,7 +695,7 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
     const sf = data.servicing_feedback;
     return (
       <Card className="mt-4 p-[18px]">
-        <Text className="font-sora-semibold text-[16px] text-primary">
+        <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
           Your Servicing Feedback (Submitted)
         </Text>
         <View className="mt-2.5 flex-row gap-1">
@@ -675,11 +704,11 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
           ))}
         </View>
         {sf.remarks ? (
-          <Text className="mt-2 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+          <Text className="mt-2 font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
             {`“${sf.remarks}”`}
           </Text>
         ) : null}
-        <Text className="mt-2 font-madefor text-[12px]" style={{ color: muted }}>
+        <Text className="mt-2 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           Submitted on {format(parseISO(sf.submitted_at), 'd MMM yyyy')}
         </Text>
       </Card>
@@ -692,10 +721,10 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
         <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
           Action Needed
         </Text>
-        <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+        <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
           Share your servicing feedback
         </Text>
-        <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: body }}>
+        <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
           Your servicing is complete! Tap below to rate your experience.
         </Text>
         <Pressable
@@ -713,7 +742,7 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
       <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
         Action Needed
       </Text>
-      <Text className="mt-1 font-sora-semibold text-[16px] text-primary">
+      <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
         Servicing Feedback
       </Text>
       <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
@@ -740,19 +769,26 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
         value={remarks}
         onChangeText={setRemarks}
         placeholder="Additional comments (optional)"
-        placeholderTextColor="rgba(73,54,48,0.4)"
+        placeholderTextColor={palette.textMuted}
         multiline
         maxLength={2000}
-        className="min-h-[92px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
-        style={{ textAlignVertical: 'top' }}
+        className="min-h-[92px] rounded-[16px] px-4 py-3 font-madefor text-[15px]"
+        style={{
+          textAlignVertical: 'top',
+          backgroundColor: palette.surfaceMuted,
+          borderWidth: 1,
+          borderColor: palette.border,
+          color: palette.text,
+        }}
       />
 
       <View className="mt-4 flex-row gap-2.5">
         <Pressable
           onPress={() => setOpen(false)}
-          className="flex-1 items-center rounded-[14px] border border-primary/15 py-3 active:opacity-80"
+          style={{ borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface }}
+          className="flex-1 items-center rounded-[14px] py-3 active:opacity-80"
         >
-          <Text className="font-madefor-semibold text-[14px] text-primary">Cancel</Text>
+          <Text style={{ color: palette.text }} className="font-madefor-semibold text-[14px]">Cancel</Text>
         </Pressable>
         <Pressable
           disabled={rating === 0 || submitMutation.isPending}
@@ -841,6 +877,7 @@ export function HandoverDetailsView({
 }: {
   finalHandover: FinalHandoverSummary | null | undefined;
 }) {
+  const { palette } = useTheme();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [viewerImages, setViewerImages] = useState<{ uri: string; name?: string }[]>([]);
 
@@ -944,15 +981,15 @@ export function HandoverDetailsView({
             <View key={section.title} className="mt-6">
               <View className="mb-2.5 flex-row items-center justify-between px-1">
                 <View className="flex-1 pr-3">
-                  <Text className="font-sora-semibold text-[15px] text-primary">
+                  <Text className="font-sora-semibold text-[15px]" style={{ color: palette.text }}>
                     {section.title}
                   </Text>
-                  <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+                  <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                     {section.subtitle}
                   </Text>
                 </View>
-                <View className="rounded-full bg-primary/10 px-2.5 py-1">
-                  <Text className="font-madefor-semibold text-[12px] text-primary">
+                <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: palette.surfaceMuted }}>
+                  <Text className="font-madefor-semibold text-[12px]" style={{ color: palette.text }}>
                     {section.docs.length}
                   </Text>
                 </View>
@@ -1238,9 +1275,10 @@ function MilestoneBar({ data }: { data: ProjectTrackerData }) {
 }
 
 function Detail({ label, children }: PropsWithChildren<{ label: string }>) {
+  const { palette } = useTheme();
   return (
     <View className="w-[47%]">
-      <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+      <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
         {label}
       </Text>
       <View className="mt-1">{children}</View>
@@ -1248,33 +1286,37 @@ function Detail({ label, children }: PropsWithChildren<{ label: string }>) {
   );
 }
 
-const DetailText = ({ children, struck = false }: { children: string; struck?: boolean }) => (
-  <Text
-    className="font-madefor-semibold text-[14px]"
-    style={
-      struck ? { color: muted, textDecorationLine: 'line-through' } : { color: colors.primary }
-    }
-  >
-    {children}
-  </Text>
-);
+function DetailText({ children, struck = false }: { children: string; struck?: boolean }) {
+  const { palette } = useTheme();
+  return (
+    <Text
+      className="font-madefor-semibold text-[14px]"
+      style={
+        struck ? { color: palette.textMuted, textDecorationLine: 'line-through' } : { color: palette.text }
+      }
+    >
+      {children}
+    </Text>
+  );
+}
 
 function CurrentStageCard({ stage }: { stage: CurrentStage }) {
+  const { palette } = useTheme();
   return (
     <Card className="mt-4">
       <View className="flex-row items-center justify-between">
         <Text
           className="font-madefor-medium text-[12px] uppercase tracking-[1px]"
-          style={{ color: muted }}
+          style={{ color: palette.textMuted }}
         >
           Current stage
         </Text>
         <StatusChip status={stage.status} />
       </View>
-      <Text className="mt-2 font-sora-semibold text-[22px] tracking-[-0.4px] text-primary">
+      <Text className="mt-2 font-sora-semibold text-[22px] tracking-[-0.4px]" style={{ color: palette.text }}>
         {stage.name}
       </Text>
-      <Text className="mt-1.5 font-madefor text-[14px] leading-[21px]" style={{ color: body }}>
+      <Text className="mt-1.5 font-madefor text-[14px] leading-[21px]" style={{ color: palette.textMuted }}>
         {stage.description}
       </Text>
 
@@ -1291,16 +1333,18 @@ function CurrentStageCard({ stage }: { stage: CurrentStage }) {
       <ItemStatuses stage={stage} />
 
       {stage.remark ? (
-        <View className="mt-4 rounded-2xl p-3.5" style={{ backgroundColor: canvas }}>
+        <View className="mt-4 rounded-2xl p-3.5" style={{ backgroundColor: palette.surfaceMuted }}>
           <View className="flex-row items-center justify-between">
-            <Text className="font-madefor-semibold text-[12px] text-primary">Latest remark</Text>
+            <Text className="font-madefor-semibold text-[12px]" style={{ color: palette.text }}>
+              Latest remark
+            </Text>
             {stage.remark_at ? (
-              <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+              <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                 {formatDateTime(stage.remark_at)}
               </Text>
             ) : null}
           </View>
-          <Text className="mt-1.5 font-madefor text-[14px] leading-[21px] text-primary">
+          <Text className="mt-1.5 font-madefor text-[14px] leading-[21px]" style={{ color: palette.text }}>
             {stage.remark}
           </Text>
         </View>
@@ -1345,19 +1389,23 @@ function StageDates({ stage }: { stage: TrackerStage }) {
 }
 
 function ItemStatuses({ stage }: { stage: TrackerStage }) {
+  const { palette } = useTheme();
   if (!stage.items) return null;
   return (
-    <View className="mt-[18px] border-t border-primary/10 pt-3.5">
+    <View
+      className="mt-[18px] pt-3.5"
+      style={{ borderTopWidth: 1, borderTopColor: palette.border }}
+    >
       <Text
         className="font-madefor-medium text-[12px] uppercase tracking-[1px]"
-        style={{ color: muted }}
+        style={{ color: palette.textMuted }}
       >
         Your items
       </Text>
       <View className="mt-2.5 gap-2.5">
         {stage.items.map((item) => (
           <View key={item.id} className="flex-row items-center justify-between gap-3">
-            <Text numberOfLines={1} className="flex-1 font-madefor-medium text-[14px] text-primary">
+            <Text numberOfLines={1} className="flex-1 font-madefor-medium text-[14px]" style={{ color: palette.text }}>
               {item.title}
             </Text>
             <StatusChip status={item.status} />
@@ -1479,25 +1527,32 @@ function HoldCard({ stage }: { stage: CurrentStage }) {
 }
 
 function HoldText({ label, text }: { label: string; text: string | null }) {
+  const { palette } = useTheme();
   if (!text) return null;
   return (
     <View>
       <Text
         className="font-madefor-semibold text-[12px] uppercase tracking-[0.6px]"
-        style={{ color: muted }}
+        style={{ color: palette.textMuted }}
       >
         {label}
       </Text>
-      <Text className="mt-1 font-madefor text-[14px] leading-[21px] text-primary">{text}</Text>
+      <Text className="mt-1 font-madefor text-[14px] leading-[21px]" style={{ color: palette.text }}>
+        {text}
+      </Text>
     </View>
   );
 }
 
 function ReadOnlyNotice() {
+  const { palette } = useTheme();
   return (
-    <View className="mt-3.5 flex-row items-start gap-2.5 rounded-2xl border border-primary/10 bg-white p-3.5">
-      <Icon d={trackerIcons.lock} color={muted} size={18} />
-      <Text className="flex-1 font-madefor text-[13px] leading-[19px]" style={{ color: body }}>
+    <View
+      className="mt-3.5 flex-row items-start gap-2.5 rounded-2xl border p-3.5"
+      style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+    >
+      <Icon d={trackerIcons.lock} color={palette.textMuted} size={18} />
+      <Text className="flex-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
         This project is complete and its tracker is now read-only. For any service need, please
         contact your Shambhala team.
       </Text>
@@ -1517,6 +1572,7 @@ function Milestone({
   last: boolean;
   onPress?: () => void;
 }) {
+  const { palette } = useTheme();
   const done = stage.status === 'COMPLETED';
   const meta = statusMeta[stage.status];
   const caption = done
@@ -1526,14 +1582,14 @@ function Milestone({
       : stage.latest_expected_date
         ? `Expected ${formatDay(stage.latest_expected_date)}`
         : 'Date to be confirmed';
-  const captionColor = current ? (stage.status === 'IN_PROGRESS' ? '#C2410C' : meta.fg) : muted;
+  const captionColor = current ? (stage.status === 'IN_PROGRESS' ? '#C2410C' : meta.fg) : palette.textMuted;
 
   const content = (
     <View className="flex-row items-center justify-between gap-3">
       <View className="flex-1">
         <Text
           className="font-sora-semibold text-[15px] leading-7"
-          style={{ color: !done && !current ? muted : colors.primary }}
+          style={{ color: !done && !current ? palette.textMuted : palette.text }}
         >
           {stage.name}
         </Text>
@@ -1544,7 +1600,7 @@ function Milestone({
           {caption}
         </Text>
       </View>
-      {onPress ? <Icon d={icons.chevronRight} color={muted} size={16} /> : null}
+      {onPress ? <Icon d={icons.chevronRight} color={palette.textMuted} size={16} /> : null}
     </View>
   );
 
@@ -1564,8 +1620,11 @@ function Milestone({
           </View>
         ) : current ? (
           <View
-            className="h-7 w-7 items-center justify-center rounded-full border-2 bg-white"
-            style={{ borderColor: stage.status === 'IN_PROGRESS' ? colors.secondary : meta.dot }}
+            className="h-7 w-7 items-center justify-center rounded-full border-2"
+            style={{
+              backgroundColor: palette.surface,
+              borderColor: stage.status === 'IN_PROGRESS' ? colors.secondary : meta.dot,
+            }}
           >
             <View
               className="h-2.5 w-2.5 rounded-full"
@@ -1577,15 +1636,15 @@ function Milestone({
         ) : (
           <View className="h-7 w-7 items-center justify-center">
             <View
-              className="h-3.5 w-3.5 rounded-full border-2 bg-white"
-              style={{ borderColor: '#CFC6C2' }}
+              className="h-3.5 w-3.5 rounded-full border-2"
+              style={{ backgroundColor: palette.surface, borderColor: palette.border }}
             />
           </View>
         )}
         {last ? null : (
           <View
             className="my-1 w-0.5 flex-1 rounded-full"
-            style={{ backgroundColor: done ? '#86EFAC' : '#E7E0DC', minHeight: 18 }}
+            style={{ backgroundColor: done ? '#86EFAC' : palette.border, minHeight: 18 }}
           />
         )}
       </View>
@@ -2446,6 +2505,7 @@ const DOC_ACTION_ICONS = {
 } as const;
 
 function DocumentRow({ document, tag }: { document: TrackerDocument; tag?: ReviewTagTone }) {
+  const { palette } = useTheme();
   const [open, setOpen] = useState(false);
   const isImage = document.kind === 'image';
 
@@ -2455,11 +2515,12 @@ function DocumentRow({ document, tag }: { document: TrackerDocument; tag?: Revie
         accessibilityRole="button"
         accessibilityLabel={`View ${document.name}`}
         onPress={() => setOpen(true)}
-        className="flex-row items-center gap-3 rounded-2xl border border-primary/10 bg-white px-3.5 py-3 active:opacity-80"
+        style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+        className="flex-row items-center gap-3 rounded-2xl border px-3.5 py-3 active:opacity-80"
       >
         <FileBadge kind={document.kind} />
         <View className="flex-1">
-          <Text numberOfLines={1} className="font-madefor-medium text-[13px] text-primary">
+          <Text numberOfLines={1} className="font-madefor-medium text-[13px]" style={{ color: palette.text }}>
             {document.name}
           </Text>
           <View className="mt-0.5 flex-row items-center gap-2">
@@ -2549,11 +2610,12 @@ const kindTone: Record<string, { bg: string; fg: string; icon: string }> = {
 
 /** A milestone reached: a compact row rather than a card. */
 export function MilestoneRow({ update }: { update: TrackerUpdate }) {
+  const { palette } = useTheme();
   const tone = kindTone.MILESTONE;
   return (
     <View
       className="flex-row items-center gap-3 rounded-2xl border border-dashed px-3.5 py-3"
-      style={{ borderColor: 'rgba(73,54,48,0.18)' }}
+      style={{ borderColor: palette.border }}
     >
       <View
         className="h-8 w-8 items-center justify-center rounded-full"
@@ -2562,8 +2624,10 @@ export function MilestoneRow({ update }: { update: TrackerUpdate }) {
         <Icon d={tone.icon} color={tone.fg} size={16} />
       </View>
       <View className="flex-1">
-        <Text className="font-madefor-semibold text-[14px] text-primary">{update.title}</Text>
-        <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+        <Text className="font-madefor-semibold text-[14px]" style={{ color: palette.text }}>
+          {update.title}
+        </Text>
+        <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           {formatDateTime(update.at)}
         </Text>
       </View>
@@ -2579,6 +2643,7 @@ export function UpdateBody({
   update: TrackerUpdate;
   compact?: boolean;
 }) {
+  const { palette } = useTheme();
   const media = update.files.filter((f) => f.media_type !== 'DOCUMENT');
   const photos = media.filter((f) => f.media_type === 'PHOTO');
   const docs = update.files.filter((f) => f.media_type === 'DOCUMENT');
@@ -2604,18 +2669,18 @@ export function UpdateBody({
             {update.stage_name}
           </Text>
         </View>
-        <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+        <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           {formatDateTime(update.at)}
         </Text>
       </View>
-      <Text className="mt-2.5 font-sora-semibold text-[16px] leading-[22px] text-primary">
+      <Text className="mt-2.5 font-sora-semibold text-[16px] leading-[22px]" style={{ color: palette.text }}>
         {update.title}
       </Text>
       {update.description ? (
         <Text
           numberOfLines={compact ? 3 : undefined}
           className="mt-1.5 font-madefor text-[14px] leading-[21px]"
-          style={{ color: body }}
+          style={{ color: palette.textMuted }}
         >
           {update.description}
         </Text>

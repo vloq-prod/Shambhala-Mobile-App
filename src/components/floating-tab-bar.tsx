@@ -6,14 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { colors } from '@/constants/theme';
+import { useTheme } from '@/providers/theme-provider';
 
 const BAR_HEIGHT = 66;
 const BAR_GAP = 12;
 const BAR_PADDING = 6;
 const TAB_GAP = 4;
 const SPRING_CONFIG = { damping: 20, stiffness: 220, mass: 0.8 };
-
-const inactiveColor = 'rgba(73,54,48,0.6)';
 
 /**
  * Spread onto every tab screen's ScrollView/FlashList. On iOS UIKit insets the scroll content
@@ -35,6 +34,7 @@ export function useTabScreenPadding() {
 /** Android tab bar: a floating pill with a sliding active indicator. */
 export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const { isDark, palette } = useTheme();
   const [barWidth, setBarWidth] = useState(0);
   const count = state.routes.length;
   const tabWidth =
@@ -58,7 +58,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
     const { options } = descriptors[route.key];
     const focused = index === state.index;
     const label = options.title ?? route.name;
-    const color = focused ? colors.secondary : inactiveColor;
+    const color = focused ? colors.secondary : palette.textMuted;
 
     const onPress = () => {
       const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -77,6 +77,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
         color={color}
         icon={options.tabBarIcon?.({ focused, color, size: 22 })}
         badge={options.tabBarBadge}
+        badgeBorderColor={palette.background}
         onPress={onPress}
         onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
       />
@@ -89,7 +90,14 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
       style={[styles.wrapper, { bottom: Math.max(insets.bottom, BAR_GAP) }]}
     >
       <View
-        style={[styles.bar, styles.solidBar]}
+        style={[
+          styles.bar,
+          styles.solidBar,
+          {
+            backgroundColor: isDark ? palette.surface : colors.background,
+            borderColor: palette.border,
+          },
+        ]}
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
       >
         {tabWidth > 0 ? (
@@ -116,6 +124,7 @@ function TabBarItem({
   color,
   icon,
   badge,
+  badgeBorderColor,
   onPress,
   onLongPress,
 }: {
@@ -126,6 +135,7 @@ function TabBarItem({
   color: ColorValue;
   icon: React.ReactNode;
   badge: string | number | undefined;
+  badgeBorderColor: string;
   onPress: () => void;
   onLongPress: () => void;
 }) {
@@ -153,7 +163,7 @@ function TabBarItem({
         {badge !== undefined ? (
           <View
             className="absolute -right-2.5 -top-1.5 h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 px-1"
-            style={{ backgroundColor: colors.secondary, borderColor: colors.background }}
+            style={{ backgroundColor: colors.secondary, borderColor: badgeBorderColor }}
           >
             <Text className="font-madefor-bold text-[10px] text-white">{String(badge)}</Text>
           </View>

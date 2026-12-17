@@ -25,6 +25,7 @@ import { dashboardImages } from '@/constants/dashboard-images';
 import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
 import { UniversalImageViewer } from '@/components/file-viewer/UniversalImageViewer';
 import { colors } from '@/constants/theme';
+import { useTheme } from '@/providers/theme-provider';
 import {
   complaintError,
   isOpen,
@@ -135,6 +136,7 @@ export function ComplaintsHomeCard({
   onOpen: () => void;
   onRaise: () => void;
 }) {
+  const { palette } = useTheme();
   const open = complaints.filter(isOpen);
   const needsAction = open.filter((c) => pendingAction(c)).length;
 
@@ -143,39 +145,44 @@ export function ComplaintsHomeCard({
       onPress={open.length ? onOpen : onRaise}
       accessibilityRole="button"
       accessibilityLabel={open.length ? 'My complaints' : 'Raise a complaint'}
-      style={cardShadow}
-      className="overflow-hidden rounded-[24px] border border-primary/10 bg-white active:opacity-90"
+      style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
+      className="overflow-hidden rounded-[24px] border active:opacity-90"
     >
       <View className="flex-row items-center gap-3.5 p-5">
         <View className="h-12 w-12 items-center justify-center rounded-[16px] bg-secondary/10">
           <Icon d={cIcons.wrench} color={colors.secondary} size={22} />
         </View>
         <View className="flex-1">
-          <Text className="font-sora-semibold text-[16px] text-primary">
+          <Text className="font-sora-semibold text-[16px]" style={{ color: palette.text }}>
             {open.length ? 'Your complaints' : 'Need help with something?'}
           </Text>
-          <Text className="mt-0.5 font-madefor text-[13px] leading-[18px]" style={{ color: body }}>
+          <Text
+            className="mt-0.5 font-madefor text-[13px] leading-[18px]"
+            style={{ color: palette.textMuted }}
+          >
             {open.length
               ? `${open.length} open${needsAction ? ` · ${needsAction} need${needsAction === 1 ? 's' : ''} your action` : ''}`
               : 'Raise a complaint and track it till it’s resolved.'}
           </Text>
         </View>
-        <Icon d={icons.chevronRight} color={muted} size={18} />
+        <Icon d={icons.chevronRight} color={palette.textMuted} size={18} />
       </View>
       {open.length ? (
-        <View className="flex-row border-t border-primary/10">
+        <View className="flex-row" style={{ borderTopWidth: 1, borderTopColor: palette.border }}>
           <Pressable
             onPress={onOpen}
             accessibilityRole="button"
-            className="flex-1 items-center py-3.5 active:bg-primary/5"
+            className="flex-1 items-center py-3.5 active:opacity-70"
           >
-            <Text className="font-madefor-semibold text-[13px] text-primary">View all</Text>
+            <Text className="font-madefor-semibold text-[13px]" style={{ color: palette.text }}>
+              View all
+            </Text>
           </Pressable>
-          <View className="w-px bg-primary/10" />
+          <View className="w-px" style={{ backgroundColor: palette.border }} />
           <Pressable
             onPress={onRaise}
             accessibilityRole="button"
-            className="flex-1 flex-row items-center justify-center gap-1.5 py-3.5 active:bg-primary/5"
+            className="flex-1 flex-row items-center justify-center gap-1.5 py-3.5 active:opacity-70"
           >
             <Icon d={cIcons.plus} color={colors.secondary} size={16} />
             <Text className="font-madefor-semibold text-[13px] text-secondary">Raise new</Text>
@@ -195,6 +202,7 @@ export function ComplaintCard({
   complaint: ClientComplaint;
   onPress: () => void;
 }) {
+  const { palette } = useTheme();
   const action = pendingAction(complaint);
   const cover = complaint.media.find((m) => m.kind === 'photo');
   return (
@@ -202,11 +210,14 @@ export function ComplaintCard({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${complaint.code}, ${complaint.category}, ${statusLabel(complaint)}`}
-      style={cardShadow}
-      className="mb-3 overflow-hidden rounded-[22px] border border-primary/10 bg-white active:opacity-90"
+      style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
+      className="mb-3 overflow-hidden rounded-[22px] border active:opacity-90"
     >
       <View className="flex-row gap-3.5 p-4">
-        <View className="h-[68px] w-[68px] overflow-hidden rounded-[16px] bg-primary/10">
+        <View
+          className="h-[68px] w-[68px] overflow-hidden rounded-[16px]"
+          style={{ backgroundColor: palette.surfaceMuted }}
+        >
           {cover ? (
             <Image
               source={cover.source}
@@ -220,21 +231,21 @@ export function ComplaintCard({
           <View className="flex-row items-center justify-between gap-2">
             <Text
               className="font-madefor-semibold text-[12px] tracking-[0.5px]"
-              style={{ color: muted }}
+              style={{ color: palette.textMuted }}
             >
               {complaint.code}
             </Text>
-            <Text className="font-madefor text-[11px]" style={{ color: muted }}>
+            <Text className="font-madefor text-[11px]" style={{ color: palette.textMuted }}>
               {formatDay(complaint.updated_at)}
             </Text>
           </View>
-          <Text numberOfLines={1} className="mt-0.5 font-sora-semibold text-[15px] text-primary">
+          <Text numberOfLines={1} className="mt-0.5 font-sora-semibold text-[15px]" style={{ color: palette.text }}>
             {complaint.category}
           </Text>
           <Text
             numberOfLines={1}
             className="mt-0.5 font-madefor text-[13px]"
-            style={{ color: body }}
+            style={{ color: palette.textMuted }}
           >
             {[complaint.product, complaint.project_name].filter(Boolean).join(' · ')}
           </Text>
@@ -304,10 +315,18 @@ export function ActionCard({
   icon,
   children,
 }: PropsWithChildren<{ title: string; subtitle?: string; icon: string }>) {
+  const { palette } = useTheme();
   return (
     <View
-      style={cardShadow}
-      className="overflow-hidden rounded-[24px] border-[1.5px] border-secondary/40 bg-white"
+      style={[
+        cardShadow,
+        {
+          backgroundColor: palette.surface,
+          borderWidth: 1.5,
+          borderColor: 'rgba(226,88,39,0.4)',
+        },
+      ]}
+      className="overflow-hidden rounded-[24px]"
     >
       <View className="flex-row items-center gap-3 bg-secondary/10 px-5 py-3.5">
         <View className="h-9 w-9 items-center justify-center rounded-full bg-secondary">
@@ -317,12 +336,12 @@ export function ActionCard({
           <Text className="font-madefor-semibold text-[11px] uppercase tracking-[1px] text-secondary">
             Action needed
           </Text>
-          <Text className="font-sora-semibold text-[15px] text-primary">{title}</Text>
+          <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">{title}</Text>
         </View>
       </View>
       <View className="p-5">
         {subtitle ? (
-          <Text className="mb-4 font-madefor text-[14px] leading-[21px]" style={{ color: body }}>
+          <Text className="mb-4 font-madefor text-[14px] leading-[21px]" style={{ color: palette.textMuted }}>
             {subtitle}
           </Text>
         ) : null}
@@ -340,6 +359,7 @@ export function InfoCard({
   children,
   right,
 }: PropsWithChildren<{ icon: string; title: string; tint?: string; right?: ReactNode }>) {
+  const { palette } = useTheme();
   return (
     <Card>
       <View className="mb-3.5 flex-row items-center gap-3">
@@ -349,7 +369,7 @@ export function InfoCard({
         >
           <Icon d={icon} color={tint} size={18} />
         </View>
-        <Text className="flex-1 font-sora-semibold text-[15px] text-primary">{title}</Text>
+        <Text style={{ color: palette.text }} className="flex-1 font-sora-semibold text-[15px]">{title}</Text>
         {right}
       </View>
       {children}
@@ -358,13 +378,14 @@ export function InfoCard({
 }
 
 export function Field({ label, value }: { label: string; value: string | null | undefined }) {
+  const { palette } = useTheme();
   if (!value) return null;
   return (
     <View className="mb-3">
-      <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+      <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
         {label}
       </Text>
-      <Text className="mt-0.5 font-madefor-medium text-[14px] leading-[20px] text-primary">
+      <Text style={{ color: palette.text }} className="mt-0.5 font-madefor-medium text-[14px] leading-[20px]">
         {value}
       </Text>
     </View>
@@ -1298,6 +1319,7 @@ export function FeedbackCard({
     remarks: string | null;
   }) => Promise<unknown>;
 }) {
+  const { palette } = useTheme();
   const master = complaint.feedback_master;
   const questions = master?.questions ?? [];
   const ratings = master?.ratings ?? [];
@@ -1336,15 +1358,20 @@ export function FeedbackCard({
             return (
               <View
                 key={q.id}
-                className="rounded-[16px] border border-primary/10 bg-white p-3.5"
+                style={{
+                  backgroundColor: palette.surfaceMuted,
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                }}
+                className="rounded-[16px] p-3.5"
               >
                 <Text
                   className="font-madefor-medium text-[11px] uppercase tracking-[0.8px]"
-                  style={{ color: muted }}
+                  style={{ color: palette.textMuted }}
                 >
                   {q.evaluation_parameter}
                 </Text>
-                <Text className="mt-1 font-madefor-semibold text-[14px] text-primary">
+                <Text style={{ color: palette.text }} className="mt-1 font-madefor-semibold text-[14px]">
                   {idx + 1}. {q.question}
                 </Text>
                 <View className="mt-2.5 flex-row gap-2">
@@ -1482,22 +1509,30 @@ function StarIcon({ filled, size = 36 }: { filled: boolean; size?: number }) {
 }
 
 export function FeedbackGiven({ complaint }: { complaint: ClientComplaint }) {
+  const { palette } = useTheme();
   const df = complaint.detailed_feedback;
   if (df) {
     return (
       <InfoCard icon={cIcons.star} title="Your feedback (Submitted)" tint="#B45309">
         {df.answers.length > 0 ? (
           <>
-            <View className="mb-3 rounded-[14px] border border-primary/10 bg-white p-3.5">
+            <View
+              style={{
+                backgroundColor: palette.surfaceMuted,
+                borderWidth: 1,
+                borderColor: palette.border,
+              }}
+              className="mb-3 rounded-[14px] p-3.5"
+            >
               <View className="flex-row items-center justify-between">
-                <Text className="font-sora-semibold text-[15px] text-primary">
+                <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
                   {df.overall_rating} ({df.overall_score})
                 </Text>
-                <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+                <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                   Avg {df.average_star_rating}/5
                 </Text>
               </View>
-              <Text className="mt-0.5 font-madefor text-[13px]" style={{ color: body }}>
+              <Text className="mt-0.5 font-madefor text-[13px]" style={{ color: palette.textMuted }}>
                 {df.overall_satisfaction_level}
               </Text>
             </View>
@@ -1505,12 +1540,17 @@ export function FeedbackGiven({ complaint }: { complaint: ClientComplaint }) {
               {df.answers.map((ans, idx) => (
                 <View
                   key={ans.id}
-                  className="rounded-[12px] border border-primary/10 bg-white p-3"
+                  style={{
+                    backgroundColor: palette.surfaceMuted,
+                    borderWidth: 1,
+                    borderColor: palette.border,
+                  }}
+                  className="rounded-[12px] p-3"
                 >
-                  <Text className="font-madefor text-[11px] uppercase" style={{ color: muted }}>
+                  <Text className="font-madefor text-[11px] uppercase" style={{ color: palette.textMuted }}>
                     {ans.evaluation_parameter}
                   </Text>
-                  <Text className="mt-0.5 font-madefor-medium text-[13px] text-primary">
+                  <Text style={{ color: palette.text }} className="mt-0.5 font-madefor-medium text-[13px]">
                     {idx + 1}. {ans.question_text}
                   </Text>
                   <View className="mt-1.5 flex-row gap-1">
@@ -1550,11 +1590,11 @@ export function FeedbackGiven({ complaint }: { complaint: ClientComplaint }) {
           <StarIcon key={n} filled={f.rating >= n} size={22} />
         ))}
       </View>
-      <Text className="mt-2 font-madefor-semibold text-[14px] text-primary">
+      <Text style={{ color: palette.text }} className="mt-2 font-madefor-semibold text-[14px]">
         {f.satisfied ? 'Satisfied with the work' : 'Not satisfied, under review'}
       </Text>
       {f.remarks ? (
-        <Text className="mt-1 font-madefor text-[13px]" style={{ color: body }}>
+        <Text className="mt-1 font-madefor text-[13px]" style={{ color: palette.textMuted }}>
           {`“${f.remarks}”`}
         </Text>
       ) : null}
@@ -1819,6 +1859,7 @@ export function ScreenHeader({
   subtitle?: string;
   onBack: () => void;
 }) {
+  const { palette } = useTheme();
   return (
     <View className="mb-5 flex-row items-center gap-3.5">
       <Pressable
@@ -1826,20 +1867,22 @@ export function ScreenHeader({
         accessibilityRole="button"
         accessibilityLabel="Back"
         hitSlop={6}
-        className="h-11 w-11 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-60"
+        style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+        className="h-11 w-11 items-center justify-center rounded-full border active:opacity-60"
       >
-        <Icon d={icons.chevronLeft} color={colors.primary} size={20} />
+        <Icon d={icons.chevronLeft} color={palette.primary} size={20} />
       </Pressable>
       <View className="flex-1">
         <Text
           accessibilityRole="header"
-          className="font-sora-semibold text-[24px] leading-[30px] tracking-[-0.8px] text-primary"
+          style={{ color: palette.text }}
+          className="font-sora-semibold text-[24px] leading-[30px] tracking-[-0.8px]"
         >
           {title}
           <Text className="text-secondary">.</Text>
         </Text>
         {subtitle ? (
-          <Text numberOfLines={1} className="font-madefor text-[13px] text-primary/60">
+          <Text numberOfLines={1} className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
             {subtitle}
           </Text>
         ) : null}

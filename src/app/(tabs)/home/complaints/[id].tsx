@@ -44,10 +44,12 @@ import { formatDay } from '@/components/project-tracker';
 import { BrandMark, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import { payableNow, payeeOf, useComplaint, useComplaintActions } from '@/lib/complaints';
+import { useTheme } from '@/providers/theme-provider';
 
 // One complaint, from registration to closure. Action cards appear at the top
 // when the client needs to do something; the rest is read-only.
 export default function ComplaintScreen() {
+  const { palette } = useTheme();
   const padding = useTabScreenPadding();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -65,14 +67,14 @@ export default function ComplaintScreen() {
     return (
       <View
         className="flex-1 px-5"
-        style={{ paddingTop: insets.top + 14, backgroundColor: colors.background }}
+        style={{ paddingTop: insets.top + 14, backgroundColor: palette.background }}
       >
         <ScreenHeader title="Complaint" onBack={back} />
         {loading ? (
           <ActivityIndicator className="mt-10" color={colors.secondary} />
         ) : (
           <>
-            <Text className="mt-10 text-center font-madefor text-[15px]" style={{ color: body }}>
+            <Text className="mt-10 text-center font-madefor text-[15px]" style={{ color: palette.textMuted }}>
               {error ?? 'We couldn’t find this complaint.'}
             </Text>
             {error ? (
@@ -104,7 +106,7 @@ export default function ComplaintScreen() {
   const done = (message: string) => Alert.alert('Done', message);
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
       <KeyboardAwareScrollView
         {...tabScrollProps}
         bottomOffset={24}
@@ -207,7 +209,7 @@ export default function ComplaintScreen() {
 
           <SectionTitle>Your complaint</SectionTitle>
           <InfoCard icon={cIcons.alert} title={c.category}>
-            <Text className="mb-3 font-madefor text-[14px] leading-[21px] text-primary">
+            <Text style={{ color: palette.text }} className="mb-3 font-madefor text-[14px] leading-[21px]">
               {c.description}
             </Text>
             <Field label="Product" value={[c.product, c.component].filter(Boolean).join(' · ')} />
@@ -226,18 +228,23 @@ export default function ComplaintScreen() {
               })
             }
             accessibilityRole="button"
-            className="mt-6 flex-row items-center gap-3 rounded-[20px] border border-primary/10 bg-white p-4 active:opacity-80"
+            style={{
+              backgroundColor: palette.surface,
+              borderWidth: 1,
+              borderColor: palette.border,
+            }}
+            className="mt-6 flex-row items-center gap-3 rounded-[20px] p-4 active:opacity-80"
           >
             <View className="h-10 w-10 items-center justify-center rounded-full bg-secondary/10">
               <Icon d={cIcons.user} color={colors.secondary} size={18} />
             </View>
             <View className="flex-1">
-              <Text className="font-sora-semibold text-[14px] text-primary">Have a question?</Text>
-              <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+              <Text style={{ color: palette.text }} className="font-sora-semibold text-[14px]">Have a question?</Text>
+              <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                 Message your project team in Chat
               </Text>
             </View>
-            <Icon d={icons.chevronRight} color={muted} size={18} />
+            <Icon d={icons.chevronRight} color={palette.textMuted} size={18} />
           </Pressable>
 
           {canWithdraw ? (
@@ -276,18 +283,24 @@ export default function ComplaintScreen() {
         title="Withdraw complaint?"
         subtitle={c.code}
       >
-        <Text className="mb-3 font-madefor text-[14px] leading-[21px]" style={{ color: body }}>
+        <Text className="mb-3 font-madefor text-[14px] leading-[21px]" style={{ color: palette.textMuted }}>
           Let us know why you’d like to withdraw it. You can always raise a new complaint later.
         </Text>
         <TextInput
           value={withdrawReason}
           onChangeText={setWithdrawReason}
           placeholder="Reason (required)"
-          placeholderTextColor="rgba(73,54,48,0.4)"
+          placeholderTextColor={palette.textMuted}
           multiline
           maxLength={500}
-          className="min-h-[96px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
-          style={{ textAlignVertical: 'top' }}
+          className="min-h-[96px] rounded-[16px] px-4 py-3 font-madefor text-[15px]"
+          style={{
+            textAlignVertical: 'top',
+            backgroundColor: palette.surfaceMuted,
+            borderWidth: 1,
+            borderColor: palette.border,
+            color: palette.text,
+          }}
           accessibilityLabel="Reason for withdrawing"
         />
         <View className="mt-4 flex-row gap-2.5">

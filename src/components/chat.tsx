@@ -30,6 +30,7 @@ import { WebView } from 'react-native-webview';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { FurnitureWallpaper } from '@/components/furniture-wallpaper';
+import { useTheme } from '@/providers/theme-provider';
 
 import { Glass } from '@/components/glass';
 import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
@@ -195,11 +196,13 @@ export function Ticks({ delivery }: { delivery?: Delivery }) {
 }
 
 export function DateChip({ label }: { label: string }) {
+  const { palette } = useTheme();
   return (
     <View className="my-3 items-center">
       <View
-        className="rounded-[8px] bg-white px-3 py-1"
+        className="rounded-[8px] px-3 py-1"
         style={{
+          backgroundColor: palette.surface,
           shadowColor: '#000',
           shadowOpacity: 0.06,
           shadowRadius: 2,
@@ -207,7 +210,7 @@ export function DateChip({ label }: { label: string }) {
           elevation: 1,
         }}
       >
-        <Text className="font-madefor-medium text-[11px]" style={{ color: chatMuted }}>
+        <Text className="font-madefor-medium text-[11px]" style={{ color: palette.textMuted }}>
           {label}
         </Text>
       </View>
@@ -250,11 +253,13 @@ export function AutoUpdateCard({
   message: Extract<ChatMessage, { kind: 'auto' }>;
   onOpenTracker?: () => void;
 }) {
+  const { palette } = useTheme();
   const meta = autoMeta[message.auto];
   return (
     <View className="my-1.5 items-center px-4">
       <View
-        className="w-full max-w-[340px] rounded-[18px] border border-primary/10 bg-white px-4 py-3"
+        style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+        className="w-full max-w-[340px] rounded-[18px] border px-4 py-3"
         accessibilityLabel={`Shambhala update: ${message.title}. ${message.body}`}
       >
         <View className="flex-row items-center gap-2.5">
@@ -267,24 +272,27 @@ export function AutoUpdateCard({
           <View className="flex-1">
             <Text
               className="font-madefor-medium text-[10px] uppercase tracking-[1px]"
-              style={{ color: chatMuted }}
+              style={{ color: palette.textMuted }}
             >
               Shambhala update
             </Text>
-            <Text className="font-sora-semibold text-[14px] text-primary">{message.title}</Text>
+            <Text className="font-sora-semibold text-[14px]" style={{ color: palette.text }}>
+              {message.title}
+            </Text>
           </View>
-          <Text className="font-madefor text-[10px]" style={{ color: chatMuted }}>
+          <Text className="font-madefor text-[10px]" style={{ color: palette.textMuted }}>
             {timeOf(message.at)}
           </Text>
         </View>
-        <Text className="mt-2 font-madefor text-[13px] leading-[19px]" style={{ color: '#6B5A54' }}>
+        <Text className="mt-2 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
           {message.body}
         </Text>
         {onOpenTracker && message.auto !== 'payment' && message.auto !== 'complaint' ? (
           <Pressable
             onPress={onOpenTracker}
             accessibilityRole="link"
-            className="mt-2.5 flex-row items-center justify-center gap-1 border-t border-primary/[0.08] pt-2.5 active:opacity-60"
+            className="mt-2.5 flex-row items-center justify-center gap-1 pt-2.5 active:opacity-60"
+            style={{ borderTopWidth: 1, borderTopColor: palette.border }}
           >
             <Text className="font-madefor-semibold text-[13px]" style={{ color: meta.tint }}>
               View in tracker
@@ -308,6 +316,7 @@ function ReplyQuote({
   thread: ChatThread;
   own: boolean;
 }) {
+  const { palette } = useTheme();
   const author = memberById(thread, message.senderId);
   return (
     <View
@@ -320,7 +329,7 @@ function ReplyQuote({
       >
         {author ? author.name : 'You'}
       </Text>
-      <Text numberOfLines={2} className="font-madefor text-[12px] text-primary/70">
+      <Text numberOfLines={2} className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
         {previewOf(message)}
       </Text>
     </View>
@@ -565,6 +574,7 @@ function isYoutubeHost(host: string) {
 }
 
 function LinkPreviewCard({ url, own, onLongPress }: { url: string; own: boolean; onLongPress?: () => void }) {
+  const { palette } = useTheme();
   const host = (() => {
     try {
       return new URL(url).hostname.replace(/^www\./, '');
@@ -687,13 +697,13 @@ function LinkPreviewCard({ url, own, onLongPress }: { url: string; own: boolean;
         </View>
       ) : null}
       <View className="px-2.5 py-2">
-        <Text className="font-madefor-semibold text-[13px] text-primary" numberOfLines={2}>
+        <Text className="font-madefor-semibold text-[13px]" style={{ color: palette.text }} numberOfLines={2}>
           {title}
         </Text>
-        <Text className="mt-0.5 font-madefor text-[12px] text-primary/65" numberOfLines={2}>
+        <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }} numberOfLines={2}>
           {subtitle}
         </Text>
-        <Text className="mt-0.5 font-madefor text-[11px] text-primary/45" numberOfLines={1}>
+        <Text className="mt-0.5 font-madefor text-[11px]" style={{ color: palette.textMuted }} numberOfLines={1}>
           {host}
         </Text>
       </View>
@@ -701,10 +711,20 @@ function LinkPreviewCard({ url, own, onLongPress }: { url: string; own: boolean;
   );
 }
 
-function LinkedText({ text, className, onLongPress }: { text: string; className: string; onLongPress?: () => void }) {
+function LinkedText({
+  text,
+  className,
+  style,
+  onLongPress,
+}: {
+  text: string;
+  className: string;
+  style?: import('react-native').StyleProp<import('react-native').TextStyle>;
+  onLongPress?: () => void;
+}) {
   const parts = text.split(URL_PART_RE);
   return (
-    <Text className={className}>
+    <Text className={className} style={style}>
       {parts.map((part, idx) => {
         if (!part) return null;
         if (idx % 2 === 1) {
@@ -744,6 +764,7 @@ export function MessageBubble({
   onReply: () => void;
   onOpenPhoto: (m: Extract<ChatMessage, { kind: 'photo' }>) => void;
 }) {
+  const { isDark, palette } = useTheme();
   const own = message.senderId === null;
   const author = memberById(thread, message.senderId);
   const replied = message.replyTo
@@ -756,7 +777,8 @@ export function MessageBubble({
       className={`flex-row items-center justify-end gap-1 ${isPhoto && !message.caption ? 'absolute bottom-2 right-2.5 rounded-full bg-black/35 px-2 py-0.5' : 'mt-1'}`}
     >
       <Text
-        className={`font-madefor text-[10px] ${isPhoto && !message.caption ? 'text-white/90' : 'text-primary/50'}`}
+        className={`font-madefor text-[10px] ${isPhoto && !message.caption ? 'text-white/90' : ''}`}
+        style={isPhoto && !message.caption ? undefined : { color: palette.textMuted }}
       >
         {timeOf(message.at)}
       </Text>
@@ -784,7 +806,7 @@ export function MessageBubble({
             showAuthor ? (own ? 'rounded-tr-[3px]' : 'rounded-tl-[3px]') : ''
           }`}
           style={{
-            backgroundColor: own ? ownBubble : '#FFFFFF',
+            backgroundColor: own ? (isDark ? '#3D241B' : ownBubble) : palette.surface,
             shadowColor: '#000',
             shadowOpacity: 0.06,
             shadowRadius: 1.5,
@@ -808,7 +830,7 @@ export function MessageBubble({
           ) : null}
 
           {message.deleted ? (
-            <Text className="font-madefor-italic text-[14px] text-primary/50">
+            <Text className="font-madefor-italic text-[14px]" style={{ color: palette.textMuted }}>
               🚫 This message was deleted
             </Text>
           ) : message.kind === 'text' ? (
@@ -819,7 +841,8 @@ export function MessageBubble({
               })()}
               <LinkedText
                 text={message.text}
-                className="font-madefor text-[15px] leading-[21px] text-primary"
+                className="font-madefor text-[15px] leading-[21px]"
+                style={{ color: palette.text }}
                 onLongPress={onLongPress}
               />
             </View>
@@ -849,7 +872,8 @@ export function MessageBubble({
                 <View className="px-2 pt-1.5">
                   <LinkedText
                     text={message.caption}
-                    className="font-madefor text-[15px] text-primary"
+                    className="font-madefor text-[15px]"
+                    style={{ color: palette.text }}
                     onLongPress={onLongPress}
                   />
                 </View>
@@ -876,14 +900,17 @@ export function MessageBubble({
         </Pressable>
         {reactions.length ? (
           <View
-            className={`absolute -bottom-3 flex-row gap-0.5 rounded-full border border-[#EFE7DE] bg-white px-1.5 py-0.5 ${own ? 'right-5' : 'left-[50px]'}`}
+            className={`absolute -bottom-3 flex-row gap-0.5 rounded-full border px-1.5 py-0.5 ${own ? 'right-5' : 'left-[50px]'}`}
+            style={{ backgroundColor: palette.surface, borderColor: palette.border }}
             accessibilityLabel={`Reactions: ${reactions.map((x) => x.emoji).join(' ')}`}
           >
             {reactions.map((x) => (
               <Text key={x.emoji} className="text-[13px]">
                 {x.emoji}
                 {x.count > 1 ? (
-                  <Text className="font-madefor text-[11px] text-primary/60">{` ${x.count}`}</Text>
+                  <Text className="font-madefor text-[11px]" style={{ color: palette.textMuted }}>
+                    {` ${x.count}`}
+                  </Text>
                 ) : null}
               </Text>
             ))}
@@ -949,6 +976,7 @@ export function MediaAlbumBubble({
   onReply: () => void;
   onOpenItem: (index: number) => void;
 }) {
+  const { isDark, palette } = useTheme();
   const first = messages[0];
   const last = messages[messages.length - 1];
   const own = first.senderId === null;
@@ -969,7 +997,7 @@ export function MediaAlbumBubble({
           delayLongPress={300}
           className={`overflow-hidden rounded-[12px] p-1 ${showAuthor ? (own ? 'rounded-tr-[3px]' : 'rounded-tl-[3px]') : ''}`}
           style={{
-            backgroundColor: own ? ownBubble : '#FFFFFF',
+            backgroundColor: own ? (isDark ? '#3D241B' : ownBubble) : palette.surface,
             shadowColor: '#000',
             shadowOpacity: 0.06,
             shadowRadius: 1.5,
@@ -1102,17 +1130,27 @@ function SwipeToReply({
 /* ------------------------------- Wallpaper -------------------------------- */
 
 export function ChatWallpaper() {
-  return <FurnitureWallpaper />;
+  const { isDark } = useTheme();
+  return (
+    <FurnitureWallpaper
+      color={isDark ? '#F5EFEA' : '#493630'}
+      opacity={isDark ? 0.06 : 0.085}
+    />
+  );
 }
 
 /* ---------------------------- Unread / scroll ---------------------------- */
 
 export function UnreadDivider({ count }: { count: number }) {
+  const { isDark, palette } = useTheme();
   return (
-    <View className="my-2.5 items-center bg-white/70 py-1.5">
+    <View
+      className="my-2.5 items-center py-1.5"
+      style={{ backgroundColor: isDark ? 'rgba(36,28,24,0.85)' : 'rgba(255,255,255,0.7)' }}
+    >
       <Text
         className="font-madefor-semibold text-[12px] uppercase tracking-[0.5px]"
-        style={{ color: chatMuted }}
+        style={{ color: palette.textMuted }}
       >
         {`${count} unread message${count === 1 ? '' : 's'}`}
       </Text>
@@ -1356,6 +1394,7 @@ function ChatDocumentCard({
   own: boolean;
   onLongPress?: () => void;
 }) {
+  const { palette } = useTheme();
   const [open, setOpen] = useState(false);
 
   return (
@@ -1376,10 +1415,10 @@ function ChatDocumentCard({
           <Text className="font-sora-bold text-[9px] text-white">DOC</Text>
         </View>
         <View className="flex-1">
-          <Text numberOfLines={1} className="font-madefor-semibold text-[14px] text-primary">
+          <Text numberOfLines={1} className="font-madefor-semibold text-[14px]" style={{ color: palette.text }}>
             {message.name}
           </Text>
-          <Text className="font-madefor text-[11px] text-primary/60">
+          <Text className="font-madefor text-[11px]" style={{ color: palette.textMuted }}>
             {[message.pages ? `${message.pages} pages` : null, message.size]
               .filter(Boolean)
               .join(' · ')}
@@ -1498,6 +1537,7 @@ export function Composer({
   onTyping?: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { isDark, palette } = useTheme();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [text, setText] = useState('');
 
@@ -1623,7 +1663,7 @@ export function Composer({
 
   return (
     <Glass
-      fallback={chatCanvas}
+      fallback={isDark ? palette.background : chatCanvas}
       style={{
         paddingBottom: keyboardOpen
           ? 8
@@ -1640,7 +1680,10 @@ export function Composer({
         </View>
       ) : null}
       <View className="flex-row items-end gap-1.5">
-        <View className="flex-1 overflow-hidden rounded-[24px] bg-white">
+        <View
+          className="flex-1 overflow-hidden rounded-[24px]"
+          style={{ backgroundColor: palette.surface }}
+        >
           {replyingTo ? (
             <View
               className="mx-1.5 mt-1.5 flex-row items-center gap-2 rounded-[14px] border-l-[4px] bg-primary/[0.05] px-3 py-2"
@@ -1653,7 +1696,7 @@ export function Composer({
                 >
                   {author ? author.name : 'You'}
                 </Text>
-                <Text numberOfLines={1} className="font-madefor text-[12px] text-primary/70">
+                <Text numberOfLines={1} className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                   {previewOf(replyingTo)}
                 </Text>
               </View>
@@ -1689,7 +1732,7 @@ export function Composer({
                   opacity: pulse,
                 }}
               />
-              <Text className="font-madefor-medium text-[15px] text-primary">
+              <Text className="font-madefor-medium text-[15px]" style={{ color: palette.text }}>
                 {mmss(voice.seconds)}
               </Text>
               {locked ? (
@@ -1722,10 +1765,11 @@ export function Composer({
                   if (t.trim()) onTyping?.();
                 }}
                 placeholder="Message"
-                placeholderTextColor="rgba(73,54,48,0.45)"
+                placeholderTextColor={palette.textMuted}
                 multiline
                 maxLength={2000}
-                className="max-h-32 flex-1 py-3 font-madefor text-[16px] text-primary"
+                style={{ color: palette.text }}
+                className="max-h-32 flex-1 py-3 font-madefor text-[16px]"
                 accessibilityLabel="Message"
               />
               <Pressable

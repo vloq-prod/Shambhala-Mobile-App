@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Provider as ReduxProvider } from 'react-redux';
 
 import { useClientPush } from '@/lib/push';
+import { ThemeProvider } from '@/providers/theme-provider';
 import { loadSession, store } from '@/store';
 
 export function AppProviders({ children }: PropsWithChildren) {
@@ -50,16 +51,18 @@ export function AppProviders({ children }: PropsWithChildren) {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
-        <SafeAreaProvider>
-          <ReduxProvider store={store}>
-            <QueryClientProvider client={queryClient}>
-              <PushNotifications />
-              {children}
-            </QueryClientProvider>
-          </ReduxProvider>
-        </SafeAreaProvider>
-      </KeyboardProvider>
+      <ThemeProvider>
+        <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
+          <SafeAreaProvider>
+            <ReduxProvider store={store}>
+              <QueryClientProvider client={queryClient}>
+                <PushNotifications />
+                {children}
+              </QueryClientProvider>
+            </ReduxProvider>
+          </SafeAreaProvider>
+        </KeyboardProvider>
+      </ThemeProvider>
     </GestureHandlerRootView>
   );
 }

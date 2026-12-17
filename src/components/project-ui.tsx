@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { colors } from '@/constants/theme';
+import { useTheme } from '@/providers/theme-provider';
 
 // Small building blocks shared by the project list and the project tracker.
 
@@ -27,7 +28,17 @@ export function Chip({
   label: string;
   tone?: keyof typeof chipTones;
 }) {
+  const { isDark, palette } = useTheme();
   const [bg, text] = chipTones[tone].split(' ');
+  if (tone === 'neutral' && isDark) {
+    return (
+      <View className="rounded-full px-3 py-1" style={{ backgroundColor: palette.surfaceMuted }}>
+        <Text className="font-madefor-medium text-[12px]" style={{ color: palette.textMuted }}>
+          {label}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View className={`rounded-full px-3 py-1 ${bg}`}>
       <Text className={`font-madefor-medium text-[12px] ${text}`}>{label}</Text>
@@ -41,18 +52,20 @@ export function Chip({
  * sits at the bottom of the screen.
  */
 export function BrandMark({ className = '' }: { className?: string }) {
+  const { isDark, palette } = useTheme();
   return (
     <View className={`mt-auto w-full items-center pb-2 pt-12 ${className}`}>
       <View className="mb-5 w-full flex-row items-center gap-3 px-6">
-        <View className="h-px flex-1 bg-primary/10" />
+        <View className="h-px flex-1" style={{ backgroundColor: palette.border }} />
         <View className="h-1.5 w-1.5 rotate-45 bg-secondary/60" />
-        <View className="h-px flex-1 bg-primary/10" />
+        <View className="h-px flex-1" style={{ backgroundColor: palette.border }} />
       </View>
       <Image
         source={require('@/assets/images/Shambhala-Logo-Web.avif')}
         contentFit="contain"
+        tintColor={isDark ? palette.text : undefined}
         accessibilityLabel="Shambhala"
-        style={{ width: 120, height: 28, opacity: 0.55 }}
+        style={{ width: 120, height: 28, opacity: isDark ? 0.75 : 0.55 }}
       />
     </View>
   );

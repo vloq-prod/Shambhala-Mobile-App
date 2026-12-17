@@ -18,6 +18,7 @@ import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocum
 import { Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import { type ChatMessage, type ChatThread, memberById } from '@/lib/chat-mock';
+import { useTheme } from '@/providers/theme-provider';
 
 type TabKey = 'photos' | 'videos' | 'docs' | 'links';
 
@@ -58,6 +59,7 @@ export function GroupInfoScreen({
   onOpenMedia: (items: PhotoMsg[], index: number) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { palette } = useTheme();
   const [sharedOpen, setSharedOpen] = useState(false);
   const [tab, setTab] = useState<TabKey>('photos');
   const [docViewer, setDocViewer] = useState<DocMsg | null>(null);
@@ -177,21 +179,26 @@ export function GroupInfoScreen({
     <Reanimated.View
       entering={FadeIn.duration(180)}
       className="absolute inset-0 z-50"
-      style={{ backgroundColor: colors.background, paddingTop: insets.top }}
+      style={{ backgroundColor: palette.background, paddingTop: insets.top }}
     >
       {/* Top bar */}
-      <View className="flex-row items-center gap-2.5 border-b border-primary/[0.08] px-3 py-2.5">
+      <View
+        className="flex-row items-center gap-2.5 px-3 py-2.5"
+        style={{ borderBottomWidth: 1, borderBottomColor: palette.border }}
+      >
         <Pressable
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel="Back to chat"
           hitSlop={6}
-          className="h-10 w-10 items-center justify-center rounded-full bg-white active:opacity-75"
-          style={cardShadow}
+          className="h-10 w-10 items-center justify-center rounded-full active:opacity-75"
+          style={[cardShadow, { backgroundColor: palette.surface }]}
         >
-          <Icon d={icons.chevronLeft} color={colors.primary} size={22} />
+          <Icon d={icons.chevronLeft} color={palette.primary} size={22} />
         </Pressable>
-        <Text className="font-sora-semibold text-[18px] text-primary">Group info</Text>
+        <Text className="font-sora-semibold text-[18px]" style={{ color: palette.text }}>
+          Group info
+        </Text>
       </View>
 
       <ScrollView
@@ -199,17 +206,22 @@ export function GroupInfoScreen({
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 28 }}
       >
         {/* Group hero card */}
-        <View className="mx-4 mt-4 items-center rounded-[24px] bg-white px-5 pb-5 pt-6" style={cardShadow}>
+        <View
+          className="mx-4 mt-4 items-center rounded-[24px] px-5 pb-5 pt-6"
+          style={[cardShadow, { backgroundColor: palette.surface }]}
+        >
           <View className="rounded-[28px] border-2 border-secondary/20 p-1">
             <ProjectAvatar projectId={thread.projectId} size={86} />
           </View>
-          <Text className="mt-3.5 text-center font-sora-bold text-[21px] text-primary">
+          <Text className="mt-3.5 text-center font-sora-bold text-[21px]" style={{ color: palette.text }}>
             {thread.projectName}
           </Text>
 
           <View className="mt-2 flex-row flex-wrap items-center justify-center gap-2">
-            <View className="rounded-full bg-[#F8F3EF] px-3 py-1">
-              <Text className="font-madefor-semibold text-[12px] text-primary/75">{thread.leadCode}</Text>
+            <View className="rounded-full px-3 py-1" style={{ backgroundColor: palette.surfaceMuted }}>
+              <Text className="font-madefor-semibold text-[12px]" style={{ color: palette.textMuted }}>
+                {thread.leadCode}
+              </Text>
             </View>
             <View className="rounded-full px-3 py-1" style={{ backgroundColor: 'rgba(226, 88, 39, 0.12)' }}>
               <Text className="font-madefor-semibold text-[12px]" style={{ color: colors.secondary }}>
@@ -218,9 +230,12 @@ export function GroupInfoScreen({
             </View>
           </View>
 
-          <View className="mt-3.5 flex-row items-center gap-2 rounded-[12px] bg-[#F8F3EF] px-3.5 py-2">
-            <Icon d={chatIcons.clock} color={chatMuted} size={14} />
-            <Text className="flex-1 font-madefor text-[12px]" style={{ color: chatMuted }}>
+          <View
+            className="mt-3.5 flex-row items-center gap-2 rounded-[12px] px-3.5 py-2"
+            style={{ backgroundColor: palette.surfaceMuted }}
+          >
+            <Icon d={chatIcons.clock} color={palette.textMuted} size={14} />
+            <Text className="flex-1 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
               {thread.workingHours}
             </Text>
           </View>
@@ -230,19 +245,25 @@ export function GroupInfoScreen({
         <View className="mx-4 mt-5">
           <Text
             className="mb-2.5 px-1 font-madefor-semibold text-[12px] uppercase tracking-[0.6px]"
-            style={{ color: chatMuted }}
+            style={{ color: palette.textMuted }}
           >
             {`Participants · ${thread.members.length + 1}`}
           </Text>
-          <View className="overflow-hidden rounded-[20px] bg-white" style={cardShadow}>
+          <View
+            className="overflow-hidden rounded-[20px]"
+            style={[cardShadow, { backgroundColor: palette.surface }]}
+          >
             {thread.members.map((m, i) => (
               <View
                 key={m.id}
-                className={`flex-row items-center gap-3 px-4 py-3.5 ${i ? 'border-t border-primary/[0.07]' : ''}`}
+                className="flex-row items-center gap-3 px-4 py-3.5"
+                style={i ? { borderTopWidth: 1, borderTopColor: palette.border } : undefined}
               >
                 <Avatar name={m.name} size={42} />
                 <View className="flex-1">
-                  <Text className="font-sora-semibold text-[15px] text-primary">{m.name}</Text>
+                  <Text className="font-sora-semibold text-[15px]" style={{ color: palette.text }}>
+                    {m.name}
+                  </Text>
                   <View className="mt-0.5 flex-row items-center gap-1.5">
                     <Text className="font-madefor-medium text-[12px]" style={{ color: roleColor[m.role] }}>
                       {m.role}
@@ -268,7 +289,10 @@ export function GroupInfoScreen({
                 ) : null}
               </View>
             ))}
-            <View className="flex-row items-center gap-3 border-t border-primary/[0.07] px-4 py-3.5">
+            <View
+              className="flex-row items-center gap-3 px-4 py-3.5"
+              style={{ borderTopWidth: 1, borderTopColor: palette.border }}
+            >
               <View
                 className="h-[42px] w-[42px] items-center justify-center rounded-full"
                 style={{ backgroundColor: colors.secondary }}
@@ -276,8 +300,10 @@ export function GroupInfoScreen({
                 <Text className="font-sora-semibold text-[14px] text-white">You</Text>
               </View>
               <View className="flex-1">
-                <Text className="font-sora-semibold text-[15px] text-primary">You</Text>
-                <Text className="font-madefor text-[12px]" style={{ color: chatMuted }}>
+                <Text className="font-sora-semibold text-[15px]" style={{ color: palette.text }}>
+                  You
+                </Text>
+                <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                   Client
                 </Text>
               </View>
@@ -289,25 +315,30 @@ export function GroupInfoScreen({
         <View className="mx-4 mt-6">
           <Text
             className="mb-2.5 px-1 font-madefor-semibold text-[12px] uppercase tracking-[0.6px]"
-            style={{ color: chatMuted }}
+            style={{ color: palette.textMuted }}
           >
             Shared in chat
           </Text>
 
-          <View className="overflow-hidden rounded-[20px] bg-white p-4" style={cardShadow}>
+          <View
+            className="overflow-hidden rounded-[20px] p-4"
+            style={[cardShadow, { backgroundColor: palette.surface }]}
+          >
             <Pressable
               onPress={() => openShared('photos')}
               accessibilityRole="button"
               accessibilityLabel="Open media, links and docs"
               className="flex-row items-center justify-between active:opacity-75"
             >
-              <Text className="font-sora-semibold text-[15px] text-primary">Media, links & docs</Text>
+              <Text className="font-sora-semibold text-[15px]" style={{ color: palette.text }}>
+                Media, links & docs
+              </Text>
               <View className="flex-row items-center gap-1">
-                <Text className="font-madefor-semibold text-[13px]" style={{ color: chatMuted }}>
+                <Text className="font-madefor-semibold text-[13px]" style={{ color: palette.textMuted }}>
                   {totalShared}
                 </Text>
                 <View style={{ transform: [{ rotate: '180deg' }] }}>
-                  <Icon d={icons.chevronLeft} color={chatMuted} size={16} />
+                  <Icon d={icons.chevronLeft} color={palette.textMuted} size={16} />
                 </View>
               </View>
             </Pressable>
@@ -340,16 +371,20 @@ export function GroupInfoScreen({
               </ScrollView>
             ) : null}
 
-            <View className="mt-3 flex-row flex-wrap gap-2 border-t border-primary/[0.07] pt-3">
+            <View
+              className="mt-3 flex-row flex-wrap gap-2 pt-3"
+              style={{ borderTopWidth: 1, borderTopColor: palette.border }}
+            >
               {tabs.map((t) => (
                 <Pressable
                   key={t.key}
                   onPress={() => openShared(t.key)}
                   accessibilityRole="button"
                   accessibilityLabel={`View ${t.label}`}
-                  className="rounded-full bg-[#F8F3EF] px-3 py-1.5 active:opacity-75"
+                  className="rounded-full px-3 py-1.5 active:opacity-75"
+                  style={{ backgroundColor: palette.surfaceMuted }}
                 >
-                  <Text className="font-madefor-semibold text-[12px] text-primary/80">
+                  <Text className="font-madefor-semibold text-[12px]" style={{ color: palette.textMuted }}>
                     {`${t.label} (${t.count})`}
                   </Text>
                 </Pressable>
@@ -363,26 +398,34 @@ export function GroupInfoScreen({
         <Reanimated.View
           entering={FadeIn.duration(160)}
           className="absolute inset-0 z-10 flex-1"
-          style={{ backgroundColor: colors.background, paddingTop: insets.top }}
+          style={{ backgroundColor: palette.background, paddingTop: insets.top }}
         >
           {/* Top bar */}
-          <View className="flex-row items-center gap-2.5 border-b border-primary/[0.08] px-3 py-2.5">
+          <View
+            className="flex-row items-center gap-2.5 px-3 py-2.5"
+            style={{ borderBottomWidth: 1, borderBottomColor: palette.border }}
+          >
             <Pressable
               onPress={() => setSharedOpen(false)}
               accessibilityRole="button"
               accessibilityLabel="Back to group info"
               hitSlop={6}
-              className="h-10 w-10 items-center justify-center rounded-full bg-white active:opacity-75"
-              style={cardShadow}
+              className="h-10 w-10 items-center justify-center rounded-full active:opacity-75"
+              style={[cardShadow, { backgroundColor: palette.surface }]}
             >
-              <Icon d={icons.chevronLeft} color={colors.primary} size={22} />
+              <Icon d={icons.chevronLeft} color={palette.primary} size={22} />
             </Pressable>
-            <Text className="font-sora-semibold text-[18px] text-primary">Media, links & docs</Text>
+            <Text className="font-sora-semibold text-[18px]" style={{ color: palette.text }}>
+              Media, links & docs
+            </Text>
           </View>
 
           {/* Sticky segmented pill tab bar */}
           <View className="mx-4 mt-3">
-            <View className="flex-row rounded-[16px] bg-white p-1" style={cardShadow}>
+            <View
+              className="flex-row rounded-[16px] p-1"
+              style={[cardShadow, { backgroundColor: palette.surface }]}
+            >
               {tabs.map((t) => {
                 const active = tab === t.key;
                 return (
@@ -479,8 +522,8 @@ export function GroupInfoScreen({
                       }}
                       accessibilityRole="button"
                       accessibilityLabel={`Open ${item.name}`}
-                      className="flex-row items-center gap-3 rounded-[16px] bg-white px-4 py-3.5 active:opacity-80"
-                      style={cardShadow}
+                      className="flex-row items-center gap-3 rounded-[16px] px-4 py-3.5 active:opacity-80"
+                      style={[cardShadow, { backgroundColor: palette.surface }]}
                     >
                       <View
                         className="h-11 w-10 items-center justify-center rounded-[10px]"
@@ -489,14 +532,14 @@ export function GroupInfoScreen({
                         <Text className="font-sora-bold text-[10px] text-white">DOC</Text>
                       </View>
                       <View className="flex-1">
-                        <Text numberOfLines={1} className="font-madefor-semibold text-[14px] text-primary">
+                        <Text numberOfLines={1} className="font-madefor-semibold text-[14px]" style={{ color: palette.text }}>
                           {item.name}
                         </Text>
-                        <Text className="mt-0.5 font-madefor text-[12px] text-primary/55">
+                        <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                           {[item.size, `${dayLabel(item.at)} · ${timeOf(item.at)}`].filter(Boolean).join(' · ')}
                         </Text>
                       </View>
-                      <Icon d={chatIcons.chevronLeft} color={chatMuted} size={16} />
+                      <Icon d={chatIcons.chevronLeft} color={palette.textMuted} size={16} />
                     </Pressable>
                   ))}
                 </View>
@@ -511,20 +554,20 @@ export function GroupInfoScreen({
                     onPress={() => Linking.openURL(item.url).catch(() => undefined)}
                     accessibilityRole="link"
                     accessibilityLabel={`Open ${item.host}`}
-                    className="flex-row items-center gap-3 rounded-[16px] bg-white px-4 py-3.5 active:opacity-80"
-                    style={cardShadow}
+                    className="flex-row items-center gap-3 rounded-[16px] px-4 py-3.5 active:opacity-80"
+                    style={[cardShadow, { backgroundColor: palette.surface }]}
                   >
                     <View
                       className="h-10 w-10 items-center justify-center rounded-[12px]"
-                      style={{ backgroundColor: 'rgba(124, 63, 44, 0.12)' }}
+                      style={{ backgroundColor: 'rgba(226, 88, 39, 0.14)' }}
                     >
-                      <Icon d={chatIcons.clip} color="#7C3F2C" size={18} />
+                      <Icon d={chatIcons.clip} color={colors.secondary} size={18} />
                     </View>
                     <View className="flex-1">
-                      <Text numberOfLines={1} className="font-madefor-semibold text-[14px]" style={{ color: '#7C3F2C' }}>
+                      <Text numberOfLines={1} className="font-madefor-semibold text-[14px]" style={{ color: colors.secondary }}>
                         {item.url}
                       </Text>
-                      <Text className="mt-0.5 font-madefor text-[12px] text-primary/60">
+                      <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                         {`${item.host} · ${item.sender} · ${dayLabel(item.at)}`}
                       </Text>
                     </View>
@@ -568,12 +611,21 @@ export function GroupInfoScreen({
 }
 
 function EmptyState({ icon, label }: { icon: string; label: string }) {
+  const { palette } = useTheme();
   return (
-    <View className="mx-4 mt-3 items-center justify-center rounded-[18px] bg-white/70 px-6 py-8">
-      <View className="mb-2 h-11 w-11 items-center justify-center rounded-full bg-primary/[0.06]">
-        <Icon d={icon} color={chatMuted} size={20} />
+    <View
+      className="mx-4 mt-3 items-center justify-center rounded-[18px] px-6 py-8"
+      style={{ backgroundColor: palette.surface }}
+    >
+      <View
+        className="mb-2 h-11 w-11 items-center justify-center rounded-full"
+        style={{ backgroundColor: palette.surfaceMuted }}
+      >
+        <Icon d={icon} color={palette.textMuted} size={20} />
       </View>
-      <Text className="text-center font-madefor text-[13px] text-primary/60">{label}</Text>
+      <Text className="text-center font-madefor text-[13px]" style={{ color: palette.textMuted }}>
+        {label}
+      </Text>
     </View>
   );
 }

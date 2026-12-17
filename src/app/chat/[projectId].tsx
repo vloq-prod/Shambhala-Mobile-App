@@ -42,6 +42,7 @@ import { Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import type { ChatMember, ChatMessage } from '@/lib/chat-mock';
 import { IS_DEMO } from '@/lib/demo';
+import { useTheme } from '@/providers/theme-provider';
 import { type ChatController, useDemoChat, useLiveChat } from '@/lib/use-chat';
 import { useAppSelector } from '@/store';
 
@@ -375,6 +376,7 @@ function ChatView({ chat }: { chat: ChatController }) {
           params: { leadId: String(thread.projectId) },
         });
 
+  const { isDark, palette } = useTheme();
   const headerHeight = insets.top + HEADER_HEIGHT;
   const memberNames = thread
     ? `${thread.members.map((m) => m.name.split(' ')[0]).join(', ')}${thread.members.length ? ', ' : ''}You`
@@ -387,8 +389,8 @@ function ChatView({ chat }: { chat: ChatController }) {
     !actionsFor.id.startsWith('pending-');
 
   return (
-    <View className="flex-1" style={{ backgroundColor: chatCanvas }}>
-      <StatusBar style="dark" />
+    <View className="flex-1" style={{ backgroundColor: isDark ? palette.background : chatCanvas }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <ChatWallpaper />
 
       {thread ? (
@@ -506,7 +508,7 @@ function ChatView({ chat }: { chat: ChatController }) {
       {/* Header: Liquid Glass on iOS 26+, messages scroll underneath it. */}
       <Glass
         style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top }}
-        fallback="rgba(250,246,242,0.97)"
+        fallback={isDark ? 'rgba(23,18,16,0.96)' : 'rgba(250,246,242,0.97)'}
       >
         <View className="flex-row items-center gap-2 px-2" style={{ height: HEADER_HEIGHT }}>
           <Pressable
@@ -516,7 +518,7 @@ function ChatView({ chat }: { chat: ChatController }) {
             hitSlop={6}
             className="h-11 w-9 items-center justify-center"
           >
-            <Icon d={icons.chevronLeft} color={colors.primary} size={24} />
+            <Icon d={icons.chevronLeft} color={palette.primary} size={24} />
           </Pressable>
           {thread ? (
             <>
@@ -528,13 +530,17 @@ function ChatView({ chat }: { chat: ChatController }) {
               >
                 <ProjectAvatar projectId={thread.projectId} size={40} />
                 <View className="flex-1">
-                  <Text numberOfLines={1} className="font-sora-semibold text-[16px] text-primary">
+                  <Text
+                    numberOfLines={1}
+                    style={{ color: palette.text }}
+                    className="font-sora-semibold text-[16px]"
+                  >
                     {thread.projectName}
                   </Text>
                   <Text
                     numberOfLines={1}
                     className="font-madefor text-[12px]"
-                    style={{ color: typing ? colors.secondary : chatMuted }}
+                    style={{ color: typing ? colors.secondary : palette.textMuted }}
                   >
                     {typing ? `${typing.name.split(' ')[0]} is typing…` : memberNames}
                   </Text>
@@ -547,7 +553,7 @@ function ChatView({ chat }: { chat: ChatController }) {
                 hitSlop={6}
                 className="h-11 w-11 items-center justify-center"
               >
-                <Icon d={chatIcons.phone} color={colors.primary} size={21} />
+                <Icon d={chatIcons.phone} color={palette.primary} size={21} />
               </Pressable>
             </>
           ) : (

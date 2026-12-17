@@ -8,20 +8,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandMark, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import { IS_DEMO } from '@/lib/demo';
+import { useTheme } from '@/providers/theme-provider';
 import { useAppSelector } from '@/store';
 
-// Settings, opened from Profile. UI only for now: the switches aren't saved yet.
+// Settings, opened from Profile. Appearance preference is persisted in AsyncStorage.
 export default function SettingsScreen() {
   const signedIn = useAppSelector((state) => Boolean(state.auth.token));
   const insets = useSafeAreaInsets();
+  const { mode, isDark, setMode, toggleDark, palette } = useTheme();
   const [chatPush, setChatPush] = useState(true);
   const [updatesPush, setUpdatesPush] = useState(true);
 
   if (!signedIn && !IS_DEMO) return <Redirect href="/sign-in" />;
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
-      <StatusBar style="dark" />
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <ScrollView
         contentContainerStyle={{
           paddingTop: insets.top + 12,
@@ -37,18 +39,36 @@ export default function SettingsScreen() {
               accessibilityRole="button"
               accessibilityLabel="Back to profile"
               hitSlop={6}
-              className="h-11 w-11 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-60"
+              style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+              className="h-11 w-11 items-center justify-center rounded-full border active:opacity-60"
             >
-              <Icon d={icons.chevronLeft} color={colors.primary} size={20} />
+              <Icon d={icons.chevronLeft} color={palette.primary} size={20} />
             </Pressable>
             <Text
               accessibilityRole="header"
-              className="font-sora-semibold text-[24px] tracking-[-0.8px] text-primary"
+              style={{ color: palette.text }}
+              className="font-sora-semibold text-[24px] tracking-[-0.8px]"
             >
               Settings
               <Text className="text-secondary">.</Text>
             </Text>
           </View>
+
+          <Group title="Appearance">
+            <ToggleRow
+              label="Dark mode"
+              hint="Switch between warm light and dark theme"
+              value={isDark}
+              onChange={toggleDark}
+            />
+            <ToggleRow
+              label="Match system theme"
+              hint="Automatically follow your phone's setting"
+              value={mode === 'system'}
+              onChange={(enabled) => setMode(enabled ? 'system' : isDark ? 'dark' : 'light')}
+              last
+            />
+          </Group>
 
           <Group title="Notifications">
             <ToggleRow
@@ -68,8 +88,10 @@ export default function SettingsScreen() {
 
           <Group title="About">
             <View className="flex-row items-center justify-between px-4 py-3.5">
-              <Text className="font-madefor-medium text-[15px] text-primary">App version</Text>
-              <Text className="font-madefor text-[14px] text-primary/60">
+              <Text className="font-madefor-medium text-[15px]" style={{ color: palette.text }}>
+                App version
+              </Text>
+              <Text className="font-madefor text-[14px]" style={{ color: palette.textMuted }}>
                 {Constants.expoConfig?.version ?? '—'}
               </Text>
             </View>
@@ -83,12 +105,19 @@ export default function SettingsScreen() {
 }
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  const { palette } = useTheme();
   return (
     <View className="mb-6">
-      <Text className="mb-2 px-1 font-madefor-medium text-[12px] uppercase tracking-[1px] text-primary/60">
+      <Text
+        className="mb-2 px-1 font-madefor-medium text-[12px] uppercase tracking-[1px]"
+        style={{ color: palette.textMuted }}
+      >
         {title}
       </Text>
-      <View className="overflow-hidden rounded-[20px] border border-primary/10 bg-white">
+      <View
+        className="overflow-hidden rounded-[20px] border"
+        style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+      >
         {children}
       </View>
     </View>
@@ -108,18 +137,24 @@ function ToggleRow({
   onChange: (v: boolean) => void;
   last?: boolean;
 }) {
+  const { isDark, palette } = useTheme();
   return (
     <View
-      className={`flex-row items-center gap-3 px-4 py-3 ${last ? '' : 'border-b border-primary/[0.08]'}`}
+      className="flex-row items-center gap-3 px-4 py-3"
+      style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: palette.border }}
     >
       <View className="flex-1">
-        <Text className="font-madefor-medium text-[15px] text-primary">{label}</Text>
-        <Text className="mt-0.5 font-madefor text-[12px] text-primary/60">{hint}</Text>
+        <Text className="font-madefor-medium text-[15px]" style={{ color: palette.text }}>
+          {label}
+        </Text>
+        <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+          {hint}
+        </Text>
       </View>
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ true: colors.secondary, false: '#D6CFC9' }}
+        trackColor={{ true: colors.secondary, false: isDark ? '#3F342E' : '#D6CFC9' }}
         thumbColor="#FFFFFF"
         accessibilityLabel={label}
       />

@@ -9,6 +9,7 @@ import { logoutSession } from '@/lib/auth-api';
 import { isOpen, useComplaintProjects, useComplaints } from '@/lib/complaints';
 import { DEMO_CLIENT_NAME, IS_DEMO } from '@/lib/demo';
 import { projectTitle, stageLabel, useClientProjects } from '@/lib/projects-api';
+import { useTheme } from '@/providers/theme-provider';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { logout } from '@/store/auth-slice';
 
@@ -42,6 +43,7 @@ function initialsOf(name: string) {
 
 export default function ProfileScreen() {
   const padding = useTabScreenPadding();
+  const { palette } = useTheme();
   const dispatch = useAppDispatch();
   const auth = useAppSelector((state) => state.auth);
   const accountType = auth.accountType;
@@ -93,7 +95,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
       <ScrollView
         {...tabScrollProps}
         contentContainerStyle={{ ...padding, paddingHorizontal: 16, flexGrow: 1 }}
@@ -115,12 +117,13 @@ export default function ProfileScreen() {
             </View>
             <Text
               accessibilityRole="header"
-              className="mt-4 text-center font-sora-semibold text-[24px] leading-[30px] tracking-[-0.6px] text-primary"
+              style={{ color: palette.text }}
+              className="mt-4 text-center font-sora-semibold text-[24px] leading-[30px] tracking-[-0.6px]"
             >
               {name}
             </Text>
             {phone ? (
-              <Text className="mt-1 font-madefor text-[15px]" style={{ color: muted }} selectable>
+              <Text className="mt-1 font-madefor text-[15px]" style={{ color: palette.textMuted }} selectable>
                 {phone}
               </Text>
             ) : null}
@@ -180,7 +183,7 @@ export default function ProfileScreen() {
           {isClient ? (
             <Text
               className="mt-2 px-4 font-madefor text-[12px] leading-[17px]"
-              style={{ color: muted }}
+              style={{ color: palette.textMuted }}
             >
               To change your details, send a message to your project team.
             </Text>
@@ -191,7 +194,7 @@ export default function ProfileScreen() {
             <>
               <Text
                 className="mb-2 mt-7 px-4 font-madefor-medium text-[13px]"
-                style={{ color: muted }}
+                style={{ color: palette.textMuted }}
               >
                 {projects.length} {projects.length === 1 ? 'project' : 'projects'}
               </Text>
@@ -244,8 +247,12 @@ export default function ProfileScreen() {
 }
 
 function Card({ children, flush = false }: { children: ReactNode; flush?: boolean }) {
+  const { palette } = useTheme();
   return (
-    <View className={`${flush ? '' : 'mt-6'} overflow-hidden rounded-[14px] bg-white`}>
+    <View
+      className={`${flush ? '' : 'mt-6'} overflow-hidden rounded-[14px]`}
+      style={{ backgroundColor: palette.surface }}
+    >
       {children}
     </View>
   );
@@ -262,12 +269,14 @@ function ActionTile({
   badge?: number;
   onPress: () => void;
 }) {
+  const { palette } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={badge ? `${label}, ${badge} open` : label}
       onPress={onPress}
-      className="flex-1 items-center rounded-[14px] bg-white py-3 active:opacity-60"
+      style={{ backgroundColor: palette.surface }}
+      className="flex-1 items-center rounded-[14px] py-3 active:opacity-60"
     >
       <View>
         <Icon d={icon} color={colors.secondary} size={24} />
@@ -298,20 +307,24 @@ function InfoRow({
   value: string | null;
   last?: boolean;
 }) {
+  const { palette } = useTheme();
   return (
     <View
       accessible
       accessibilityLabel={`${label}: ${value ?? 'Not added'}`}
       className="flex-row items-center pl-4"
     >
-      <Icon d={icon} color={muted} size={22} />
-      <View className={`ml-4 flex-1 py-3 pr-4 ${last ? '' : 'border-b border-primary/[0.08]'}`}>
-        <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+      <Icon d={icon} color={palette.textMuted} size={22} />
+      <View
+        className="ml-4 flex-1 py-3 pr-4"
+        style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: palette.border }}
+      >
+        <Text className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
           {label}
         </Text>
         <Text
           className="mt-0.5 font-madefor text-[16px] leading-[22px]"
-          style={{ color: value ? colors.primary : muted }}
+          style={{ color: value ? palette.text : palette.textMuted }}
           selectable
         >
           {value ?? 'Not added'}
@@ -334,12 +347,13 @@ function ProjectRow({
   last: boolean;
   onPress: () => void;
 }) {
+  const { palette } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${code}${stage ? `, ${stage}` : ''}. Open project`}
       onPress={onPress}
-      className="flex-row items-center pl-4 active:bg-primary/[0.04]"
+      className="flex-row items-center pl-4 active:opacity-70"
     >
       <View
         className="h-11 w-11 items-center justify-center rounded-full"
@@ -348,21 +362,26 @@ function ProjectRow({
         <Icon d={icons.armchair} color={colors.secondary} size={22} />
       </View>
       <View
-        className={`ml-3 flex-1 flex-row items-center py-3 pr-3 ${last ? '' : 'border-b border-primary/[0.08]'}`}
+        className="ml-3 flex-1 flex-row items-center py-3 pr-3"
+        style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: palette.border }}
       >
         <View className="flex-1">
-          <Text className="font-madefor-semibold text-[16px] text-primary" numberOfLines={1}>
+          <Text
+            className="font-madefor-semibold text-[16px]"
+            style={{ color: palette.text }}
+            numberOfLines={1}
+          >
             {title}
           </Text>
           <Text
             className="mt-0.5 font-madefor text-[13px]"
-            style={{ color: muted }}
+            style={{ color: palette.textMuted }}
             numberOfLines={1}
           >
             {stage ? `${stage} · ${code}` : code}
           </Text>
         </View>
-        <Icon d={icons.chevronRight} color={muted} size={18} />
+        <Icon d={icons.chevronRight} color={palette.textMuted} size={18} />
       </View>
     </Pressable>
   );

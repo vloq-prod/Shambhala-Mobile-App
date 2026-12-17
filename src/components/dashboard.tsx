@@ -8,6 +8,7 @@ import { formatDay, StatusChip } from '@/components/project-tracker';
 import { cardShadow, Icon, icons } from '@/components/project-ui';
 import { dashboardImages, projectPhoto } from '@/constants/dashboard-images';
 import { colors } from '@/constants/theme';
+import { useTheme } from '@/providers/theme-provider';
 import {
   computeMilestonePayments,
   type DashboardData,
@@ -43,10 +44,11 @@ export const dashIcons = {
 } as const;
 
 export function Card({ children, className = '' }: PropsWithChildren<{ className?: string }>) {
+  const { palette } = useTheme();
   return (
     <View
-      style={cardShadow}
-      className={`rounded-[24px] border border-primary/10 bg-white p-5 ${className}`}
+      style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
+      className={`rounded-[24px] border p-5 ${className}`}
     >
       {children}
     </View>
@@ -54,12 +56,13 @@ export function Card({ children, className = '' }: PropsWithChildren<{ className
 }
 
 export function SectionTitle({ children, action }: { children: string; action?: ReactNode }) {
+  const { palette } = useTheme();
   return (
     <View className="mb-3 mt-7 flex-row items-center justify-between px-1">
       <Text
         accessibilityRole="header"
         className="font-madefor-medium text-[12px] uppercase tracking-[1px]"
-        style={{ color: muted }}
+        style={{ color: palette.textMuted }}
       >
         {children}
       </Text>
@@ -373,6 +376,7 @@ function TimelineRow({
   now?: boolean;
   last?: boolean;
 }) {
+  const { palette } = useTheme();
   const description = 'description' in stage ? stage.description : null;
   const started = 'started_at' in stage ? stage.started_at : null;
   return (
@@ -380,25 +384,29 @@ function TimelineRow({
       <View className="items-center" style={{ width: 22 }}>
         <View
           className="mt-0.5 h-[22px] w-[22px] items-center justify-center rounded-full"
-          style={{ backgroundColor: now ? 'rgba(226,88,39,0.15)' : '#F1EFEC' }}
+          style={{ backgroundColor: now ? 'rgba(226,88,39,0.15)' : palette.surfaceMuted }}
         >
           <View
             className="h-2.5 w-2.5 rounded-full"
             style={{ backgroundColor: now ? colors.secondary : '#C9C2BC' }}
           />
         </View>
-        {last ? null : <View className="my-1 w-0.5 flex-1 rounded-full bg-primary/10" />}
+        {last ? null : (
+          <View className="my-1 w-0.5 flex-1 rounded-full" style={{ backgroundColor: palette.border }} />
+        )}
       </View>
 
       <View className={`flex-1 ${last ? '' : 'pb-5'}`}>
         <Text
           className="font-madefor-medium text-[11px] uppercase tracking-[1px]"
-          style={{ color: now ? colors.secondary : muted }}
+          style={{ color: now ? colors.secondary : palette.textMuted }}
         >
           {now ? 'Happening now' : 'Up next'}
         </Text>
         <View className="mt-1 flex-row flex-wrap items-center gap-2">
-          <Text className="font-sora-semibold text-[16px] text-primary">{stage.name}</Text>
+          <Text className="font-sora-semibold text-[16px]" style={{ color: palette.text }}>
+            {stage.name}
+          </Text>
           {now ? <StatusChip status={stage.status} /> : null}
         </View>
         {now && 'sub_step' in stage && stage.sub_step ? (
@@ -407,11 +415,11 @@ function TimelineRow({
           </Text>
         ) : null}
         {now && description ? (
-          <Text className="mt-1.5 font-madefor text-[13px] leading-[19px]" style={{ color: body }}>
+          <Text className="mt-1.5 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
             {description}
           </Text>
         ) : null}
-        <Text className="mt-1.5 font-madefor text-[12px]" style={{ color: muted }}>
+        <Text className="mt-1.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           {now
             ? [
                 started ? `Started ${formatDay(started)}` : null,
@@ -460,6 +468,7 @@ export function PaymentsCard({
   stages?: TrackerStage[];
   onViewAll: () => void;
 }) {
+  const { palette } = useTheme();
   const milestone = computeMilestonePayments(stages);
   const latestMilestone = milestone?.receipts[0];
   const latestFallback = payments.receipts[0];
@@ -491,14 +500,14 @@ export function PaymentsCard({
     <Card className="p-[18px]">
       <View className="flex-row items-start justify-between gap-3">
         <View className="flex-1">
-          <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+          <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
             Paid so far
           </Text>
-          <Text className="mt-1 font-sora-semibold text-[26px] tracking-[-0.5px] text-primary">
+          <Text className="mt-1 font-sora-semibold text-[26px] tracking-[-0.5px]" style={{ color: palette.text }}>
             {hasValue ? `${paidPct}%` : '—'}
           </Text>
           {hasValue ? (
-            <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+            <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
               of total payment
             </Text>
           ) : null}
@@ -519,7 +528,7 @@ export function PaymentsCard({
         <View className="mt-4">
           <PaidBar paid={paidPct} total={100} />
           {settled ? null : (
-            <Text className="mt-2 font-madefor text-[12px]" style={{ color: muted }}>
+            <Text className="mt-2 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
               {`${remainingPct}% remaining`}
             </Text>
           )}
@@ -527,7 +536,10 @@ export function PaymentsCard({
       ) : null}
 
       {latest ? (
-        <View className="mt-4 flex-row items-center gap-3 rounded-[16px] bg-primary/[0.04] px-3.5 py-3">
+        <View
+          className="mt-4 flex-row items-center gap-3 rounded-[16px] px-3.5 py-3"
+          style={{ backgroundColor: palette.surfaceMuted }}
+        >
           <View
             className="h-9 w-9 items-center justify-center rounded-full"
             style={{ backgroundColor: '#DCFCE7' }}
@@ -535,10 +547,10 @@ export function PaymentsCard({
             <Icon d={dashIcons.check} color="#15803D" size={16} />
           </View>
           <View className="flex-1">
-            <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+            <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
               Latest payment
             </Text>
-            <Text numberOfLines={1} className="mt-0.5 font-sora-semibold text-[14px] text-primary">
+            <Text numberOfLines={1} className="mt-0.5 font-sora-semibold text-[14px]" style={{ color: palette.text }}>
               {latest.date ? `${latest.label} · ${formatDay(latest.date)}` : latest.label}
             </Text>
           </View>
@@ -553,10 +565,13 @@ export function PaymentsCard({
       <Pressable
         onPress={onViewAll}
         accessibilityRole="button"
-        className="mt-4 flex-row items-center justify-center gap-1.5 rounded-full border border-primary/15 py-3 active:opacity-70"
+        style={{ borderColor: palette.border }}
+        className="mt-4 flex-row items-center justify-center gap-1.5 rounded-full border py-3 active:opacity-70"
       >
-        <Text className="font-sora-medium text-[14px] text-primary">View all payments</Text>
-        <Icon d={dashIcons.arrow} color={colors.primary} size={16} />
+        <Text className="font-sora-medium text-[14px]" style={{ color: palette.text }}>
+          View all payments
+        </Text>
+        <Icon d={dashIcons.arrow} color={palette.primary} size={16} />
       </Pressable>
     </Card>
   );
@@ -621,16 +636,23 @@ const initials = (name: string) =>
     .join('');
 
 export function TeamRow({ member, last = false }: { member: TeamMember; last?: boolean }) {
+  const { isDark, palette } = useTheme();
   return (
     <View
-      className={`flex-row items-center gap-3.5 py-3 ${last ? '' : 'border-b border-primary/10'}`}
+      className="flex-row items-center gap-3.5 py-3"
+      style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: palette.border }}
     >
-      <View className="h-12 w-12 items-center justify-center rounded-full bg-primary">
+      <View
+        className="h-12 w-12 items-center justify-center rounded-full"
+        style={{ backgroundColor: isDark ? palette.surfaceMuted : colors.primary }}
+      >
         <Text className="font-sora-semibold text-[15px] text-white">{initials(member.name)}</Text>
       </View>
       <View className="flex-1">
-        <Text className="font-sora-semibold text-[15px] text-primary">{member.name}</Text>
-        <Text className="mt-0.5 font-madefor text-[13px]" style={{ color: muted }}>
+        <Text className="font-sora-semibold text-[15px]" style={{ color: palette.text }}>
+          {member.name}
+        </Text>
+        <Text className="mt-0.5 font-madefor text-[13px]" style={{ color: palette.textMuted }}>
           {`Your ${member.role}`}
         </Text>
       </View>

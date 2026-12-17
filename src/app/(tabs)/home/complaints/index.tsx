@@ -8,10 +8,12 @@ import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-b
 import { BrandMark, Icon } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import { isOpen, useComplaints } from '@/lib/complaints';
+import { useTheme } from '@/providers/theme-provider';
 
 // My Complaints: open ones first, closed ones kept as history.
 export default function ComplaintsScreen() {
   const padding = useTabScreenPadding();
+  const { palette } = useTheme();
   const { complaints, loading, error, refresh } = useComplaints();
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<'open' | 'history'>('open');
@@ -22,7 +24,7 @@ export default function ComplaintsScreen() {
   const raise = () => router.push('/home/complaints/new');
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
       <ScrollView
         {...tabScrollProps}
         showsVerticalScrollIndicator={false}
@@ -56,7 +58,10 @@ export default function ComplaintsScreen() {
             <Text className="font-sora-semibold text-[15px] text-white">Raise a complaint</Text>
           </Pressable>
 
-          <View className="mb-4 flex-row gap-1.5 rounded-full bg-primary/5 p-1">
+          <View
+            className="mb-4 flex-row gap-1.5 rounded-full p-1"
+            style={{ backgroundColor: palette.surfaceMuted }}
+          >
             {(
               [
                 { key: 'open', label: `Open (${open.length})` },
@@ -70,10 +75,12 @@ export default function ComplaintsScreen() {
                   onPress={() => setTab(t.key)}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
-                  className={`flex-1 items-center rounded-full py-2.5 ${active ? 'bg-primary' : ''}`}
+                  className="flex-1 items-center rounded-full py-2.5"
+                  style={active ? { backgroundColor: colors.secondary } : undefined}
                 >
                   <Text
-                    className={`font-madefor-semibold text-[13px] ${active ? 'text-white' : 'text-primary/70'}`}
+                    className="font-madefor-semibold text-[13px]"
+                    style={{ color: active ? '#FFFFFF' : palette.textMuted }}
                   >
                     {t.label}
                   </Text>
@@ -86,7 +93,7 @@ export default function ComplaintsScreen() {
             <ActivityIndicator className="mt-10" color={colors.secondary} />
           ) : error && !complaints.length ? (
             <View className="items-center px-6 py-14">
-              <Text className="text-center font-madefor text-[14px]" style={{ color: body }}>
+              <Text className="text-center font-madefor text-[14px]" style={{ color: palette.textMuted }}>
                 {error}
               </Text>
               <Pressable onPress={refresh} accessibilityRole="button" className="mt-3 py-2">
