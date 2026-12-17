@@ -203,6 +203,7 @@ export function ComplaintCard({
   onPress: () => void;
 }) {
   const { palette } = useTheme();
+  const cover = complaint.media[0];
   const action = pendingAction(complaint);
   return (
     <Pressable

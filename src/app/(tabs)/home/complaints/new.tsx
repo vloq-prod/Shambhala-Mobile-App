@@ -814,6 +814,7 @@ function DateStrip({
   value: string | null;
   onChange: (v: string | null) => void;
 }) {
+  const { palette } = useTheme();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [viewMonth, setViewMonth] = useState(() => {
     const base = value ? parseISO(value) : new Date();
