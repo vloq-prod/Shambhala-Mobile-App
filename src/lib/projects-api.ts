@@ -326,9 +326,35 @@ export interface ProjectTrackerData {
     site_photos?: TrackerDocument[];
     handover_documents?: TrackerDocument[];
   } | null;
+  final_handover?: FinalHandoverSummary | null;
+  servicing?: ServicingSummary | null;
   needs_usable_handover_confirmation?: boolean;
   usable_handover_feedback?: UsableHandoverFeedback | null;
   can_give_usable_handover_feedback?: boolean;
+}
+
+export interface ServiceVisitItem {
+  id: number;
+  service_no: number;
+  service_type: 'free' | 'amc';
+  scheduled_for: string;
+  status: 'open' | 'completed' | 'rejected';
+  completed_at: string | null;
+  completion_remark: string | null;
+}
+
+export interface ServicingSummary {
+  completed: boolean;
+  services: ServiceVisitItem[];
+}
+
+export interface FinalHandoverSummary {
+  final_site_photos?: TrackerDocument[];
+  warranty_card_photos?: TrackerDocument[];
+  booklet_photos?: TrackerDocument[];
+  form_photos?: TrackerDocument[];
+  qc_documents?: TrackerDocument[];
+  amc_documents?: TrackerDocument[];
 }
 
 export interface ServicingFeedback {
@@ -392,23 +418,15 @@ export function useSubmitServicingFeedback(leadId: number | undefined) {
       return data.servicing_feedback;
     },
     onSuccess: (res) => {
-      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          needs_usable_handover_confirmation: false,
-          can_give_usable_handover_feedback:
-            !old.usable_handover_feedback && Boolean(old.usable_handover?.completed),
-          usable_handover: old.usable_handover
-            ? {
-                ...old.usable_handover,
-                client_confirmed: true,
-                client_confirmed_at:
-                  res.usable_handover_client_confirmed_at ?? new Date().toISOString(),
-              }
-            : old.usable_handover,
-        };
-      });
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) =>
+        old
+          ? {
+              ...old,
+              servicing_feedback: res,
+              can_give_servicing_feedback: false,
+            }
+          : old,
+      );
       void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
     },
   });
@@ -425,23 +443,15 @@ export function useSubmitHandoverFeedback(leadId: number | undefined) {
       return data.handover_feedback;
     },
     onSuccess: (res) => {
-      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          needs_usable_handover_confirmation: false,
-          can_give_usable_handover_feedback:
-            !old.usable_handover_feedback && Boolean(old.usable_handover?.completed),
-          usable_handover: old.usable_handover
-            ? {
-                ...old.usable_handover,
-                client_confirmed: true,
-                client_confirmed_at:
-                  res.usable_handover_client_confirmed_at ?? new Date().toISOString(),
-              }
-            : old.usable_handover,
-        };
-      });
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) =>
+        old
+          ? {
+              ...old,
+              handover_feedback: res,
+              can_give_handover_feedback: false,
+            }
+          : old,
+      );
       void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
     },
   });
@@ -458,23 +468,15 @@ export function useSubmitUsableHandoverFeedback(leadId: number | undefined) {
       return data.usable_handover_feedback;
     },
     onSuccess: (res) => {
-      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          needs_usable_handover_confirmation: false,
-          can_give_usable_handover_feedback:
-            !old.usable_handover_feedback && Boolean(old.usable_handover?.completed),
-          usable_handover: old.usable_handover
-            ? {
-                ...old.usable_handover,
-                client_confirmed: true,
-                client_confirmed_at:
-                  res.usable_handover_client_confirmed_at ?? new Date().toISOString(),
-              }
-            : old.usable_handover,
-        };
-      });
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) =>
+        old
+          ? {
+              ...old,
+              usable_handover_feedback: res,
+              can_give_usable_handover_feedback: false,
+            }
+          : old,
+      );
       void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
     },
   });

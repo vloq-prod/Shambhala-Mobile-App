@@ -1,6 +1,5 @@
 import { format, parseISO } from 'date-fns';
 import * as Haptics from 'expo-haptics';
-import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useState, type PropsWithChildren } from 'react';
@@ -23,6 +22,7 @@ import {
   type ClientApprovalSummary,
   type ClientDocsSummary,
   type DesignSelectionGroup,
+  type FinalHandoverSummary,
   type InstanceDesignSelections,
   type CurrentStage,
   type DispatchSummary,
@@ -142,7 +142,9 @@ export function ProjectTracker({
       | 'SITE_READINESS'
       | 'DISPATCH'
       | 'PRODUCTION'
-      | 'INSTALLATION' | 'USABLE_HANDOVER',
+      | 'INSTALLATION'
+      | 'USABLE_HANDOVER'
+      | 'HANDOVER',
   ) => void;
   onServicingLayout?: (y: number) => void;
   onHandoverLayout?: (y: number) => void;
@@ -189,8 +191,16 @@ export function ProjectTracker({
               : [s],
           )
           .map((stage, index, arr) => {
-            const onPress =
-              stage.key === 'BOOKING' && data.booking && onOpenStage
+            const isCurrent = stage.key === current?.key;
+            const currentIndex = current ? arr.findIndex((s) => s.key === current.key) : -1;
+            const postHandover = project.completed || current?.key === 'SERVICING';
+            const reached =
+              postHandover ||
+              (currentIndex >= 0 && index <= currentIndex) ||
+              stage.status !== 'PENDING';
+            const onPress = !reached
+              ? undefined
+              : stage.key === 'BOOKING' && data.booking && onOpenStage
                 ? () => onOpenStage('BOOKING')
                 : stage.key === 'FINAL_MEASUREMENT' && data.final_measurement && onOpenStage
                   ? () => onOpenStage('FINAL_MEASUREMENT')
@@ -207,14 +217,16 @@ export function ProjectTracker({
                           : stage.key === 'INSTALLATION' && data.installation && onOpenStage
                             ? () => onOpenStage('INSTALLATION')
                             : (stage.key as string) === 'USABLE_HANDOVER' && onOpenStage
-                        ? () => onOpenStage('USABLE_HANDOVER')
-                        : undefined;
+                              ? () => onOpenStage('USABLE_HANDOVER')
+                              : stage.key === 'HANDOVER' && data.final_handover && onOpenStage
+                                ? () => onOpenStage('HANDOVER')
+                                : undefined;
 
             return (
               <Milestone
                 key={stage.key}
                 stage={stage}
-                current={stage.key === current?.key}
+                current={isCurrent}
                 last={index === arr.length - 1}
                 onPress={onPress}
               />
@@ -244,17 +256,72 @@ export function ProjectTracker({
       {(() => {
         const servicingStage = data.stages.find((s) => s.key === 'SERVICING');
         if (!servicingStage) return null;
+        const services = data.servicing?.services ?? [];
+        const ordinal = (n: number) => {
+          const mod100 = n % 100;
+          if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+          if (n % 10 === 1) return `${n}st`;
+          if (n % 10 === 2) return `${n}nd`;
+          if (n % 10 === 3) return `${n}rd`;
+          return `${n}th`;
+        };
         return (
           <View
             onLayout={(e) => onServicingLayout?.(e.nativeEvent.layout.y)}
           >
             <SectionHeading>Servicing</SectionHeading>
-            <Card className="px-[18px] pb-1.5">
+            <Card className="px-[18px] pb-3">
               <Milestone
                 stage={servicingStage}
                 current={servicingStage.key === current?.key}
                 last
               />
+              {services.length > 0 ? (
+                <View className="mt-2 gap-2 border-t border-primary/10 pt-3">
+                  {services.map((svc) => {
+                    const isDone = svc.status === 'completed';
+                    const isRejected = svc.status === 'rejected';
+                    const dateStr = formatDay(
+                      isDone ? (svc.completed_at ?? svc.scheduled_for) : svc.scheduled_for,
+                    );
+                    return (
+                      <View
+                        key={svc.id}
+                        className="flex-row items-center justify-between gap-3 rounded-2xl bg-[#FAF7F5] px-3.5 py-2.5"
+                      >
+                        <View className="flex-1">
+                          <Text className="font-sora-semibold text-[13px] text-primary">
+                            {`${ordinal(svc.service_no)} Service${svc.service_type === 'amc' ? ' (AMC)' : ''}`}
+                          </Text>
+                          <Text
+                            className="mt-0.5 font-madefor text-[12px]"
+                            style={{ color: isDone ? '#15803D' : muted }}
+                          >
+                            {isDone
+                              ? `Completed${dateStr ? ` · ${dateStr}` : ''}`
+                              : isRejected
+                                ? `Skipped${dateStr ? ` · ${dateStr}` : ''}`
+                                : `Scheduled${dateStr ? ` · ${dateStr}` : ''}`}
+                          </Text>
+                        </View>
+                        <View
+                          className="rounded-full px-2.5 py-1"
+                          style={{
+                            backgroundColor: isDone ? '#DCFCE7' : '#F1EFEC',
+                          }}
+                        >
+                          <Text
+                            className="font-madefor-semibold text-[11px]"
+                            style={{ color: isDone ? '#15803D' : '#57534E' }}
+                          >
+                            {isDone ? 'Completed' : isRejected ? 'Skipped' : 'Pending'}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
             </Card>
           </View>
         );
@@ -765,6 +832,193 @@ export function UsableHandoverDetailsView({
           </Text>
         )}
       </Card>
+    </View>
+  );
+}
+
+export function HandoverDetailsView({
+  finalHandover,
+}: {
+  finalHandover: FinalHandoverSummary | null | undefined;
+}) {
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [viewerImages, setViewerImages] = useState<{ uri: string; name?: string }[]>([]);
+
+  const sections: { title: string; subtitle: string; docs: TrackerDocument[] }[] = [
+    {
+      title: 'Final Site Photos',
+      subtitle: 'Completed space after installation',
+      docs: finalHandover?.final_site_photos ?? [],
+    },
+    {
+      title: 'Warranty Card',
+      subtitle: 'Coverage & product warranty details',
+      docs: finalHandover?.warranty_card_photos ?? [],
+    },
+    {
+      title: 'Handover Booklet',
+      subtitle: 'Care guide & usage instructions',
+      docs: finalHandover?.booklet_photos ?? [],
+    },
+    {
+      title: 'Handover Form',
+      subtitle: 'Signed handover confirmation',
+      docs: finalHandover?.form_photos ?? [],
+    },
+    {
+      title: 'QC Documents',
+      subtitle: 'Final quality inspection checklist',
+      docs: finalHandover?.qc_documents ?? [],
+    },
+    {
+      title: 'AMC Documents',
+      subtitle: 'Annual maintenance contract details',
+      docs: finalHandover?.amc_documents ?? [],
+    },
+  ].filter((s) => s.docs.length > 0);
+
+  const allDocs = sections.flatMap((s) => s.docs);
+  const photoCount = allDocs.filter((d) => d.kind === 'image').length;
+  const fileCount = allDocs.length - photoCount;
+
+  const openPhotoGallery = (images: TrackerDocument[], startIndex: number) => {
+    setViewerImages(images.map((img) => ({ uri: img.url, name: img.name })));
+    setViewerIndex(startIndex);
+  };
+
+  return (
+    <View>
+      {/* Summary hero card */}
+      <View className="overflow-hidden rounded-[24px] bg-primary p-5" style={cardShadow}>
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="flex-row items-center gap-2 rounded-full bg-white/15 px-3 py-1">
+            <View
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: colors.secondary }}
+            />
+            <Text className="font-madefor-semibold text-[11px] uppercase tracking-[0.8px] text-white">
+              Final Handover Pack
+            </Text>
+          </View>
+          {allDocs.length > 0 ? (
+            <Text className="font-madefor-medium text-[12px] text-white/75">
+              {`${allDocs.length} ${allDocs.length === 1 ? 'item' : 'items'}`}
+            </Text>
+          ) : null}
+        </View>
+
+        <Text className="mt-3 font-sora-semibold text-[20px] leading-[26px] text-white">
+          Your handover documents
+        </Text>
+        <Text className="mt-1 font-madefor text-[13px] leading-[19px] text-white/75">
+          Site photos, warranty cards, care booklet, and quality inspection records.
+        </Text>
+
+        {allDocs.length > 0 ? (
+          <View className="mt-4 flex-row flex-wrap gap-2">
+            {photoCount > 0 ? (
+              <View className="flex-row items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
+                <Icon d={trackerIcons.image} color="#FFFFFF" size={14} />
+                <Text className="font-madefor-medium text-[12px] text-white">
+                  {`${photoCount} ${photoCount === 1 ? 'photo' : 'photos'}`}
+                </Text>
+              </View>
+            ) : null}
+            {fileCount > 0 ? (
+              <View className="flex-row items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
+                <Icon d={trackerIcons.file} color="#FFFFFF" size={14} />
+                <Text className="font-madefor-medium text-[12px] text-white">
+                  {`${fileCount} ${fileCount === 1 ? 'document' : 'documents'}`}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+
+      {sections.length ? (
+        sections.map((section) => {
+          const images = section.docs.filter((d) => d.kind === 'image');
+          const files = section.docs.filter((d) => d.kind !== 'image');
+          return (
+            <View key={section.title} className="mt-6">
+              <View className="mb-2.5 flex-row items-center justify-between px-1">
+                <View className="flex-1 pr-3">
+                  <Text className="font-sora-semibold text-[15px] text-primary">
+                    {section.title}
+                  </Text>
+                  <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+                    {section.subtitle}
+                  </Text>
+                </View>
+                <View className="rounded-full bg-primary/10 px-2.5 py-1">
+                  <Text className="font-madefor-semibold text-[12px] text-primary">
+                    {section.docs.length}
+                  </Text>
+                </View>
+              </View>
+
+              <View className="gap-3">
+                {images.length > 0 ? (
+                  <View className="flex-row flex-wrap gap-2">
+                    {images.map((img, idx) => (
+                      <Pressable
+                        key={img.id}
+                        accessibilityRole="imagebutton"
+                        accessibilityLabel={`View ${img.name}`}
+                        onPress={() => openPhotoGallery(images, idx)}
+                        className="h-[98px] w-[31.5%] overflow-hidden rounded-2xl active:opacity-80"
+                        style={{ backgroundColor: '#EDE6E1' }}
+                      >
+                        <Image
+                          source={{ uri: img.url }}
+                          contentFit="cover"
+                          transition={150}
+                          style={{ width: '100%', height: '100%' }}
+                        />
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+
+                {files.length > 0 ? (
+                  <View className="gap-2.5">
+                    {files.map((doc) => (
+                      <DocumentRow key={doc.id} document={doc} />
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          );
+        })
+      ) : (
+        <Card className="mt-5 items-center px-6 py-8">
+          <View
+            className="h-12 w-12 items-center justify-center rounded-full"
+            style={{ backgroundColor: '#F3ECE8' }}
+          >
+            <Icon d={trackerIcons.file} color={muted} size={22} />
+          </View>
+          <Text className="mt-3 font-sora-semibold text-[15px] text-primary">
+            No handover documents yet
+          </Text>
+          <Text
+            className="mt-1 text-center font-madefor text-[13px] leading-[19px]"
+            style={{ color: muted }}
+          >
+            Your final site photos, warranty cards, and handover records will appear here once uploaded.
+          </Text>
+        </Card>
+      )}
+
+      <UniversalImageViewer
+        visible={viewerIndex !== null}
+        images={viewerImages}
+        initialIndex={viewerIndex ?? 0}
+        allowDownload={false}
+        onClose={() => setViewerIndex(null)}
+      />
     </View>
   );
 }

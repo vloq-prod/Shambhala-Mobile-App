@@ -5,7 +5,7 @@ import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { formatDay, StatusChip } from '@/components/project-tracker';
-import { cardShadow, Icon } from '@/components/project-ui';
+import { cardShadow, Icon, icons } from '@/components/project-ui';
 import { dashboardImages, projectPhoto } from '@/constants/dashboard-images';
 import { colors } from '@/constants/theme';
 import {
@@ -226,7 +226,7 @@ export function ProgressRing({
 
 /* --------------------------------- Hero ---------------------------------- */
 
-export function DashboardHero({ data }: { data: DashboardData }) {
+export function DashboardHero({ data, onPress }: { data: DashboardData; onPress?: () => void }) {
   const isPostHandover = data.completed || data.current?.key === 'SERVICING';
   const percent = isPostHandover
     ? 100
@@ -234,14 +234,26 @@ export function DashboardHero({ data }: { data: DashboardData }) {
   const stageNo = isPostHandover ? data.milestones_total : data.milestones_completed + 1;
 
   return (
-    <View className="overflow-hidden rounded-[28px] bg-primary px-5 pb-5 pt-[22px]">
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={onPress ? `${data.project.name}, open project details` : undefined}
+      accessibilityHint={onPress ? 'Opens project details screen' : undefined}
+      className={`overflow-hidden rounded-[28px] bg-primary px-5 pb-5 pt-[22px] ${
+        onPress ? 'active:opacity-90' : ''
+      }`}
+    >
       <PhotoBackdrop source={projectPhoto(data.project.id)} />
 
       <View className="flex-row items-center justify-between gap-3">
         <Text className="font-madefor text-[12px] uppercase tracking-[1px] text-white/70">
           {`Booking · ${data.project.lead_code}`}
         </Text>
-        {data.completed ? <StatusChip status="COMPLETED" onDark /> : null}
+        <View className="flex-row items-center gap-2">
+          {data.completed ? <StatusChip status="COMPLETED" onDark /> : null}
+          {onPress ? <Icon d={icons.chevronRight} color="rgba(255,255,255,0.7)" size={18} /> : null}
+        </View>
       </View>
       <Text
         accessibilityRole="header"
@@ -310,7 +322,7 @@ export function DashboardHero({ data }: { data: DashboardData }) {
           </Text>
         </View>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 
