@@ -438,11 +438,13 @@ function VoiceNoteView({
   onSpeed: (speed: number) => void;
   onLongPress?: () => void;
 }) {
+  const { palette, isDark } = useTheme();
   const [width, setWidth] = useState(0);
   const bars = waveformFor(id);
   const played = duration > 0 ? (position / duration) * bars.length : 0;
   const fg = own ? readTick : colors.secondary;
-  const dim = 'rgba(73,54,48,0.22)';
+  const dim = isDark ? 'rgba(245,239,234,0.28)' : 'rgba(73,54,48,0.22)';
+  const iconColor = isDark ? '#F5EFEA' : chatMuted;
   const seekAt = (x: number) => width > 0 && onSeek(x / width);
 
   return (
@@ -457,9 +459,9 @@ function VoiceNoteView({
         className="h-9 w-8 items-center justify-center"
       >
         {loading ? (
-          <ActivityIndicator size="small" color={chatMuted} />
+          <ActivityIndicator size="small" color={iconColor} />
         ) : (
-          <Icon d={playing ? chatIcons.pause : chatIcons.play} color={chatMuted} size={20} />
+          <Icon d={playing ? chatIcons.pause : chatIcons.play} color={iconColor} size={20} />
         )}
       </Pressable>
       <View className="flex-1">
@@ -491,7 +493,7 @@ function VoiceNoteView({
             />
           ) : null}
         </Pressable>
-        <Text className="font-madefor text-[11px] text-primary/55">
+        <Text style={{ color: palette.textMuted }} className="font-madefor text-[11px]">
           {mmss(started ? position : duration)}
         </Text>
       </View>
@@ -502,7 +504,8 @@ function VoiceNoteView({
           delayLongPress={300}
           accessibilityRole="button"
           accessibilityLabel={`Playback speed ${speed}x`}
-          className="h-[30px] min-w-[44px] items-center justify-center rounded-full bg-primary/50 px-2"
+          style={{ backgroundColor: isDark ? 'rgba(245,239,234,0.22)' : 'rgba(73,54,48,0.5)' }}
+          className="h-[30px] min-w-[44px] items-center justify-center rounded-full px-2"
         >
           <Text className="font-madefor-bold text-[12px] text-white">{`${speed}×`}</Text>
         </Pressable>
@@ -511,7 +514,7 @@ function VoiceNoteView({
           <Avatar name={sender} size={44} />
           <View
             className="absolute -bottom-0.5 -left-1 h-[18px] w-[18px] items-center justify-center rounded-full"
-            style={{ backgroundColor: own ? ownBubble : '#FFFFFF' }}
+            style={{ backgroundColor: own ? (isDark ? '#3C2A21' : ownBubble) : palette.surface }}
           >
             <Icon d={chatIcons.mic} color={fg} size={12} />
           </View>
@@ -574,7 +577,7 @@ function isYoutubeHost(host: string) {
 }
 
 function LinkPreviewCard({ url, own, onLongPress }: { url: string; own: boolean; onLongPress?: () => void }) {
-  const { palette } = useTheme();
+  const { palette, isDark } = useTheme();
   const host = (() => {
     try {
       return new URL(url).hostname.replace(/^www\./, '');
@@ -682,7 +685,15 @@ function LinkPreviewCard({ url, own, onLongPress }: { url: string; own: boolean;
       accessibilityRole="link"
       accessibilityLabel={`Open ${host}`}
       className="mb-1.5 overflow-hidden rounded-[8px] active:opacity-80"
-      style={{ backgroundColor: own ? 'rgba(0,0,0,0.06)' : 'rgba(0,0,0,0.045)' }}
+      style={{
+        backgroundColor: isDark
+          ? own
+            ? 'rgba(255,255,255,0.08)'
+            : 'rgba(255,255,255,0.06)'
+          : own
+            ? 'rgba(0,0,0,0.06)'
+            : 'rgba(0,0,0,0.045)',
+      }}
     >
       {meta?.image ? (
         <View style={{ width: '100%', height: 140, backgroundColor: '#1E1815' }}>
@@ -722,6 +733,7 @@ function LinkedText({
   style?: import('react-native').StyleProp<import('react-native').TextStyle>;
   onLongPress?: () => void;
 }) {
+  const { isDark } = useTheme();
   const parts = text.split(URL_PART_RE);
   return (
     <Text className={className} style={style}>
@@ -734,7 +746,7 @@ function LinkedText({
               <Text
                 onPress={() => openExternalUrl(url)}
                 onLongPress={onLongPress}
-                style={{ color: '#7C3F2C', textDecorationLine: 'underline' }}
+                style={{ color: isDark ? '#FF9A68' : '#7C3F2C', textDecorationLine: 'underline' }}
               >
                 {url}
               </Text>
@@ -1159,13 +1171,17 @@ export function UnreadDivider({ count }: { count: number }) {
 }
 
 export function ScrollDownButton({ count, onPress }: { count: number; onPress: () => void }) {
+  const { palette } = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={count ? `Scroll to latest, ${count} new` : 'Scroll to latest'}
-      className="h-11 w-11 items-center justify-center rounded-full bg-white active:opacity-80"
+      className="h-11 w-11 items-center justify-center rounded-full active:opacity-80"
       style={{
+        backgroundColor: palette.surface,
+        borderWidth: 1,
+        borderColor: palette.border,
         shadowColor: '#000',
         shadowOpacity: 0.15,
         shadowRadius: 6,
@@ -1173,7 +1189,7 @@ export function ScrollDownButton({ count, onPress }: { count: number; onPress: (
         elevation: 4,
       }}
     >
-      <Icon d="m6 9 6 6 6-6" color={chatMuted} size={22} />
+      <Icon d="m6 9 6 6 6-6" color={palette.primary} size={22} />
       {count ? (
         <View
           className="absolute -top-1.5 -right-1 h-5 min-w-5 items-center justify-center rounded-full px-1"
@@ -1197,8 +1213,9 @@ export function ReactionBar({
   selected?: string;
   onPick: (emoji: string) => void;
 }) {
+  const { palette } = useTheme();
   return (
-    <View className="mb-3 flex-row items-center justify-between rounded-full bg-white px-3 py-2">
+    <View style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }} className="mb-3 flex-row items-center justify-between rounded-full px-3 py-2">
       {REACTIONS.map((e) => (
         <Pressable
           key={e}
@@ -1206,7 +1223,8 @@ export function ReactionBar({
           accessibilityRole="button"
           accessibilityLabel={`React with ${e}`}
           accessibilityState={{ selected: selected === e }}
-          className={`h-11 w-11 items-center justify-center rounded-full ${selected === e ? 'bg-primary/10' : ''}`}
+          style={selected === e ? { backgroundColor: palette.surfaceMuted } : undefined}
+          className="h-11 w-11 items-center justify-center rounded-full"
         >
           <Text className="text-[26px]">{e}</Text>
         </Pressable>
@@ -1238,6 +1256,7 @@ export function FacePile({ members }: { members: ChatMember[] }) {
 /* ------------------------------ Typing bubble ----------------------------- */
 
 export function TypingBubble({ member }: { member: ChatMember }) {
+  const { palette } = useTheme();
   const [dots] = useState(() => [0, 1, 2].map(() => new Animated.Value(0.3)));
   useEffect(() => {
     const loop = Animated.loop(
@@ -1270,7 +1289,7 @@ export function TypingBubble({ member }: { member: ChatMember }) {
       <View className="mr-1.5">
         <Avatar name={member.name} size={30} />
       </View>
-      <View className="flex-row gap-1 rounded-[12px] rounded-tl-[3px] bg-white px-4 py-3.5">
+      <View style={{ backgroundColor: palette.surface }} className="flex-row gap-1 rounded-[12px] rounded-tl-[3px] px-4 py-3.5">
         {dots.map((d, i) => (
           <Animated.View
             key={i}
@@ -1278,7 +1297,7 @@ export function TypingBubble({ member }: { member: ChatMember }) {
               width: 8,
               height: 8,
               borderRadius: 4,
-              backgroundColor: 'rgba(73,54,48,0.6)',
+              backgroundColor: palette.textMuted,
               opacity: d,
             }}
           />
@@ -1295,6 +1314,7 @@ export function BottomSheet({
   onClose,
   children,
 }: PropsWithChildren<{ visible: boolean; onClose: () => void }>) {
+  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <Modal
@@ -1317,11 +1337,11 @@ export function BottomSheet({
           entering={FadeInDown.duration(220)}
           className="rounded-t-[28px] px-5 pt-3"
           style={{
-            backgroundColor: colors.background,
+            backgroundColor: palette.background,
             paddingBottom: Math.max(insets.bottom, 16) + 8,
           }}
         >
-          <View className="mb-4 h-1.5 w-11 self-center rounded-full bg-primary/15" />
+          <View style={{ backgroundColor: palette.border }} className="mb-4 h-1.5 w-11 self-center rounded-full" />
           {children}
         </Reanimated.View>
       </View>
@@ -1340,16 +1360,18 @@ export function SheetAction({
   onPress: () => void;
   danger?: boolean;
 }) {
+  const { palette } = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      className="mb-2 flex-row items-center gap-3.5 rounded-[18px] bg-white px-4 py-3.5 active:opacity-80"
+      style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
+      className="mb-2 flex-row items-center gap-3.5 rounded-[18px] px-4 py-3.5 active:opacity-80"
     >
-      <Icon d={icon} color={danger ? '#DC2626' : colors.primary} size={20} />
+      <Icon d={icon} color={danger ? '#DC2626' : palette.primary} size={20} />
       <Text
         className="font-madefor-semibold text-[15px]"
-        style={{ color: danger ? '#DC2626' : colors.primary }}
+        style={{ color: danger ? '#DC2626' : palette.primary }}
       >
         {label}
       </Text>
@@ -1368,6 +1390,7 @@ export function AttachOption({
   tint: string;
   onPress: () => void;
 }) {
+  const { palette } = useTheme();
   return (
     <Pressable
       onPress={onPress}
@@ -1380,7 +1403,7 @@ export function AttachOption({
       >
         <Icon d={icon} color="#FFFFFF" size={24} />
       </View>
-      <Text className="font-madefor-medium text-[13px] text-primary">{label}</Text>
+      <Text style={{ color: palette.text }} className="font-madefor-medium text-[13px]">{label}</Text>
     </Pressable>
   );
 }
@@ -1863,13 +1886,14 @@ export function Composer({
 
 /** Microphone level over the last few seconds, newest on the right. */
 function LiveWaveform({ levels }: { levels: number[] }) {
+  const { palette } = useTheme();
   return (
     <View className="h-7 flex-1 flex-row items-center justify-end gap-[2px] overflow-hidden">
       {levels.map((l, i) => (
         <View
           key={i}
           className="w-[3px] rounded-full"
-          style={{ height: 3 + l * 22, backgroundColor: 'rgba(73,54,48,0.55)' }}
+          style={{ height: 3 + l * 22, backgroundColor: palette.textMuted }}
         />
       ))}
     </View>

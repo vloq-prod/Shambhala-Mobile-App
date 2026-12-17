@@ -254,9 +254,10 @@ export default function HomeScreen() {
                 <Pressable
                   onPress={openTracker}
                   accessibilityRole="button"
-                  className="mt-4 items-center rounded-full border border-primary/15 bg-white py-3.5 active:opacity-70"
+                  style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+                  className="mt-4 items-center rounded-full border py-3.5 active:opacity-70"
                 >
-                  <Text className="font-sora-medium text-[14px] text-primary">
+                  <Text style={{ color: palette.text }} className="font-sora-medium text-[14px]">
                     View your project journey
                   </Text>
                 </Pressable>
@@ -327,18 +328,20 @@ function Notice({
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  const { palette } = useTheme();
   return (
     <View className="items-center px-6 py-16">
-      <Text className="text-center font-madefor text-[15px] leading-[22px]" style={{ color: body }}>
+      <Text className="text-center font-madefor text-[15px] leading-[22px]" style={{ color: palette.textMuted }}>
         {text}
       </Text>
       {actionLabel && onAction ? (
         <Pressable
           accessibilityRole="button"
           onPress={onAction}
-          className="mt-4 min-h-11 justify-center rounded-full border border-primary/20 px-5 active:opacity-70"
+          style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+          className="mt-4 min-h-11 justify-center rounded-full border px-5 active:opacity-70"
         >
-          <Text className="font-madefor-medium text-[14px] text-primary">{actionLabel}</Text>
+          <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px]">{actionLabel}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -515,7 +518,7 @@ function ArchitectHome({
           {/* Greeting + assigned lead count */}
           <View className="mb-5 flex-row items-center justify-between gap-3 px-1">
             <View className="flex-1">
-              <Text className="font-madefor text-[15px] text-primary/70">Welcome,</Text>
+              <Text style={{ color: palette.textMuted }} className="font-madefor text-[15px]">Welcome,</Text>
               <Text
                 accessibilityRole="header"
                 numberOfLines={1}
@@ -527,8 +530,11 @@ function ArchitectHome({
               </Text>
             </View>
             <View className="flex-row items-center gap-2.5">
-              <View className="rounded-full border border-primary/10 bg-white px-3.5 py-2">
-                <Text className="font-sora-semibold text-[13px] text-primary">
+              <View
+                style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+                className="rounded-full border px-3.5 py-2"
+              >
+                <Text style={{ color: palette.text }} className="font-sora-semibold text-[13px]">
                   {allLeads.length} {allLeads.length === 1 ? 'Lead' : 'Leads'}
                 </Text>
               </View>
@@ -537,26 +543,31 @@ function ArchitectHome({
                 accessibilityLabel="Notifications, new updates"
                 hitSlop={8}
                 onPress={() => router.push('/home/notifications' as never)}
-                className="h-12 w-12 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-70"
+                style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+                className="h-12 w-12 items-center justify-center rounded-full border active:opacity-70"
               >
-                <Icon d={dashIcons.bell} color={colors.primary} size={22} />
+                <Icon d={dashIcons.bell} color={palette.primary} size={22} />
                 <View
-                  className="absolute right-[11px] top-[10px] h-[10px] w-[10px] rounded-full border-2 border-white"
-                  style={{ backgroundColor: '#EF4444' }}
+                  className="absolute right-[11px] top-[10px] h-[10px] w-[10px] rounded-full border-2"
+                  style={{ backgroundColor: '#EF4444', borderColor: palette.surface }}
                 />
               </Pressable>
             </View>
           </View>
 
           {allLeads.length >= 2 ? (
-            <View className="mb-3 flex-row items-center gap-2.5 rounded-2xl border border-primary/10 bg-white px-3.5">
-              <Icon d={searchIconPath} color="rgba(73,54,48,0.45)" size={18} />
+            <View
+              style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+              className="mb-3 flex-row items-center gap-2.5 rounded-2xl border px-3.5"
+            >
+              <Icon d={searchIconPath} color={palette.textMuted} size={18} />
               <TextInput
                 value={query}
                 onChangeText={setQuery}
                 placeholder="Search by client, lead code, or site…"
-                placeholderTextColor="rgba(73,54,48,0.45)"
-                className="min-h-11 flex-1 font-madefor text-[14px] text-primary"
+                placeholderTextColor={palette.textMuted}
+                style={{ color: palette.text }}
+                className="min-h-11 flex-1 font-madefor text-[14px]"
                 returnKeyType="search"
               />
               {query ? (
@@ -602,8 +613,8 @@ function ArchitectHome({
                     accessibilityState={{ selected: active }}
                     onPress={() => setSelectedStage(f.slug === null ? null : active ? null : f.slug)}
                     style={{
-                      backgroundColor: active ? colors.primary : '#FFFFFF',
-                      borderColor: active ? colors.primary : 'rgba(73,54,48,0.15)',
+                      backgroundColor: active ? colors.secondary : palette.surface,
+                      borderColor: active ? colors.secondary : palette.border,
                       borderWidth: 1,
                       borderRadius: 999,
                       paddingHorizontal: 14,
@@ -613,7 +624,7 @@ function ArchitectHome({
                   >
                     <Text
                       numberOfLines={1}
-                      style={{ color: active ? '#FFFFFF' : 'rgba(73,54,48,0.75)' }}
+                      style={{ color: active ? '#FFFFFF' : palette.textMuted }}
                       className="font-madefor-medium text-[12px]"
                     >
                       {f.label} ({f.count})
@@ -658,9 +669,10 @@ function ArchitectHome({
                     accessibilityRole="button"
                     accessibilityLabel={`Sort by ${SORT_LABELS[sortBy]}. Tap to change.`}
                     onPress={() => setSortBy((prev) => NEXT_SORT[prev])}
-                    className="mt-5 rounded-full border border-primary/15 bg-white px-3 py-1.5 active:opacity-75"
+                    style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+                    className="mt-5 rounded-full border px-3 py-1.5 active:opacity-75"
                   >
-                    <Text className="font-madefor-medium text-[12px] text-primary/75">
+                    <Text style={{ color: palette.textMuted }} className="font-madefor-medium text-[12px]">
                       Sort: {SORT_LABELS[sortBy]}
                     </Text>
                   </Pressable>
@@ -693,14 +705,16 @@ function ArchitectHome({
                         </View>
                         <Text
                           numberOfLines={1}
-                          className="mt-2 font-sora-semibold text-[19px] leading-[24px] text-primary"
+                          style={{ color: palette.text }}
+                          className="mt-2 font-sora-semibold text-[19px] leading-[24px]"
                         >
                           {lead.name || projectTitle(lead)}
                         </Text>
                         {lead.name ? (
                           <Text
                             numberOfLines={1}
-                            className="mt-0.5 font-madefor-medium text-[13px] text-primary/75"
+                            style={{ color: palette.textMuted }}
+                            className="mt-0.5 font-madefor-medium text-[13px]"
                           >
                             {projectTitle(lead)}
                           </Text>
@@ -724,14 +738,17 @@ function ArchitectHome({
                         percent={progress}
                         size={62}
                         stroke={5.5}
-                        track="rgba(73,54,48,0.09)"
+                        track={palette.border}
                       >
                         <Text className="font-sora-semibold text-[13px]" style={{ color: palette.text }}>
                           {progress}%
                         </Text>
                       </ProgressRing>
                     </View>
-                    <View className="mt-3.5 flex-row flex-wrap items-center justify-between gap-2 border-t border-primary/10 pt-3">
+                    <View
+                      style={{ borderTopWidth: 1, borderTopColor: palette.border }}
+                      className="mt-3.5 flex-row flex-wrap items-center justify-between gap-2 pt-3"
+                    >
                       <View className="flex-row flex-wrap items-center gap-2">
                         {stage ? <Chip label={stage} tone="accent" /> : null}
                         <Chip label={`${count} ${count === 1 ? 'item' : 'items'}`} />
