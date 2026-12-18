@@ -25,7 +25,6 @@ const glyphs = {
   mail: 'M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm-1 1 9 6 9-6',
   phone:
     'M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z',
-  pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
   store: 'M3 9 4.5 4h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6',
   wrench:
     'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z',
@@ -134,16 +133,6 @@ export default function ProfileScreen() {
     auth.leads[0]?.vendor?.vendor_name ||
     auth.user?.vendor?.vendor_name ||
     null;
-  const addresses = Array.from(
-    new Set(
-      (projects.length
-        ? projects.map((p) => p.site_address)
-        : auth.leads.map((l) => l.site_address)
-      )
-        .map((a) => a?.trim())
-        .filter((a): a is string => Boolean(a)),
-    ),
-  );
 
   function confirmSignOut() {
     Alert.alert('Log out?', 'You can sign in again any time with your email.', [
@@ -238,16 +227,8 @@ export default function ProfileScreen() {
               icon={glyphs.phone}
               label="Phone"
               value={phone}
-              last={!isClient && !vendorName}
+              last={!vendorName}
             />
-            {isClient ? (
-              <InfoRow
-                icon={glyphs.pin}
-                label={addresses.length > 1 ? 'Site addresses' : 'Site address'}
-                value={addresses.length ? addresses.join('\n') : null}
-                last={!vendorName}
-              />
-            ) : null}
             {vendorName ? (
               <InfoRow
                 icon={glyphs.store}

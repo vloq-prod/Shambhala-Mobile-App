@@ -229,7 +229,7 @@ export default function HomeScreen() {
 
           {data ? (
             <>
-              <DashboardHero data={data} />
+              <DashboardHero data={data} onPress={openTracker} />
 
               {complaintsEnabled ? (
                 <View className="mt-4">

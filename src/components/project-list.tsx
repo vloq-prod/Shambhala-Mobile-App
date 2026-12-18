@@ -74,19 +74,20 @@ export function ProjectListScreen<T>({
               <ActivityIndicator color={colors.secondary} />
             ) : query.isError ? (
               <>
-                <Text className="font-madefor text-[15px] text-primary/70">
+                <Text style={{ color: palette.textMuted }} className="font-madefor text-[15px]">
                   Couldn’t load your projects.
                 </Text>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => void query.refetch()}
-                  className="mt-4 min-h-11 justify-center rounded-full border border-primary/20 px-5 active:opacity-70"
+                  style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+                  className="mt-4 min-h-11 justify-center rounded-full border px-5 active:opacity-70"
                 >
-                  <Text className="font-madefor-medium text-[14px] text-primary">Try again</Text>
+                  <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px]">Try again</Text>
                 </Pressable>
               </>
             ) : (
-              <Text className="font-madefor text-[15px] text-primary/60">{emptyText}</Text>
+              <Text style={{ color: palette.textMuted }} className="font-madefor text-[15px]">{emptyText}</Text>
             )}
           </View>
         }
@@ -376,11 +377,11 @@ function StageDetailShell({
             <BackButton label="Back to project" onPress={onBack} />
             {title ? (
               <>
-                <Text className="mt-3 font-sora-semibold text-[24px] tracking-[-0.8px] text-primary">
+                <Text style={{ color: palette.text }} className="mt-3 font-sora-semibold text-[24px] tracking-[-0.8px]">
                   {title}
                   <Text className="text-secondary">.</Text>
                 </Text>
-                <Text className="mb-4 mt-1 font-madefor text-[14px] text-primary/60">
+                <Text style={{ color: palette.textMuted }} className="mb-4 mt-1 font-madefor text-[14px]">
                   {project ? `${project.name} · ${project.lead_code}` : 'Project details'}
                 </Text>
               </>
@@ -463,6 +464,20 @@ export function ProductionDetailsScreen({
   );
 }
 
+function EmptyStageNotice({ text }: { text: string }) {
+  const { palette } = useTheme();
+  return (
+    <View
+      style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
+      className="rounded-[22px] p-5"
+    >
+      <Text style={{ color: palette.textMuted }} className="font-madefor text-[14px]">
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 export function BookingDetailsScreen({ leadId, onBack }: { leadId: number | undefined; onBack: () => void }) {
   return (
     <StageDetailShell
@@ -473,11 +488,7 @@ export function BookingDetailsScreen({ leadId, onBack }: { leadId: number | unde
         data.booking ? (
           <BookingDetailsBody booking={data.booking} project={data.project} />
         ) : (
-          <View className="rounded-[20px] bg-white p-[18px]" style={cardShadow}>
-            <Text className="font-madefor text-[14px] text-primary/60">
-              Booking details are not available yet.
-            </Text>
-          </View>
+          <EmptyStageNotice text="Booking details are not available yet." />
         )
       }
     />
@@ -501,11 +512,7 @@ export function FinalMeasurementDetailsScreen({
         data.final_measurement ? (
           <FinalMeasurementDetailsBody fm={data.final_measurement} project={data.project} />
         ) : (
-          <View className="rounded-[22px] border border-primary/10 bg-white p-5">
-            <Text className="font-madefor text-[14px] text-primary/60">
-              Final measurement details are not available yet.
-            </Text>
-          </View>
+          <EmptyStageNotice text="Final measurement details are not available yet." />
         )
       }
     />
@@ -534,11 +541,7 @@ export function ClientApprovalDetailsScreen({
         ) : data.client_approval ? (
           <ClientApprovalDetailsBody approval={data.client_approval} project={data.project} />
         ) : (
-          <View className="rounded-[22px] border border-primary/10 bg-white p-5">
-            <Text className="font-madefor text-[14px] text-primary/60">
-              Client approval documents are not available yet.
-            </Text>
-          </View>
+          <EmptyStageNotice text="Client approval documents are not available yet." />
         )
       }
     />
@@ -562,11 +565,7 @@ export function SiteReadinessDetailsScreen({
         data.site_readiness ? (
           <SiteReadinessDetailsBody readiness={data.site_readiness} project={data.project} />
         ) : (
-          <View className="rounded-[22px] border border-primary/10 bg-white p-5">
-            <Text className="font-madefor text-[14px] text-primary/60">
-              Site readiness checklist is not available yet.
-            </Text>
-          </View>
+          <EmptyStageNotice text="Site readiness checklist is not available yet." />
         )
       }
     />
@@ -590,11 +589,7 @@ export function DispatchDetailsScreen({
         data.dispatch ? (
           <DispatchDetailsBody dispatch={data.dispatch} project={data.project} />
         ) : (
-          <View className="rounded-[22px] border border-primary/10 bg-white p-5">
-            <Text className="font-madefor text-[14px] text-primary/60">
-              Dispatch details are not available yet.
-            </Text>
-          </View>
+          <EmptyStageNotice text="Dispatch details are not available yet." />
         )
       }
     />
@@ -618,11 +613,7 @@ export function InstallationDetailsScreen({
         data.installation ? (
           <InstallationDetailsBody installation={data.installation} project={data.project} />
         ) : (
-          <View className="rounded-[22px] border border-primary/10 bg-white p-5">
-            <Text className="font-madefor text-[14px] text-primary/60">
-              Installation details are not available yet.
-            </Text>
-          </View>
+          <EmptyStageNotice text="Installation details are not available yet." />
         )
       }
     />
@@ -776,17 +767,19 @@ function LoadState({
   errorText: string;
   onRetry: () => void;
 }) {
+  const { palette } = useTheme();
   if (pending) return <ActivityIndicator style={{ paddingTop: 64 }} color={colors.secondary} />;
   if (!error) return null;
   return (
     <View className="items-center pt-16">
-      <Text className="font-madefor text-[15px] text-primary/70">{errorText}</Text>
+      <Text style={{ color: palette.textMuted }} className="font-madefor text-[15px]">{errorText}</Text>
       <Pressable
         accessibilityRole="button"
         onPress={onRetry}
-        className="mt-4 min-h-11 justify-center rounded-full border border-primary/20 px-5 active:opacity-70"
+        style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+        className="mt-4 min-h-11 justify-center rounded-full border px-5 active:opacity-70"
       >
-        <Text className="font-madefor-medium text-[14px] text-primary">Try again</Text>
+        <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px]">Try again</Text>
       </Pressable>
     </View>
   );

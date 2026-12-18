@@ -2,7 +2,7 @@ import { format, parseISO } from 'date-fns';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
-import { useState, type PropsWithChildren } from 'react';
+import { type PropsWithChildren, type ReactNode, useState } from 'react';
 import { Alert, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -71,6 +71,7 @@ const trackerIcons = {
   lock: 'M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3',
   play: 'M8 5v14l11-7z',
   image: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5',
+  box: 'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16ZM3.3 7l8.7 5 8.7-5M12 22V12',
 } as const;
 
 /** "2026-12-24" or an ISO timestamp -> "24 Dec 2026". */
@@ -821,102 +822,29 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
   );
 }
 
-export function UsableHandoverDetailsView({
-  leadId,
-  usableHandover,
+type HandoverSection = {
+  title: string;
+  subtitle: string;
+  docs: TrackerDocument[];
+  remark?: string | null;
+};
+
+function PackSections({
+  sections,
+  emptyTitle,
+  emptySubtitle,
+  compactTop = false,
 }: {
-  leadId?: number;
-  usableHandover: ProjectTrackerData['usable_handover'];
-}) {
-  const sitePhotos = usableHandover?.site_photos ?? [];
-  const handoverDocs = usableHandover?.handover_documents ?? [];
-
-  return (
-    <View>
-      <Text className="font-madefor text-[13px]" style={{ color: muted }}>
-        Site photos and handover documents.
-      </Text>
-
-      {usableHandover?.completed && !usableHandover?.client_confirmed && leadId !== undefined ? (
-        <UsableHandoverConfirmSection leadId={leadId} />
-      ) : usableHandover?.client_confirmed ? (
-        <Card className="mt-4 border border-[#15803D]/25 bg-[#F0FDF4] p-4">
-          <Text className="font-sora-semibold text-[14px] text-[#15803D]">
-            Usable Handover Confirmed
-          </Text>
-        </Card>
-      ) : null}
-
-      <SectionHeading>Site Photos</SectionHeading>
-      <Card className="p-[18px]">
-        {sitePhotos.length ? (
-          sitePhotos.map((doc) => <DocumentRow key={doc.id} document={doc} />)
-        ) : (
-          <Text className="font-madefor text-[13px]" style={{ color: muted }}>
-            No site photos uploaded yet.
-          </Text>
-        )}
-      </Card>
-
-      <SectionHeading>Handover Documents</SectionHeading>
-      <Card className="p-[18px]">
-        {handoverDocs.length ? (
-          handoverDocs.map((doc) => <DocumentRow key={doc.id} document={doc} />)
-        ) : (
-          <Text className="font-madefor text-[13px]" style={{ color: muted }}>
-            No handover documents uploaded yet.
-          </Text>
-        )}
-      </Card>
-    </View>
-  );
-}
-
-export function HandoverDetailsView({
-  finalHandover,
-}: {
-  finalHandover: FinalHandoverSummary | null | undefined;
+  sections: HandoverSection[];
+  emptyTitle: string;
+  emptySubtitle: string;
+  compactTop?: boolean;
 }) {
   const { palette } = useTheme();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [viewerImages, setViewerImages] = useState<{ uri: string; name?: string }[]>([]);
 
-  const sections: { title: string; subtitle: string; docs: TrackerDocument[] }[] = [
-    {
-      title: 'Final Site Photos',
-      subtitle: 'Completed space after installation',
-      docs: finalHandover?.final_site_photos ?? [],
-    },
-    {
-      title: 'Warranty Card',
-      subtitle: 'Coverage & product warranty details',
-      docs: finalHandover?.warranty_card_photos ?? [],
-    },
-    {
-      title: 'Handover Booklet',
-      subtitle: 'Care guide & usage instructions',
-      docs: finalHandover?.booklet_photos ?? [],
-    },
-    {
-      title: 'Handover Form',
-      subtitle: 'Signed handover confirmation',
-      docs: finalHandover?.form_photos ?? [],
-    },
-    {
-      title: 'QC Documents',
-      subtitle: 'Final quality inspection checklist',
-      docs: finalHandover?.qc_documents ?? [],
-    },
-    {
-      title: 'AMC Documents',
-      subtitle: 'Annual maintenance contract details',
-      docs: finalHandover?.amc_documents ?? [],
-    },
-  ].filter((s) => s.docs.length > 0);
-
-  const allDocs = sections.flatMap((s) => s.docs);
-  const photoCount = allDocs.filter((d) => d.kind === 'image').length;
-  const fileCount = allDocs.length - photoCount;
+  const visibleSections = sections.filter((s) => s.docs.length > 0);
 
   const openPhotoGallery = (images: TrackerDocument[], startIndex: number) => {
     setViewerImages(images.map((img) => ({ uri: img.url, name: img.name })));
@@ -925,60 +853,15 @@ export function HandoverDetailsView({
 
   return (
     <View>
-      {/* Summary hero card */}
-      <View className="overflow-hidden rounded-[24px] bg-primary p-5" style={cardShadow}>
-        <View className="flex-row items-center justify-between gap-3">
-          <View className="flex-row items-center gap-2 rounded-full bg-white/15 px-3 py-1">
-            <View
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: colors.secondary }}
-            />
-            <Text className="font-madefor-semibold text-[11px] uppercase tracking-[0.8px] text-white">
-              Final Handover Pack
-            </Text>
-          </View>
-          {allDocs.length > 0 ? (
-            <Text className="font-madefor-medium text-[12px] text-white/75">
-              {`${allDocs.length} ${allDocs.length === 1 ? 'item' : 'items'}`}
-            </Text>
-          ) : null}
-        </View>
-
-        <Text className="mt-3 font-sora-semibold text-[20px] leading-[26px] text-white">
-          Your handover documents
-        </Text>
-        <Text className="mt-1 font-madefor text-[13px] leading-[19px] text-white/75">
-          Site photos, warranty cards, care booklet, and quality inspection records.
-        </Text>
-
-        {allDocs.length > 0 ? (
-          <View className="mt-4 flex-row flex-wrap gap-2">
-            {photoCount > 0 ? (
-              <View className="flex-row items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
-                <Icon d={trackerIcons.image} color="#FFFFFF" size={14} />
-                <Text className="font-madefor-medium text-[12px] text-white">
-                  {`${photoCount} ${photoCount === 1 ? 'photo' : 'photos'}`}
-                </Text>
-              </View>
-            ) : null}
-            {fileCount > 0 ? (
-              <View className="flex-row items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
-                <Icon d={trackerIcons.file} color="#FFFFFF" size={14} />
-                <Text className="font-madefor-medium text-[12px] text-white">
-                  {`${fileCount} ${fileCount === 1 ? 'document' : 'documents'}`}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-      </View>
-
-      {sections.length ? (
-        sections.map((section) => {
+      {visibleSections.length ? (
+        visibleSections.map((section, sectionIdx) => {
           const images = section.docs.filter((d) => d.kind === 'image');
           const files = section.docs.filter((d) => d.kind !== 'image');
           return (
-            <View key={section.title} className="mt-6">
+            <View
+              key={section.title}
+              className={compactTop && sectionIdx === 0 ? 'mt-1' : 'mt-6'}
+            >
               <View className="mb-2.5 flex-row items-center justify-between px-1">
                 <View className="flex-1 pr-3">
                   <Text className="font-sora-semibold text-[15px]" style={{ color: palette.text }}>
@@ -1005,7 +888,7 @@ export function HandoverDetailsView({
                         accessibilityLabel={`View ${img.name}`}
                         onPress={() => openPhotoGallery(images, idx)}
                         className="h-[98px] w-[31.5%] overflow-hidden rounded-2xl active:opacity-80"
-                        style={{ backgroundColor: '#EDE6E1' }}
+                        style={{ backgroundColor: palette.surfaceMuted }}
                       >
                         <Image
                           source={{ uri: img.url }}
@@ -1025,12 +908,23 @@ export function HandoverDetailsView({
                     ))}
                   </View>
                 ) : null}
+
+                {section.remark ? (
+                  <View
+                    style={{ backgroundColor: palette.surfaceMuted, borderWidth: 1, borderColor: palette.border }}
+                    className="rounded-2xl px-3.5 py-2.5"
+                  >
+                    <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+                      Remark: <Text style={{ color: palette.text }}>{section.remark}</Text>
+                    </Text>
+                  </View>
+                ) : null}
               </View>
             </View>
           );
         })
       ) : (
-        <Card className="mt-5 items-center px-6 py-8">
+        <Card className={compactTop ? 'mt-1 items-center px-6 py-8' : 'mt-5 items-center px-6 py-8'}>
           <View
             className="h-12 w-12 items-center justify-center rounded-full"
             style={{ backgroundColor: palette.surfaceMuted }}
@@ -1038,13 +932,13 @@ export function HandoverDetailsView({
             <Icon d={trackerIcons.file} color={palette.textMuted} size={22} />
           </View>
           <Text style={{ color: palette.text }} className="mt-3 font-sora-semibold text-[15px]">
-            No handover documents yet
+            {emptyTitle}
           </Text>
           <Text
             className="mt-1 text-center font-madefor text-[13px] leading-[19px]"
             style={{ color: palette.textMuted }}
           >
-            Your final site photos, warranty cards, and handover records will appear here once uploaded.
+            {emptySubtitle}
           </Text>
         </Card>
       )}
@@ -1060,106 +954,243 @@ export function HandoverDetailsView({
   );
 }
 
+function HandoverPackView({
+  badgeLabel,
+  title,
+  subtitle,
+  sections,
+  emptyTitle,
+  emptySubtitle,
+  headerSlot,
+}: {
+  badgeLabel: string;
+  title: string;
+  subtitle: string;
+  sections: HandoverSection[];
+  emptyTitle: string;
+  emptySubtitle: string;
+  headerSlot?: ReactNode;
+}) {
+  const visibleSections = sections.filter((s) => s.docs.length > 0);
+  const allDocs = visibleSections.flatMap((s) => s.docs);
+  const photoCount = allDocs.filter((d) => d.kind === 'image').length;
+  const fileCount = allDocs.length - photoCount;
+
+  return (
+    <View>
+      {/* Summary hero card */}
+      <View className="overflow-hidden rounded-[24px] bg-primary p-5" style={cardShadow}>
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="flex-row items-center gap-2 rounded-full bg-white/15 px-3 py-1">
+            <View
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: colors.secondary }}
+            />
+            <Text className="font-madefor-semibold text-[11px] uppercase tracking-[0.8px] text-white">
+              {badgeLabel}
+            </Text>
+          </View>
+          {allDocs.length > 0 ? (
+            <Text className="font-madefor-medium text-[12px] text-white/75">
+              {`${allDocs.length} ${allDocs.length === 1 ? 'item' : 'items'}`}
+            </Text>
+          ) : null}
+        </View>
+
+        <Text className="mt-3 font-sora-semibold text-[20px] leading-[26px] text-white">
+          {title}
+        </Text>
+        <Text className="mt-1 font-madefor text-[13px] leading-[19px] text-white/75">
+          {subtitle}
+        </Text>
+
+        {allDocs.length > 0 ? (
+          <View className="mt-4 flex-row flex-wrap gap-2">
+            {photoCount > 0 ? (
+              <View className="flex-row items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
+                <Icon d={trackerIcons.image} color="#FFFFFF" size={14} />
+                <Text className="font-madefor-medium text-[12px] text-white">
+                  {`${photoCount} ${photoCount === 1 ? 'photo' : 'photos'}`}
+                </Text>
+              </View>
+            ) : null}
+            {fileCount > 0 ? (
+              <View className="flex-row items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
+                <Icon d={trackerIcons.file} color="#FFFFFF" size={14} />
+                <Text className="font-madefor-medium text-[12px] text-white">
+                  {`${fileCount} ${fileCount === 1 ? 'document' : 'documents'}`}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+
+      {headerSlot}
+
+      <PackSections
+        sections={sections}
+        emptyTitle={emptyTitle}
+        emptySubtitle={emptySubtitle}
+      />
+    </View>
+  );
+}
+
+export function UsableHandoverDetailsView({
+  leadId,
+  usableHandover,
+}: {
+  leadId?: number;
+  usableHandover: ProjectTrackerData['usable_handover'];
+}) {
+  const { isDark } = useTheme();
+  const headerSlot =
+    usableHandover?.completed && !usableHandover?.client_confirmed && leadId !== undefined ? (
+      <UsableHandoverConfirmSection leadId={leadId} />
+    ) : usableHandover?.client_confirmed ? (
+      <View
+        style={{
+          backgroundColor: isDark ? 'rgba(34,197,94,0.16)' : '#F0FDF4',
+          borderWidth: 1,
+          borderColor: isDark ? 'rgba(74,222,128,0.3)' : 'rgba(21,128,61,0.25)',
+        }}
+        className="mt-4 rounded-[20px] p-4"
+      >
+        <Text
+          className="font-sora-semibold text-[14px]"
+          style={{ color: isDark ? '#4ADE80' : '#15803D' }}
+        >
+          Usable Handover Confirmed
+        </Text>
+      </View>
+    ) : null;
+
+  return (
+    <HandoverPackView
+      badgeLabel="Usable Handover Pack"
+      title="Your usable handover pack"
+      subtitle="Site photos and usable handover records."
+      headerSlot={headerSlot}
+      sections={[
+        {
+          title: 'Site Photos',
+          subtitle: 'Space ready for initial use',
+          docs: usableHandover?.site_photos ?? [],
+        },
+        {
+          title: 'Handover Documents',
+          subtitle: 'Usable handover checklists & records',
+          docs: usableHandover?.handover_documents ?? [],
+        },
+      ]}
+      emptyTitle="No usable handover documents yet"
+      emptySubtitle="Your usable handover site photos and documents will appear here once uploaded."
+    />
+  );
+}
+
+export function HandoverDetailsView({
+  finalHandover,
+}: {
+  finalHandover: FinalHandoverSummary | null | undefined;
+}) {
+  return (
+    <HandoverPackView
+      badgeLabel="Final Handover Pack"
+      title="Your handover documents"
+      subtitle="Site photos, warranty cards, care booklet, and quality inspection records."
+      sections={[
+        {
+          title: 'Final Site Photos',
+          subtitle: 'Completed space after installation',
+          docs: finalHandover?.final_site_photos ?? [],
+        },
+        {
+          title: 'Warranty Card',
+          subtitle: 'Coverage & product warranty details',
+          docs: finalHandover?.warranty_card_photos ?? [],
+        },
+        {
+          title: 'Handover Booklet',
+          subtitle: 'Care guide & usage instructions',
+          docs: finalHandover?.booklet_photos ?? [],
+        },
+        {
+          title: 'Handover Form',
+          subtitle: 'Signed handover confirmation',
+          docs: finalHandover?.form_photos ?? [],
+        },
+        {
+          title: 'QC Documents',
+          subtitle: 'Final quality inspection checklist',
+          docs: finalHandover?.qc_documents ?? [],
+        },
+        {
+          title: 'AMC Documents',
+          subtitle: 'Annual maintenance contract details',
+          docs: finalHandover?.amc_documents ?? [],
+        },
+      ]}
+      emptyTitle="No handover documents yet"
+      emptySubtitle="Your final site photos, warranty cards, and handover records will appear here once uploaded."
+    />
+  );
+}
+
 export function ProductionDetailsView({
   production,
 }: {
   production: ProductionSummary | null | undefined;
 }) {
   const { palette } = useTheme();
-  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
-  const [viewerImages, setViewerImages] = useState<{ uri: string; name?: string }[]>([]);
-  const [openDoc, setOpenDoc] = useState<TrackerDocument | null>(null);
-
-  const openFiles = (files: TrackerDocument[], idx: number) => {
-    const f = files[idx];
-    if (!f) return;
-    if (f.kind === 'image') {
-      const imgs = files.filter((x) => x.kind === 'image');
-      const imgIdx = imgs.findIndex((x) => x.id === f.id);
-      setViewerImages(imgs.map((x) => ({ uri: x.url, name: x.name })));
-      setViewerIndex(Math.max(0, imgIdx));
-    } else {
-      void WebBrowser.openBrowserAsync(f.url);
-    }
-  };
-
-  const renderFiles = (files: TrackerDocument[], emptyText: string) => {
-    if (!files.length) {
-      return (
-        <Text className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
-          {emptyText}
-        </Text>
-      );
-    }
-    return (
+  const boxesCard = (
+    <Card className="mt-4 flex-row items-center justify-between p-[18px]">
       <View>
-        {files.map((file) => (
-          <DocumentRow key={file.id} document={file} />
-        ))}
-      </View>
-    );
-  };
-
-  return (
-    <View>
-      <Text style={{ color: palette.text }} className="font-sora-semibold text-[22px]">Production Details</Text>
-      <Text className="mt-1 font-madefor text-[13px]" style={{ color: palette.textMuted }}>
-        Boxes count, woodwork, hardware, and QC photos.
-      </Text>
-
-      <SectionHeading>No. of Boxes</SectionHeading>
-      <Card className="p-[18px]">
         <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           Total Boxes
         </Text>
         <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[22px]">
           {production?.no_of_boxes ?? 'Not set'}
         </Text>
-      </Card>
+      </View>
+      <View
+        className="h-11 w-11 items-center justify-center rounded-full"
+        style={{ backgroundColor: 'rgba(226,88,39,0.12)' }}
+      >
+        <Icon d={trackerIcons.box} color={colors.secondary} size={20} />
+      </View>
+    </Card>
+  );
 
-      <SectionHeading>Woodwork</SectionHeading>
-      <Card className="gap-3 p-[18px]">
-        {renderFiles(production?.woodwork_files ?? [], 'No woodwork files uploaded yet.')}
-        {production?.woodwork_remark ? (
-          <Text className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
-            Remark: {production.woodwork_remark}
-          </Text>
-        ) : null}
-      </Card>
-
-      <SectionHeading>Hardware</SectionHeading>
-      <Card className="gap-3 p-[18px]">
-        {renderFiles(production?.hardware_files ?? [], 'No hardware files uploaded yet.')}
-        {production?.hardware_remark ? (
-          <Text className="font-madefor text-[13px]" style={{ color: body }}>
-            Remark: {production.hardware_remark}
-          </Text>
-        ) : null}
-      </Card>
-
-      <SectionHeading>QC Photos</SectionHeading>
-      <Card className="p-[18px]">
-        {renderFiles(production?.qc_photos ?? [], 'No QC photos uploaded yet.')}
-      </Card>
-
-      <UniversalImageViewer
-        visible={viewerIndex !== null}
-        images={viewerImages}
-        initialIndex={viewerIndex ?? 0}
-        onClose={() => setViewerIndex(null)}
-      />
-      {openDoc ? (
-        <UniversalDocumentViewer
-          visible
-          file={{
-            name: openDoc.name,
-            url: openDoc.url,
-            mimeType: openDoc.kind === 'pdf' ? 'application/pdf' : undefined,
-          }}
-          onClose={() => setOpenDoc(null)}
-        />
-      ) : null}
-    </View>
+  return (
+    <HandoverPackView
+      badgeLabel="Production Pack"
+      title="Production details"
+      subtitle="Boxes count, woodwork, hardware, and QC photos."
+      headerSlot={boxesCard}
+      sections={[
+        {
+          title: 'Woodwork',
+          subtitle: 'Woodwork drawings & production files',
+          docs: production?.woodwork_files ?? [],
+          remark: production?.woodwork_remark,
+        },
+        {
+          title: 'Hardware',
+          subtitle: 'Hardware specifications & fittings',
+          docs: production?.hardware_files ?? [],
+          remark: production?.hardware_remark,
+        },
+        {
+          title: 'QC Photos',
+          subtitle: 'Quality inspection photos before dispatch',
+          docs: production?.qc_photos ?? [],
+        },
+      ]}
+      emptyTitle="No production files yet"
+      emptySubtitle="Woodwork files, hardware details, and QC photos will appear here once uploaded."
+    />
   );
 }
 
@@ -1779,14 +1810,18 @@ export function BookingDetailsBody({
       */}
 
       {booking.documents.length > 0 ? (
-        <View>
-          <SectionHeading>Documents</SectionHeading>
-          <View className="gap-2.5">
-            {booking.documents.map((doc) => (
-              <DocumentRow key={doc.id} document={doc} />
-            ))}
-          </View>
-        </View>
+        <PackSections
+          compactTop
+          sections={[
+            {
+              title: 'Booking Documents',
+              subtitle: 'Receipts, booking form & confirmation records',
+              docs: booking.documents,
+            },
+          ]}
+          emptyTitle="No booking documents yet"
+          emptySubtitle="Booking documents will appear here once uploaded."
+        />
       ) : null}
     </View>
   );
@@ -1852,38 +1887,23 @@ export function FinalMeasurementDetailsBody({
         </View>
       ) : null}
 
-      {fm.measurement_documents.length > 0 ? (
-        <View>
-          <SectionHeading>Required documents</SectionHeading>
-          <View className="gap-2.5">
-            {fm.measurement_documents.map((doc) => (
-              <DocumentRow key={doc.id} document={doc} />
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      {fm.site_photos.length > 0 ? (
-        <View>
-          <SectionHeading>Current site photos</SectionHeading>
-          <View className="gap-2.5">
-            {fm.site_photos.map((doc) => (
-              <DocumentRow key={doc.id} document={doc} />
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      {!hasAnyDocs ? (
-        <View
-          style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
-          className="rounded-[22px] p-5"
-        >
-          <Text className="font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
-            No measurement documents or site photos uploaded yet.
-          </Text>
-        </View>
-      ) : null}
+      <PackSections
+        compactTop
+        sections={[
+          {
+            title: 'Required Documents',
+            subtitle: 'Floor plans & final measurement sheets',
+            docs: fm.measurement_documents,
+          },
+          {
+            title: 'Current Site Photos',
+            subtitle: 'Site dimensions & condition photos',
+            docs: fm.site_photos,
+          },
+        ]}
+        emptyTitle="No measurement documents yet"
+        emptySubtitle="No measurement documents or site photos uploaded yet."
+      />
     </View>
   );
 }
@@ -1939,38 +1959,23 @@ export function ClientApprovalDetailsBody({
         </View>
       </View>
 
-      {approval.ppt_documents.length > 0 ? (
-        <View>
-          <SectionHeading>Presentation (PPT)</SectionHeading>
-          <View className="gap-2.5">
-            {approval.ppt_documents.map((doc) => (
-              <DocumentRow key={doc.id} document={doc} />
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      {approval.quote_documents.length > 0 ? (
-        <View>
-          <SectionHeading>Quotation</SectionHeading>
-          <View className="gap-2.5">
-            {approval.quote_documents.map((doc) => (
-              <DocumentRow key={doc.id} document={doc} />
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      {!hasAnyDocs ? (
-        <View
-          style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
-          className="rounded-[22px] p-5"
-        >
-          <Text className="font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
-            No presentation or quotation documents have been shared yet.
-          </Text>
-        </View>
-      ) : null}
+      <PackSections
+        compactTop
+        sections={[
+          {
+            title: 'Presentation (PPT)',
+            subtitle: 'Design presentation shared by your team',
+            docs: approval.ppt_documents,
+          },
+          {
+            title: 'Quotation',
+            subtitle: 'Itemised quotation & pricing',
+            docs: approval.quote_documents,
+          },
+        ]}
+        emptyTitle="No approval documents yet"
+        emptySubtitle="No presentation or quotation documents have been shared yet."
+      />
     </View>
   );
 }
@@ -2485,22 +2490,18 @@ export function DispatchDetailsBody({
         </Card>
       </View>
 
-      <View>
-        <SectionHeading>Dispatch documents</SectionHeading>
-        {dispatch.documents.length > 0 ? (
-          <View className="gap-2.5">
-            {dispatch.documents.map((doc) => (
-              <DocumentRow key={doc.id} document={doc} />
-            ))}
-          </View>
-        ) : (
-          <Card className="p-5">
-            <Text className="font-madefor text-[14px]" style={{ color: palette.textMuted }}>
-              No dispatch documents uploaded yet.
-            </Text>
-          </Card>
-        )}
-      </View>
+      <PackSections
+        compactTop
+        sections={[
+          {
+            title: 'Dispatch Documents',
+            subtitle: 'Challan, packing list & dispatch photos',
+            docs: dispatch.documents,
+          },
+        ]}
+        emptyTitle="No dispatch documents yet"
+        emptySubtitle="No dispatch documents uploaded yet."
+      />
 
       <View>
         <SectionHeading>Pending materials</SectionHeading>

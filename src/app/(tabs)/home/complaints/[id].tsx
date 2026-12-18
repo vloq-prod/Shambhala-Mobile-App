@@ -3,6 +3,7 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   Pressable,
   RefreshControl,
   Text,
@@ -56,6 +57,11 @@ export default function ComplaintScreen() {
   const { complaint, loading, error, refresh } = useComplaint(Number(id));
   const actions = useComplaintActions();
   const [payFor, setPayFor] = useState<string | null>(null);
+  const [visitPayPopup, setVisitPayPopup] = useState<{
+    label: string;
+    amount: number;
+    repair: boolean;
+  } | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawReason, setWithdrawReason] = useState('');
   const [withdrawBusy, runWithdraw] = useAction();
@@ -151,7 +157,12 @@ export default function ComplaintScreen() {
                 onApprove={async (pref) => {
                   await actions.approveCharges(c.id, chargeToApprove.id, pref);
                   if (pref === 'pay_now') setPayFor(chargeToApprove.id);
-                  else done('Charges approved. Please pay the team during the visit.');
+                  else
+                    setVisitPayPopup({
+                      label: chargeToApprove.label,
+                      amount: chargeToApprove.amount,
+                      repair: chargeToApprove.kind === 'repair',
+                    });
                 }}
               />
             ) : null}
@@ -321,6 +332,77 @@ export default function ComplaintScreen() {
           />
         </View>
       </Sheet>
+      <Modal
+        visible={visitPayPopup !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setVisitPayPopup(null)}
+        statusBarTranslucent
+      >
+        <View className="flex-1 items-center justify-center bg-black/55 px-6">
+          <View
+            accessibilityViewIsModal
+            style={{
+              backgroundColor: palette.surface,
+              borderWidth: 1,
+              borderColor: palette.border,
+            }}
+            className="w-full max-w-[380px] items-center rounded-[28px] p-6"
+          >
+            <View
+              className="h-14 w-14 items-center justify-center rounded-full"
+              style={{ backgroundColor: 'rgba(34,197,94,0.16)' }}
+            >
+              <Icon d={cIcons.check} color="#22C55E" size={26} />
+            </View>
+
+            <View className="mt-4 rounded-full bg-secondary/12 px-3 py-1">
+              <Text className="font-madefor-semibold text-[11px] uppercase tracking-[0.8px] text-secondary">
+                {visitPayPopup?.repair ? 'Pay at completion' : 'Pay during visit'}
+              </Text>
+            </View>
+
+            <Text
+              accessibilityRole="header"
+              style={{ color: palette.text }}
+              className="mt-3 text-center font-sora-semibold text-[21px] tracking-[-0.4px]"
+            >
+              Charges Approved
+            </Text>
+
+            <Text
+              style={{ color: palette.textMuted }}
+              className="mt-2 text-center font-madefor text-[14px] leading-[20px]"
+            >
+              {visitPayPopup?.repair
+                ? 'Please pay the team directly once the repair work is completed.'
+                : 'Please pay the team directly during the scheduled site visit.'}
+            </Text>
+
+            {visitPayPopup ? (
+              <View
+                style={{
+                  backgroundColor: palette.surfaceMuted,
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                }}
+                className="mt-4 w-full flex-row items-center justify-between rounded-[18px] px-4 py-3.5"
+              >
+                <Text style={{ color: palette.textMuted }} className="flex-1 font-madefor-medium text-[13px]">
+                  {visitPayPopup.label}
+                </Text>
+                <Text style={{ color: palette.text }} className="font-sora-semibold text-[17px]">
+                  ₹{visitPayPopup.amount.toLocaleString('en-IN')}
+                </Text>
+              </View>
+            ) : null}
+
+            <View className="mt-5 w-full flex-row">
+              <PrimaryButton label="Got it" flex onPress={() => setVisitPayPopup(null)} />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

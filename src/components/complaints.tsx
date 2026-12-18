@@ -617,6 +617,7 @@ export function ChargesActionCard({
   charge: ComplaintCharge;
   onApprove: (preference: 'pay_now' | 'pay_at_visit') => Promise<unknown>;
 }) {
+  const { palette } = useTheme();
   const [agreed, setAgreed] = useState(false);
   const [busy, run] = useAction();
   const [pref, setPref] = useState<'pay_now' | 'pay_at_visit' | null>(null);
@@ -631,9 +632,12 @@ export function ChargesActionCard({
           : 'Your complaint is approved for a site visit. Please approve the charges so we can schedule it.'
       }
     >
-      <View className="mb-4 flex-row items-center justify-between rounded-[16px] bg-primary/[0.04] px-4 py-3.5">
-        <Text className="font-madefor-medium text-[14px] text-primary">{charge.label}</Text>
-        <Text className="font-sora-semibold text-[18px] text-primary">
+      <View
+        style={{ backgroundColor: palette.surfaceMuted }}
+        className="mb-4 flex-row items-center justify-between rounded-[16px] px-4 py-3.5"
+      >
+        <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px]">{charge.label}</Text>
+        <Text style={{ color: palette.text }} className="font-sora-semibold text-[18px]">
           {formatINR(charge.amount)}
         </Text>
       </View>
@@ -644,8 +648,8 @@ export function ChargesActionCard({
         accessibilityState={{ checked: agreed }}
         className="flex-row items-center gap-3 rounded-[16px] border px-4 py-3.5"
         style={{
-          borderColor: agreed ? colors.secondary : 'rgba(73,54,48,0.15)',
-          backgroundColor: agreed ? 'rgba(226,88,39,0.06)' : '#FFFFFF',
+          borderColor: agreed ? colors.secondary : palette.border,
+          backgroundColor: agreed ? 'rgba(226,88,39,0.1)' : palette.surface,
         }}
       >
         <View
@@ -653,12 +657,12 @@ export function ChargesActionCard({
           style={{
             backgroundColor: agreed ? colors.secondary : 'transparent',
             borderWidth: agreed ? 0 : 2,
-            borderColor: 'rgba(73,54,48,0.3)',
+            borderColor: palette.border,
           }}
         >
           {agreed ? <Icon d={cIcons.check} color="#FFFFFF" size={14} /> : null}
         </View>
-        <Text className="flex-1 font-sora-semibold text-[13px] tracking-[0.3px] text-primary">
+        <Text style={{ color: palette.text }} className="flex-1 font-sora-semibold text-[13px] tracking-[0.3px]">
           I APPROVE THE CHARGES
         </Text>
       </Pressable>
@@ -667,7 +671,7 @@ export function ChargesActionCard({
         <>
           <Text
             className="mb-2.5 mt-5 font-madefor-medium text-[12px] uppercase tracking-[1px]"
-            style={{ color: muted }}
+            style={{ color: palette.textMuted }}
           >
             How would you like to pay?
           </Text>
@@ -713,6 +717,7 @@ function ChoiceTile({
   selected: boolean;
   onPress: () => void;
 }) {
+  const { palette } = useTheme();
   return (
     <Pressable
       onPress={onPress}
@@ -720,21 +725,21 @@ function ChoiceTile({
       accessibilityState={{ selected }}
       className="flex-1 rounded-[18px] border-[1.5px] p-3.5"
       style={{
-        borderColor: selected ? colors.secondary : 'rgba(73,54,48,0.12)',
-        backgroundColor: selected ? 'rgba(226,88,39,0.06)' : '#FFFFFF',
+        borderColor: selected ? colors.secondary : palette.border,
+        backgroundColor: selected ? 'rgba(226,88,39,0.1)' : palette.surface,
       }}
     >
       <View className="flex-row items-center justify-between">
-        <Icon d={icon} color={selected ? colors.secondary : colors.primary} size={20} />
+        <Icon d={icon} color={selected ? colors.secondary : palette.primary} size={20} />
         <View
           className="h-5 w-5 items-center justify-center rounded-full border-2"
-          style={{ borderColor: selected ? colors.secondary : 'rgba(73,54,48,0.25)' }}
+          style={{ borderColor: selected ? colors.secondary : palette.border }}
         >
           {selected ? <View className="h-2.5 w-2.5 rounded-full bg-secondary" /> : null}
         </View>
       </View>
-      <Text className="mt-3 font-sora-semibold text-[14px] text-primary">{title}</Text>
-      <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+      <Text style={{ color: palette.text }} className="mt-3 font-sora-semibold text-[14px]">{title}</Text>
+      <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
         {subtitle}
       </Text>
     </Pressable>
@@ -743,6 +748,7 @@ function ChoiceTile({
 
 /** Pay-now card: shows the amount and opens the UPI sheet. */
 export function PaymentDueCard({ charge, onPay }: { charge: ComplaintCharge; onPay: () => void }) {
+  const { palette } = useTheme();
   return (
     <ActionCard
       icon={cIcons.rupee}
@@ -753,9 +759,12 @@ export function PaymentDueCard({ charge, onPay }: { charge: ComplaintCharge; onP
           : 'Pay by UPI, then upload the payment screenshot. Our accounts team will confirm it.'
       }
     >
-      <View className="mb-1 flex-row items-center justify-between rounded-[16px] bg-primary/[0.04] px-4 py-3.5">
-        <Text className="flex-1 font-madefor-medium text-[14px] text-primary">{charge.label}</Text>
-        <Text className="font-sora-semibold text-[18px] text-primary">
+      <View
+        style={{ backgroundColor: palette.surfaceMuted }}
+        className="mb-1 flex-row items-center justify-between rounded-[16px] px-4 py-3.5"
+      >
+        <Text style={{ color: palette.text }} className="flex-1 font-madefor-medium text-[14px]">{charge.label}</Text>
+        <Text style={{ color: palette.text }} className="font-sora-semibold text-[18px]">
           {formatINR(charge.amount)}
         </Text>
       </View>
@@ -766,31 +775,33 @@ export function PaymentDueCard({ charge, onPay }: { charge: ComplaintCharge; onP
 
 /** Charges and payments so far (read-only). */
 export function PaymentsInfoCard({ charges }: { charges: ComplaintCharge[] }) {
+  const { palette, isDark } = useTheme();
   const settled = charges.filter((c) => c.approved);
   if (!settled.length) return null;
   return (
-    <InfoCard icon={cIcons.rupee} title="Charges & payments" tint="#1E4E8C">
+    <InfoCard icon={cIcons.rupee} title="Charges & payments" tint={isDark ? '#60A5FA' : '#1E4E8C'}>
       {settled.map((c, i) => {
         const p = c.payment;
         const status = p
           ? p.status === 'verified'
-            ? { text: 'Paid', color: '#15803D' }
+            ? { text: 'Paid', color: isDark ? '#4ADE80' : '#15803D' }
             : p.status === 'verifying'
-              ? { text: 'Verifying payment', color: '#B45309' }
-              : { text: 'Payment not received', color: '#B91C1C' }
+              ? { text: 'Verifying payment', color: isDark ? '#FBBF24' : '#B45309' }
+              : { text: 'Payment not received', color: isDark ? '#F87171' : '#B91C1C' }
           : c.preference === 'pay_at_visit'
             ? {
                 text: c.kind === 'repair' ? 'Pay at completion' : 'Pay during visit',
-                color: '#1E4E8C',
+                color: isDark ? '#60A5FA' : '#1E4E8C',
               }
-            : { text: 'Awaiting payment', color: '#B45309' };
+            : { text: 'Awaiting payment', color: isDark ? '#FBBF24' : '#B45309' };
         return (
           <View
             key={c.id}
-            className={`flex-row items-center gap-3 ${i ? 'mt-3 border-t border-primary/10 pt-3' : ''}`}
+            style={i ? { borderTopWidth: 1, borderTopColor: palette.border } : undefined}
+            className={`flex-row items-center gap-3 ${i ? 'mt-3 pt-3' : ''}`}
           >
             <View className="flex-1">
-              <Text className="font-madefor-medium text-[14px] text-primary">{c.label}</Text>
+              <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px]">{c.label}</Text>
               <Text
                 className="mt-0.5 font-madefor-semibold text-[12px]"
                 style={{ color: status.color }}
@@ -798,7 +809,7 @@ export function PaymentsInfoCard({ charges }: { charges: ComplaintCharge[] }) {
                 {status.text}
               </Text>
             </View>
-            <Text className="font-sora-semibold text-[15px] text-primary">
+            <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
               {formatINR(c.amount)}
             </Text>
           </View>
@@ -825,6 +836,7 @@ export function PaySheet({
   payee: UpiPayee | null;
   onSubmitted: (screenshot: ComplaintMedia) => Promise<unknown>;
 }) {
+  const { palette } = useTheme();
   const [shot, setShot] = useState<ComplaintMedia | null>(null);
   const [copied, setCopied] = useState(false);
   const [busy, run] = useAction();
@@ -833,7 +845,7 @@ export function PaySheet({
   if (!payee) {
     return (
       <Sheet visible={visible} onClose={onClose} title="Pay by UPI" subtitle={code}>
-        <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: body }}>
+        <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: palette.textMuted }}>
           Online payment isn’t set up yet. Please message your project team in Chat and they’ll
           share how to pay.
         </Text>
@@ -863,14 +875,17 @@ export function PaySheet({
       title="Pay by UPI"
       subtitle={`${code} · ${charge.label}`}
     >
-      <View className="items-center rounded-[24px] bg-white p-5" style={cardShadow}>
+      <View
+        className="items-center rounded-[24px] p-5"
+        style={[cardShadow, { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }]}
+      >
         <Text
           className="font-madefor text-[12px] uppercase tracking-[1px]"
-          style={{ color: muted }}
+          style={{ color: palette.textMuted }}
         >
           Amount
         </Text>
-        <Text className="mt-0.5 font-sora-semibold text-[30px] tracking-[-0.5px] text-primary">
+        <Text style={{ color: palette.text }} className="mt-0.5 font-sora-semibold text-[30px] tracking-[-0.5px]">
           {formatINR(charge.amount)}
         </Text>
         <View className="mt-4 rounded-[18px] border border-primary/10 bg-white p-3">
@@ -878,7 +893,7 @@ export function PaySheet({
         </View>
         <Text
           className="mt-3 text-center font-madefor text-[12px] leading-[17px]"
-          style={{ color: muted }}
+          style={{ color: palette.textMuted }}
         >
           Scan with any UPI app from another phone, or pay with a UPI app on this phone.
         </Text>
@@ -889,7 +904,8 @@ export function PaySheet({
             )
           }
           accessibilityRole="button"
-          className="mt-4 min-h-12 w-full flex-row items-center justify-center gap-2 rounded-full bg-primary active:opacity-85"
+          style={{ backgroundColor: colors.secondary }}
+          className="mt-4 min-h-12 w-full flex-row items-center justify-center gap-2 rounded-full active:opacity-85"
         >
           <Text className="font-sora-semibold text-[14px] text-white">Pay with UPI app</Text>
         </Pressable>
@@ -901,12 +917,13 @@ export function PaySheet({
           }}
           accessibilityRole="button"
           accessibilityLabel={`Copy UPI ID ${payee.vpa}`}
-          className="mt-3 flex-row items-center gap-2 rounded-full bg-primary/5 px-4 py-2.5"
+          style={{ backgroundColor: palette.surfaceMuted }}
+          className="mt-3 flex-row items-center gap-2 rounded-full px-4 py-2.5"
         >
-          <Text className="font-madefor-medium text-[13px] text-primary">{payee.vpa}</Text>
+          <Text style={{ color: palette.text }} className="font-madefor-medium text-[13px]">{payee.vpa}</Text>
           <Icon
             d={copied ? cIcons.check : cIcons.copy}
-            color={copied ? '#15803D' : muted}
+            color={copied ? '#22C55E' : palette.textMuted}
             size={15}
           />
         </Pressable>
@@ -914,7 +931,7 @@ export function PaySheet({
 
       <Text
         className="mb-2.5 mt-5 font-madefor-medium text-[12px] uppercase tracking-[1px]"
-        style={{ color: muted }}
+        style={{ color: palette.textMuted }}
       >
         After paying
       </Text>
@@ -922,21 +939,24 @@ export function PaySheet({
         onPress={() => void pickShot()}
         accessibilityRole="button"
         accessibilityLabel={shot ? 'Change payment screenshot' : 'Upload payment screenshot'}
-        className="flex-row items-center gap-3.5 rounded-[20px] border-[1.5px] border-dashed bg-white p-3.5"
-        style={{ borderColor: shot ? '#22C55E' : 'rgba(73,54,48,0.22)' }}
+        className="flex-row items-center gap-3.5 rounded-[20px] border-[1.5px] border-dashed p-3.5"
+        style={{
+          backgroundColor: palette.surface,
+          borderColor: shot ? '#22C55E' : palette.border,
+        }}
       >
-        <View className="h-14 w-14 items-center justify-center overflow-hidden rounded-[12px] bg-primary/5">
+        <View style={{ backgroundColor: palette.surfaceMuted }} className="h-14 w-14 items-center justify-center overflow-hidden rounded-[12px]">
           {shot ? (
             <Image source={shot.source} contentFit="cover" style={{ width: 56, height: 56 }} />
           ) : (
-            <Icon d={cIcons.image} color={muted} size={22} />
+            <Icon d={cIcons.image} color={palette.textMuted} size={22} />
           )}
         </View>
         <View className="flex-1">
-          <Text className="font-sora-semibold text-[14px] text-primary">
+          <Text style={{ color: palette.text }} className="font-sora-semibold text-[14px]">
             {shot ? 'Screenshot added' : 'Upload payment screenshot'}
           </Text>
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
             {shot ? 'Tap to change' : 'From your UPI app’s success screen'}
           </Text>
         </View>
@@ -959,6 +979,7 @@ export function PaySheet({
 /* ---------------------------------- Visit --------------------------------- */
 
 export function VisitCard({ complaint }: { complaint: ClientComplaint }) {
+  const { palette } = useTheme();
   const visit =
     [...complaint.visits].reverse().find((v) => v.status !== 'completed') ??
     complaint.visits.at(-1);
@@ -988,18 +1009,18 @@ export function VisitCard({ complaint }: { complaint: ClientComplaint }) {
           </Text>
         </View>
         <View className="flex-1">
-          <Text className="font-sora-semibold text-[15px] text-primary">
+          <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
             {d.toLocaleString('en-IN', { weekday: 'long' })}
             {upcoming && !visit.all_day
               ? `, ${d.toLocaleString('en-IN', { hour: 'numeric', minute: '2-digit' })}`
               : ''}
           </Text>
           <View className="mt-1.5 flex-row items-center gap-1.5">
-            <View className="rounded-full bg-primary/[0.07] px-2.5 py-1">
-              <Text className="font-madefor-semibold text-[12px] text-primary">{`${visit.type} visit`}</Text>
+            <View style={{ backgroundColor: palette.surfaceMuted }} className="rounded-full px-2.5 py-1">
+              <Text style={{ color: palette.text }} className="font-madefor-semibold text-[12px]">{`${visit.type} visit`}</Text>
             </View>
           </View>
-          <Text className="mt-1.5 font-madefor text-[13px]" style={{ color: body }}>
+          <Text className="mt-1.5 font-madefor text-[13px]" style={{ color: palette.textMuted }}>
             {visit.team}
           </Text>
         </View>
@@ -1035,6 +1056,7 @@ export function QuotationCard({
   onAccept: (payment: 'pay_now' | 'at_completion' | null) => Promise<unknown>;
   onReject: (reason: string) => Promise<unknown>;
 }) {
+  const { palette, isDark } = useTheme();
   const q = complaint.quotation;
   const [rejecting, setRejecting] = useState(false);
   const [accepting, setAccepting] = useState(false);
@@ -1055,12 +1077,16 @@ export function QuotationCard({
         </View>
       ) : null}
       {q.items.map((it, i) => (
-        <View key={i} className="flex-row items-start gap-3 border-b border-primary/[0.07] py-2.5">
-          <Text className="flex-1 font-madefor text-[14px] leading-[20px] text-primary">
+        <View
+          key={i}
+          style={{ borderBottomWidth: 1, borderBottomColor: palette.border }}
+          className="flex-row items-start gap-3 py-2.5"
+        >
+          <Text style={{ color: palette.text }} className="flex-1 font-madefor text-[14px] leading-[20px]">
             {it.name}
-            {it.qty > 1 ? <Text style={{ color: muted }}>{`  × ${it.qty}`}</Text> : null}
+            {it.qty > 1 ? <Text style={{ color: palette.textMuted }}>{`  × ${it.qty}`}</Text> : null}
           </Text>
-          <Text className="font-madefor-medium text-[14px] text-primary">
+          <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px]">
             {formatINR(it.amount)}
           </Text>
         </View>
@@ -1075,12 +1101,15 @@ export function QuotationCard({
         <Row
           label="Covered under warranty"
           value={`−${formatINR(q.warranty_covered)}`}
-          color="#15803D"
+          color={isDark ? '#4ADE80' : '#15803D'}
         />
       ) : null}
-      <View className="mt-2 flex-row items-center justify-between rounded-[14px] bg-primary/[0.05] px-3.5 py-3">
-        <Text className="font-sora-semibold text-[14px] text-primary">You pay</Text>
-        <Text className="font-sora-semibold text-[18px] text-primary">
+      <View
+        style={{ backgroundColor: palette.surfaceMuted }}
+        className="mt-2 flex-row items-center justify-between rounded-[14px] px-3.5 py-3"
+      >
+        <Text style={{ color: palette.text }} className="font-sora-semibold text-[14px]">You pay</Text>
+        <Text style={{ color: palette.text }} className="font-sora-semibold text-[18px]">
           {hasAmount ? formatINR(q.payable) : q.files?.length ? 'As per quotation' : formatINR(0)}
         </Text>
       </View>
@@ -1202,6 +1231,7 @@ export function QuotationCard({
 
 /** A quotation document; opens in the in-app viewer. */
 function QuotationFile({ file }: { file: ComplaintFile }) {
+  const { palette } = useTheme();
   const [open, setOpen] = useState(false);
   const image = file.mime.startsWith('image/');
   return (
@@ -1210,7 +1240,12 @@ function QuotationFile({ file }: { file: ComplaintFile }) {
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={`Open ${file.name}`}
-        className="flex-row items-center gap-3 rounded-[16px] border border-primary/10 bg-white p-3 active:opacity-70"
+        style={{
+          backgroundColor: palette.surfaceMuted,
+          borderWidth: 1,
+          borderColor: palette.border,
+        }}
+        className="flex-row items-center gap-3 rounded-[16px] p-3 active:opacity-70"
       >
         <View className="h-11 w-11 items-center justify-center overflow-hidden rounded-[12px] bg-[#E6EEF9]">
           {image ? (
@@ -1220,14 +1255,14 @@ function QuotationFile({ file }: { file: ComplaintFile }) {
           )}
         </View>
         <View className="flex-1">
-          <Text numberOfLines={1} className="font-madefor-semibold text-[14px] text-primary">
+          <Text style={{ color: palette.text }} numberOfLines={1} className="font-madefor-semibold text-[14px]">
             {file.name}
           </Text>
-          <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+          <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
             Tap to view the quotation
           </Text>
         </View>
-        <Icon d={icons.chevronRight} color={muted} size={16} />
+        <Icon d={icons.chevronRight} color={palette.textMuted} size={16} />
       </Pressable>
       {image ? (
         <UniversalImageViewer
