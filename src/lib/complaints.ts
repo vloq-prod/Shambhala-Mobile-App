@@ -440,6 +440,17 @@ export function journeyOf(c: ClientComplaint) {
     if (c.quotation)
       push('quotation', 'Quotation', c.quotation.status === 'accepted', c.quotation.shared_at);
     push('work', 'Work completed', !!c.completion, c.completion?.at ?? null);
+    const confirmed =
+      c.status === 'closing' ||
+      c.status === 'closed' ||
+      !!c.feedback ||
+      !!c.detailed_feedback;
+    push(
+      'confirmation',
+      'Client confirmation',
+      confirmed,
+      c.feedback?.at ?? c.detailed_feedback?.submitted_at ?? null,
+    );
     push('closed', 'Complaint closed', c.status === 'closed', c.closed_at);
   }
 

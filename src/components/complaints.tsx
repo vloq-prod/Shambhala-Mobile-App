@@ -1426,6 +1426,7 @@ export function FeedbackCard({
             rating > 0 &&
             void run(() =>
               onSubmit({
+                satisfied: true,
                 rating,
                 remarks: remarks.trim() || null,
               }),

@@ -186,7 +186,7 @@ export default function ComplaintScreen() {
                 }}
               />
             ) : null}
-            {c.can_give_feedback ? (
+            {(c.can_give_feedback || c.status === 'feedback_due') && !c.feedback && !c.detailed_feedback ? (
               <FeedbackCard
                 complaint={c}
                 onSubmit={async (payload) => {
