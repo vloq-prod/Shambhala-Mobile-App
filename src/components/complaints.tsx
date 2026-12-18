@@ -1344,10 +1344,9 @@ function Pill({ label, value, good }: { label: string; value: string; good: bool
 /* --------------------------------- Feedback -------------------------------- */
 
 export function FeedbackCard({
-  complaint,
   onSubmit,
 }: {
-  complaint: ClientComplaint;
+  complaint?: ClientComplaint;
   onSubmit: (payload: {
     answers?: { question_id: number; star_rating: number }[];
     overall_rating_id?: number;
@@ -1357,192 +1356,95 @@ export function FeedbackCard({
   }) => Promise<unknown>;
 }) {
   const { palette } = useTheme();
-  const master = complaint.feedback_master;
-  const questions = master?.questions ?? [];
-  const ratings = master?.ratings ?? [];
-  const useMasterFlow = Boolean(master?.enabled && questions.length > 0 && ratings.length > 0);
-
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [busy, run] = useAction();
   const [rating, setRating] = useState(0);
-  const [answers, setAnswers] = useState<Record<number, number>>({});
   const [remarks, setRemarks] = useState('');
 
-  const allAnswered = useMasterFlow && questions.every((q) => (answers[q.id] ?? 0) >= 1);
-
-  return (
-    <>
+  if (!open) {
+    return (
       <ActionCard
         icon={cIcons.star}
         title="Share your feedback"
-        subtitle="Your complaint has been resolved. Rate our work and share your experience."
+        subtitle="Your complaint has been resolved. Tap below to rate your experience."
       >
-        <PrimaryButton label="Rate our work" onPress={() => setOpen(true)} />
+        <PrimaryButton label="Give Feedback" onPress={() => setOpen(true)} />
       </ActionCard>
+    );
+  }
 
-      <Sheet
-        visible={open}
-        onClose={() => setOpen(false)}
-        title="Rate our work"
-        subtitle={
-          useMasterFlow
-            ? `${complaint.code} · Rate each parameter from 1 to 5 stars`
-            : `${complaint.code} · How satisfied are you with the resolution?`
-        }
-      >
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          style={{ maxHeight: 520 }}
-        >
-          {useMasterFlow ? (
-            <View className="gap-3.5">
-              {questions.map((q, idx) => {
-                const val = answers[q.id] ?? 0;
-                return (
-                  <View
-                    key={q.id}
-                    style={{
-                      backgroundColor: palette.surface,
-                      borderWidth: 1,
-                      borderColor: palette.border,
-                    }}
-                    className="rounded-[18px] p-4"
-                  >
-                    <Text
-                      className="font-madefor-medium text-[11px] uppercase tracking-[0.8px]"
-                      style={{ color: palette.textMuted }}
-                    >
-                      {q.evaluation_parameter}
-                    </Text>
-                    <Text style={{ color: palette.text }} className="mt-1 font-madefor-semibold text-[14px]">
-                      {idx + 1}. {q.question}
-                    </Text>
-                    <View className="mt-2.5 flex-row gap-2">
-                      {[1, 2, 3, 4, 5].map((n) => (
-                        <Pressable
-                          key={n}
-                          onPress={() => {
-                            setAnswers((prev) => ({
-                              ...prev,
-                              [q.id]: prev[q.id] === n ? n - 1 : n,
-                            }));
-                            void Haptics.selectionAsync();
-                          }}
-                          accessibilityRole="button"
-                          accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`}
-                          accessibilityState={{ selected: val >= n }}
-                          hitSlop={4}
-                        >
-                          <StarIcon filled={val >= n} size={28} />
-                        </Pressable>
-                      ))}
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          ) : (
-            <View
-              style={{
-                backgroundColor: palette.surface,
-                borderWidth: 1,
-                borderColor: palette.border,
-              }}
-              className="items-center rounded-[20px] px-4 py-5"
-            >
-              <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
-                How was our work?
-              </Text>
-              <Text style={{ color: palette.textMuted }} className="mt-1 text-center font-madefor text-[12px]">
-                Tap a star to rate your experience
-              </Text>
-              <View className="mt-4 flex-row justify-center gap-2.5">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Pressable
-                    key={n}
-                    onPress={() => {
-                      setRating((prev) => (prev === n ? n - 1 : n));
-                      void Haptics.selectionAsync();
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`}
-                    accessibilityState={{ selected: rating >= n }}
-                    hitSlop={4}
-                  >
-                    <StarIcon filled={rating >= n} size={36} />
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-          )}
-
-          <TextInput
-            value={remarks}
-            onChangeText={setRemarks}
-            placeholder="Additional comments (optional)"
-            placeholderTextColor={palette.textMuted}
-            multiline
-            maxLength={2000}
-            className="mt-4 min-h-[92px] rounded-[16px] px-4 py-3 font-madefor text-[15px]"
-            style={{
-              textAlignVertical: 'top',
-              backgroundColor: palette.surface,
-              borderWidth: 1,
-              borderColor: palette.border,
-              color: palette.text,
+  return (
+    <ActionCard
+      icon={cIcons.star}
+      title="Complaint Resolution Feedback"
+      subtitle="How would you rate your overall experience with our complaint resolution?"
+    >
+      <View className="flex-row justify-center gap-2 py-1">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable
+            key={n}
+            onPress={() => {
+              setRating((prev) => (prev === n ? n - 1 : n));
+              void Haptics.selectionAsync();
             }}
-            accessibilityLabel="Additional comments"
-          />
+            accessibilityRole="button"
+            accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`}
+            accessibilityState={{ selected: rating >= n }}
+            hitSlop={4}
+          >
+            <StarIcon filled={rating >= n} size={36} />
+          </Pressable>
+        ))}
+      </View>
 
-          <View className="mt-4 flex-row gap-2.5">
-            <SecondaryButton label="Later" onPress={() => setOpen(false)} />
-            <PrimaryButton
-              label="Submit Feedback"
-              flex
-              busy={busy}
-              disabled={useMasterFlow ? !allAnswered : rating === 0}
-              onPress={() => {
-                if (useMasterFlow) {
-                  if (!allAnswered) return;
-                  void run(() =>
-                    onSubmit({
-                      answers: questions.map((q) => ({
-                        question_id: q.id,
-                        star_rating: answers[q.id]!,
-                      })),
-                      remarks: remarks.trim() || null,
-                    }),
-                  ).then((ok) => {
-                    if (ok) setOpen(false);
-                  });
-                } else {
-                  if (rating === 0) return;
-                  void run(() =>
-                    onSubmit({
-                      rating,
-                      remarks: remarks.trim() || null,
-                    }),
-                  ).then((ok) => {
-                    if (ok) setOpen(false);
-                  });
-                }
-              }}
-            />
-          </View>
-        </ScrollView>
-      </Sheet>
-    </>
+      <TextInput
+        value={remarks}
+        onChangeText={setRemarks}
+        placeholder="Additional comments (optional)"
+        placeholderTextColor={palette.textMuted}
+        multiline
+        maxLength={2000}
+        className="mt-4 min-h-[96px] rounded-[16px] px-4 py-3 font-madefor text-[15px]"
+        style={{
+          textAlignVertical: 'top',
+          backgroundColor: palette.surfaceMuted,
+          borderWidth: 1,
+          borderColor: palette.border,
+          color: palette.text,
+        }}
+        accessibilityLabel="Additional comments"
+      />
+
+      <View className="mt-4 flex-row gap-2.5">
+        <SecondaryButton label="Cancel" onPress={() => setOpen(false)} />
+        <PrimaryButton
+          label="Submit Feedback"
+          flex
+          busy={busy}
+          disabled={rating === 0}
+          onPress={() =>
+            rating > 0 &&
+            void run(() =>
+              onSubmit({
+                rating,
+                remarks: remarks.trim() || null,
+              }),
+            )
+          }
+        />
+      </View>
+    </ActionCard>
   );
 }
 
 function StarIcon({ filled, size = 36 }: { filled: boolean; size?: number }) {
+  const { isDark } = useTheme();
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path
         d={cIcons.star}
         fill={filled ? '#F59E0B' : 'none'}
-        stroke={filled ? '#F59E0B' : 'rgba(73,54,48,0.3)'}
+        stroke={filled ? '#F59E0B' : isDark ? 'rgba(245,239,234,0.32)' : 'rgba(73,54,48,0.3)'}
         strokeWidth={1.6}
         strokeLinejoin="round"
       />
