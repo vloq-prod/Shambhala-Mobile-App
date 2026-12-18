@@ -1,4 +1,4 @@
-import { NavigationBar } from 'expo-navigation-bar';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { NativeTabs } from 'expo-router/native-tabs';
@@ -14,6 +14,11 @@ import { chatUnreadTotal } from '@/lib/chat-mock';
 import { IS_DEMO } from '@/lib/demo';
 import { useTheme } from '@/providers/theme-provider';
 import { useAppSelector } from '@/store';
+
+const NavigationBarComponent =
+  Platform.OS === 'android' && requireOptionalNativeModule('ExpoNavigationBar')
+    ? (require('expo-navigation-bar') as typeof import('expo-navigation-bar')).NavigationBar
+    : null;
 
 /** Unread chat messages for the Chats tab badge (sample count in the demo build). */
 function useChatBadge() {
@@ -38,7 +43,7 @@ export default function TabsLayout() {
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      {Platform.OS === 'android' ? <NavigationBar style={isDark ? 'light' : 'dark'} /> : null}
+      {NavigationBarComponent ? <NavigationBarComponent style={isDark ? 'light' : 'dark'} /> : null}
       {Platform.OS === 'ios' ? <IosTabs /> : <AndroidTabs />}
     </>
   );
