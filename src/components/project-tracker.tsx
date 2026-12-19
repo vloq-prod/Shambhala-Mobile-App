@@ -77,6 +77,9 @@ const trackerIcons = {
 /** "2026-12-24" or an ISO timestamp -> "24 Dec 2026". */
 export const formatDay = (value: string | null | undefined) =>
   value ? format(parseISO(value), 'd MMM yyyy') : null;
+/** "2026-12-24" or an ISO timestamp -> "December 2026". */
+export const formatMonthYear = (value: string | null | undefined) =>
+  value ? format(parseISO(value), 'MMMM yyyy') : null;
 export const formatDateTime = (value: string) => format(parseISO(value), 'd MMM yyyy · h:mm a');
 
 export const openLink = (url: string) => {
@@ -268,7 +271,7 @@ export function ProjectTracker({
           (s) => s.status !== 'completed' && s.status !== 'rejected',
         );
         const allDone = Boolean(data.servicing?.completed) || !nextService;
-        const scheduledStr = nextService ? formatDay(nextService.scheduled_for) : null;
+        const scheduledStr = nextService ? formatMonthYear(nextService.scheduled_for) : null;
         return (
           <View
             onLayout={(e) => onServicingLayout?.(e.nativeEvent.layout.y)}
@@ -1235,7 +1238,7 @@ export function ServicingDetailsView({
           {services.map((svc) => {
             const isDone = svc.status === 'completed';
             const isRejected = svc.status === 'rejected';
-            const scheduledStr = formatDay(svc.scheduled_for);
+            const scheduledStr = formatMonthYear(svc.scheduled_for);
             const completedStr = svc.completed_at ? formatDay(svc.completed_at) : null;
             const statusLabel = isDone ? 'Completed' : isRejected ? 'Skipped' : 'Pending';
             const statusBg = isDone
@@ -1273,7 +1276,7 @@ export function ServicingDetailsView({
                 >
                   <View className="flex-row items-center justify-between">
                     <Text className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
-                      Scheduled Date
+                      Scheduled Month
                     </Text>
                     <Text className="font-madefor-semibold text-[13px]" style={{ color: palette.text }}>
                       {scheduledStr ?? 'To be confirmed'}
