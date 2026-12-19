@@ -167,7 +167,22 @@ export default function ComplaintScreen() {
               />
             ) : null}
             {chargeToPay ? (
-              <PaymentDueCard charge={chargeToPay} onPay={() => setPayFor(chargeToPay.id)} />
+              <PaymentDueCard
+                charge={chargeToPay}
+                onPay={() => setPayFor(chargeToPay.id)}
+                onSwitchToVisit={
+                  chargeToPay.kind === 'visit'
+                    ? async () => {
+                        await actions.approveCharges(c.id, chargeToPay.id, 'pay_at_visit');
+                        setVisitPayPopup({
+                          label: chargeToPay.label,
+                          amount: chargeToPay.amount,
+                          repair: false,
+                        });
+                      }
+                    : undefined
+                }
+              />
             ) : null}
             {c.status === 'quotation_shared' ? (
               <QuotationCard

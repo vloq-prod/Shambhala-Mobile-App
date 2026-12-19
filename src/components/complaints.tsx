@@ -747,8 +747,17 @@ function ChoiceTile({
 }
 
 /** Pay-now card: shows the amount and opens the UPI sheet. */
-export function PaymentDueCard({ charge, onPay }: { charge: ComplaintCharge; onPay: () => void }) {
+export function PaymentDueCard({
+  charge,
+  onPay,
+  onSwitchToVisit,
+}: {
+  charge: ComplaintCharge;
+  onPay: () => void;
+  onSwitchToVisit?: () => Promise<unknown>;
+}) {
   const { palette } = useTheme();
+  const [busy, run] = useAction();
   return (
     <ActionCard
       icon={cIcons.rupee}
@@ -768,7 +777,19 @@ export function PaymentDueCard({ charge, onPay }: { charge: ComplaintCharge; onP
           {formatINR(charge.amount)}
         </Text>
       </View>
-      <PrimaryButton label="Pay now" onPress={onPay} />
+      {onSwitchToVisit ? (
+        <View className="mt-3 flex-row gap-2.5">
+          <SecondaryButton
+            label={busy ? 'Switching…' : 'Pay during visit'}
+            onPress={busy ? () => {} : () => void run(onSwitchToVisit)}
+          />
+          <PrimaryButton label="Pay now" onPress={onPay} flex />
+        </View>
+      ) : (
+        <View className="mt-2">
+          <PrimaryButton label="Pay now" onPress={onPay} />
+        </View>
+      )}
     </ActionCard>
   );
 }
