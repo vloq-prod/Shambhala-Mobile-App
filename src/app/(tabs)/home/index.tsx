@@ -118,7 +118,10 @@ export default function HomeScreen() {
   const openTracker = () =>
     activeId === undefined
       ? router.navigate('/project')
-      : router.navigate({ pathname: '/project/[leadId]', params: { leadId: String(activeId) } });
+      : router.navigate({
+          pathname: '/project/[leadId]',
+          params: { leadId: String(activeId), from: 'home' },
+        });
   const openPayments = () =>
     router.push({
       pathname: '/home/payments',

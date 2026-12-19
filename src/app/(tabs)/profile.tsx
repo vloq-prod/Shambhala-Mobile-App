@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
 import { BrandMark, Icon, icons } from '@/components/project-ui';
@@ -112,6 +112,7 @@ export default function ProfileScreen() {
   const accountType = auth.accountType;
   const isClient = accountType === 'client' || IS_DEMO;
   const [signingOut, setSigningOut] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
   const { data: projects = [] } = useClientProjects();
   const { complaints } = useComplaints();
@@ -135,15 +136,13 @@ export default function ProfileScreen() {
     null;
 
   function confirmSignOut() {
-    Alert.alert('Log out?', 'You can sign in again any time with your email.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log out', style: 'destructive', onPress: () => void signOut() },
-    ]);
+    setLogoutModalOpen(true);
   }
 
   async function signOut() {
     setSigningOut(true);
     await logoutSession(accountType);
+    setLogoutModalOpen(false);
     // Clearing the token redirects back to sign-in.
     dispatch(logout());
   }
@@ -301,6 +300,79 @@ export default function ProfileScreen() {
           <BrandMark />
         </View>
       </ScrollView>
+
+      <Modal
+        visible={logoutModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!signingOut) setLogoutModalOpen(false);
+        }}
+        statusBarTranslucent
+      >
+        <View className="flex-1 items-center justify-center bg-black/55 px-6">
+          <View
+            accessibilityViewIsModal
+            style={{
+              backgroundColor: palette.surface,
+              borderWidth: 1,
+              borderColor: palette.border,
+            }}
+            className="w-full max-w-[360px] items-center rounded-[28px] p-6"
+          >
+            <View
+              className="h-14 w-14 items-center justify-center rounded-full"
+              style={{ backgroundColor: 'rgba(220,38,38,0.14)' }}
+            >
+              <Icon d={glyphs.logout} color={danger} size={24} />
+            </View>
+            <Text
+              accessibilityRole="header"
+              style={{ color: palette.text }}
+              className="mt-4 text-center font-sora-semibold text-[20px] tracking-[-0.4px]"
+            >
+              Log out?
+            </Text>
+            <Text
+              style={{ color: palette.textMuted }}
+              className="mt-2 text-center font-madefor text-[14px] leading-[20px]"
+            >
+              You can sign in again any time with your email.
+            </Text>
+
+            <View className="mt-6 w-full flex-row gap-2.5">
+              <Pressable
+                accessibilityRole="button"
+                disabled={signingOut}
+                onPress={() => setLogoutModalOpen(false)}
+                style={{
+                  backgroundColor: palette.surfaceMuted,
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                }}
+                className="min-h-[48px] flex-1 items-center justify-center rounded-full active:opacity-75"
+              >
+                <Text style={{ color: palette.text }} className="font-sora-semibold text-[14px]">
+                  Cancel
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={signingOut}
+                onPress={() => void signOut()}
+                style={{ backgroundColor: danger }}
+                className="min-h-[48px] flex-1 items-center justify-center rounded-full active:opacity-85"
+              >
+                {signingOut ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text className="font-sora-semibold text-[14px] text-white">Log out</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

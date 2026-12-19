@@ -16,6 +16,8 @@ export default function ProjectTrackerRoute() {
   const goHome = useCallback(() => {
     if (router.canDismiss()) {
       router.dismissAll();
+    } else {
+      router.replace('/project');
     }
     router.navigate('/home');
   }, []);

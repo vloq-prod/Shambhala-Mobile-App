@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useState } from 'react';
 import { type ColorValue, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -71,8 +72,11 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
 
     const onPress = () => {
       const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-      if (!focused && !event.defaultPrevented) {
+      if (event.defaultPrevented) return;
+      if (!focused) {
         navigateToTab(route.key);
+      } else if (route.name === 'project' && router.canDismiss()) {
+        router.dismissAll();
       }
     };
 
