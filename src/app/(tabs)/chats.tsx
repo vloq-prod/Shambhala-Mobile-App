@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { usePullToRefresh } from '@/lib/use-pull-refresh';
 
 import {
   chatIcons,
@@ -115,11 +116,7 @@ export default function ChatsScreen() {
         contentContainerStyle={{ ...padding, flexGrow: 1 }}
         refreshControl={
           IS_DEMO ? undefined : (
-            <RefreshControl
-              refreshing={live.isRefetching}
-              onRefresh={() => void live.refetch()}
-              tintColor={colors.secondary}
-            />
+            <RefreshControl {...usePullToRefresh(() => live.refetch())} />
           )
         }
       >

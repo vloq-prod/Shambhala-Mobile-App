@@ -33,6 +33,8 @@ export default function ComplaintsScreen() {
           <RefreshControl
             refreshing={refreshing}
             tintColor={colors.secondary}
+            colors={[colors.secondary]}
+            progressBackgroundColor={palette.surface}
             onRefresh={() => {
               setRefreshing(true);
               refresh();

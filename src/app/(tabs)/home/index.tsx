@@ -128,11 +128,14 @@ export default function HomeScreen() {
       params: { projectId: String(activeId), ...(IS_DEMO ? { scenario } : {}) },
     });
 
-  const refreshing = projects.isRefetching || dashboard.isRefetching;
+  const [pulling, setPulling] = useState(false);
   const refresh = () => {
-    void projects.refetch();
-    void dashboard.refetch();
-    void tracker.refetch();
+    setPulling(true);
+    void Promise.all([
+      projects.refetch(),
+      dashboard.refetch(),
+      tracker.refetch(),
+    ]).finally(() => setPulling(false));
   };
 
   // What to show below the greeting while there is no dashboard yet.
@@ -176,9 +179,11 @@ export default function HomeScreen() {
         refreshControl={
           live ? (
             <RefreshControl
-              refreshing={refreshing}
+              refreshing={pulling}
               onRefresh={refresh}
               tintColor={colors.secondary}
+              colors={[colors.secondary]}
+              progressBackgroundColor={palette.surface}
             />
           ) : undefined
         }
@@ -561,6 +566,8 @@ function ArchitectHome({
             refreshing={isRefetching}
             onRefresh={onRefresh}
             tintColor={colors.secondary}
+            colors={[colors.secondary]}
+            progressBackgroundColor={palette.surface}
           />
         }
       >

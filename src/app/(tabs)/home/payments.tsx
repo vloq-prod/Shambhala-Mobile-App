@@ -10,6 +10,7 @@ import { useProjectDashboard } from '@/lib/dashboard-api';
 import { dashboardMock, mockDashboard, type PreviewScenario } from '@/lib/dashboard-mock';
 import { IS_DEMO } from '@/lib/demo';
 import { useProjectTracker } from '@/lib/projects-api';
+import { usePullToRefresh } from '@/lib/use-pull-refresh';
 import { useTheme } from '@/providers/theme-provider';
 
 // My Payments for one booking: what's been paid against the booking value.
@@ -39,12 +40,9 @@ export default function MyPaymentsScreen() {
         refreshControl={
           IS_DEMO ? undefined : (
             <RefreshControl
-              refreshing={dashboard.isRefetching}
-              onRefresh={() => {
-                void dashboard.refetch();
-                void tracker.refetch();
-              }}
-              tintColor={colors.secondary}
+              {...usePullToRefresh(() =>
+                Promise.all([dashboard.refetch(), tracker.refetch()]),
+              )}
             />
           )
         }

@@ -22,6 +22,7 @@ import {
 } from '@/components/project-tracker';
 import { BrandMark, Chip, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
+import { usePullToRefresh } from '@/lib/use-pull-refresh';
 import { useTheme } from '@/providers/theme-provider';
 import {
   type ClientProject,
@@ -93,11 +94,7 @@ export function ProjectListScreen<T>({
           </View>
         }
         refreshControl={
-          <RefreshControl
-            refreshing={query.isRefetching}
-            onRefresh={() => void query.refetch()}
-            tintColor={colors.secondary}
-          />
+          <RefreshControl {...usePullToRefresh(() => query.refetch())} />
         }
         contentContainerStyle={{
           ...padding,
@@ -250,11 +247,7 @@ export function ProjectTrackerScreen({
         {...tabScrollProps}
         contentContainerStyle={{ ...padding, paddingHorizontal: 16 }}
         refreshControl={
-          <RefreshControl
-            refreshing={tracker.isRefetching}
-            onRefresh={() => void tracker.refetch()}
-            tintColor={colors.secondary}
-          />
+          <RefreshControl {...usePullToRefresh(() => tracker.refetch())} />
         }
       >
         {onBack ? <BackButton label="Back to projects" onPress={onBack} /> : null}
@@ -349,11 +342,7 @@ function StageDetailShell({
         {...tabScrollProps}
         contentContainerStyle={{ ...padding, paddingHorizontal: 16, flexGrow: 1 }}
         refreshControl={
-          <RefreshControl
-            refreshing={tracker.isRefetching}
-            onRefresh={() => void tracker.refetch()}
-            tintColor={colors.secondary}
-          />
+          <RefreshControl {...usePullToRefresh(() => tracker.refetch())} />
         }
       >
         {navTitle ? (
@@ -661,11 +650,7 @@ export function ProjectUpdatesScreen({ leadId, onBack }: { leadId: number | unde
         {...tabScrollProps}
         contentContainerStyle={{ ...padding, paddingHorizontal: 16, flexGrow: 1 }}
         refreshControl={
-          <RefreshControl
-            refreshing={updates.isRefetching}
-            onRefresh={() => void updates.refetch()}
-            tintColor={colors.secondary}
-          />
+          <RefreshControl {...usePullToRefresh(() => updates.refetch())} />
         }
       >
         <View className="flex-row items-center gap-3">

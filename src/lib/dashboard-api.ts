@@ -74,9 +74,9 @@ export interface MilestoneReceipt {
 }
 
 const PAYMENT_MILESTONES: { key: StageKey; label: string; percent: number }[] = [
-  { key: 'BOOKING', label: 'Booking payment', percent: 10 },
-  { key: 'CLIENT_APPROVAL', label: 'Design approval payment', percent: 60 },
-  { key: 'READY_TO_DISPATCH', label: 'Ready to dispatch payment', percent: 30 },
+  { key: 'BOOKING', label: 'Booking done', percent: 10 },
+  { key: 'CLIENT_APPROVAL', label: 'Client approval done', percent: 60 },
+  { key: 'READY_TO_DISPATCH', label: 'Ready to dispatch', percent: 30 },
 ];
 
 /**
