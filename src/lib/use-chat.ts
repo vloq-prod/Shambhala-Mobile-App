@@ -58,7 +58,7 @@ export function useLiveChat(leadId: number): ChatController {
   const [pending, setPending] = useState<ChatMessage[]>([]);
   const [meta, setMeta] = useState<Pick<
     ApiConversation,
-    'members' | 'lead' | 'typing' | 'has_more'
+    'members' | 'lead' | 'typing' | 'has_more' | 'working_hours'
   > | null>(null);
   const [unreadFrom, setUnreadFrom] = useState<ChatController['unreadFrom']>(null);
   const [loading, setLoading] = useState(true);
@@ -95,7 +95,13 @@ export function useLiveChat(leadId: number): ChatController {
         .then(({ data }) => {
           const c = data.data;
           setMessages(c.messages);
-          setMeta({ members: c.members, lead: c.lead, typing: c.typing, has_more: c.has_more });
+          setMeta({
+            members: c.members,
+            lead: c.lead,
+            typing: c.typing,
+            has_more: c.has_more,
+            working_hours: c.working_hours,
+          });
           lastId.current = c.messages.at(-1)?.id ?? 0;
           const unread = c.messages.filter((m) => !m.own && m.id > c.your_read_id && !m.deleted);
           setUnreadFrom(unread.length ? { id: String(unread[0].id), count: unread.length } : null);
@@ -319,11 +325,11 @@ export function useLiveChat(leadId: number): ChatController {
       projectName: threadInfo?.project_name ?? 'Your project',
       leadCode: meta.lead.lead_code ?? '',
       members: teamOf(meta.members, messages),
-      workingHours: WORKING_HOURS,
+      workingHours: meta.working_hours || threadInfo?.working_hours || WORKING_HOURS,
       unread: 0,
       messages: [...messages.map(toUiMessage), ...pending],
     };
-  }, [meta, messages, pending, leadId, threadInfo?.project_name]);
+  }, [meta, messages, pending, leadId, threadInfo?.project_name, threadInfo?.working_hours]);
 
   const typingName = meta?.typing[0];
   const typing =
