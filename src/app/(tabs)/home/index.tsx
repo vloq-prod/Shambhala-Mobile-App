@@ -584,13 +584,17 @@ function ArchitectHome({
                   Architect partner
                 </Text>
               </View>
+              <Text className="font-madefor text-[15px]" style={{ color: palette.textMuted }}>
+                Welcome,
+              </Text>
               <Text
                 accessibilityRole="header"
-                numberOfLines={2}
+                numberOfLines={1}
                 style={{ color: palette.text }}
-                className="font-sora-semibold text-[25px] leading-[32px] tracking-[-0.6px]"
+                className="mt-0.5 font-sora-semibold text-[28px] leading-[36px] tracking-[-1px]"
               >
-                {`${greeting()} ${displayName}`}
+                {displayName}
+                <Text className="text-secondary">.</Text>
               </Text>
               <Text className="mt-1 font-madefor text-[14px]" style={{ color: palette.textMuted }}>
                 {"Here's how your clients' homes are coming along."}

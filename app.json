@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Furnixcrm-app",
+    "name": "SHAMBHALA HOMES",
     "slug": "furnixcrm-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -54,22 +54,22 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow FurnixCRM to attach photos to your records.",
-          "cameraPermission": "Allow FurnixCRM to take photos for your records.",
-          "microphonePermission": "Allow FurnixCRM to record voice notes for your project chat."
+          "photosPermission": "Allow SHAMBHALA HOMES to attach photos to your records.",
+          "cameraPermission": "Allow SHAMBHALA HOMES to take photos for your records.",
+          "microphonePermission": "Allow SHAMBHALA HOMES to record voice notes for your project chat."
         }
       ],
       [
         "expo-media-library",
         {
-          "photosPermission": "Allow FurnixCRM to show recent photos and videos in chat.",
-          "savePhotosPermission": "Allow FurnixCRM to save photos from chat."
+          "photosPermission": "Allow SHAMBHALA HOMES to show recent photos and videos in chat.",
+          "savePhotosPermission": "Allow SHAMBHALA HOMES to save photos from chat."
         }
       ],
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow FurnixCRM to record voice notes for your project chat.",
+          "microphonePermission": "Allow SHAMBHALA HOMES to record voice notes for your project chat.",
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
         }
