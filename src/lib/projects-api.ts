@@ -176,6 +176,7 @@ export interface SiteReadinessItem {
 export interface SiteReadinessSummary {
   completed: boolean;
   items: SiteReadinessItem[];
+  documents?: TrackerDocument[];
 }
 
 export interface PendingMaterialItem {

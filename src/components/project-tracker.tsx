@@ -2595,6 +2595,21 @@ export function SiteReadinessDetailsBody({
           )}
         </Card>
       </View>
+
+      {readiness.documents?.length ? (
+        <PackSections
+          compactTop
+          sections={[
+            {
+              title: 'Site photos',
+              subtitle: 'Current site photos uploaded during site readiness',
+              docs: readiness.documents,
+            },
+          ]}
+          emptyTitle=""
+          emptySubtitle=""
+        />
+      ) : null}
     </View>
   );
 }
