@@ -325,7 +325,7 @@ export function useLiveChat(leadId: number): ChatController {
       projectName: threadInfo?.project_name ?? 'Your project',
       leadCode: meta.lead.lead_code ?? '',
       members: teamOf(meta.members, messages),
-      workingHours: meta.working_hours || threadInfo?.working_hours || WORKING_HOURS,
+      workingHours: meta.working_hours ?? threadInfo?.working_hours ?? '',
       unread: 0,
       messages: [...messages.map(toUiMessage), ...pending],
     };

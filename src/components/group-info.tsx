@@ -230,15 +230,17 @@ export function GroupInfoScreen({
             </View>
           </View>
 
-          <View
-            className="mt-3.5 flex-row items-center gap-2 rounded-[12px] px-3.5 py-2"
-            style={{ backgroundColor: palette.surfaceMuted }}
-          >
-            <Icon d={chatIcons.clock} color={palette.textMuted} size={14} />
-            <Text className="flex-1 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
-              {thread.workingHours}
-            </Text>
-          </View>
+          {thread.workingHours ? (
+            <View
+              className="mt-3.5 flex-row items-center gap-2 rounded-[12px] px-3.5 py-2"
+              style={{ backgroundColor: palette.surfaceMuted }}
+            >
+              <Icon d={chatIcons.clock} color={palette.textMuted} size={14} />
+              <Text className="flex-1 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+                {thread.workingHours}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         {/* Members */}

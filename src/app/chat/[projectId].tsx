@@ -316,7 +316,7 @@ function ChatView({ chat }: { chat: ChatController }) {
   // divider and the working-hours note at the very top.
   const rows = useMemo<Row[]>(() => {
     if (!thread) return [];
-    const out: Row[] = [{ type: 'hours', key: 'hours' }];
+    const out: Row[] = thread.workingHours ? [{ type: 'hours', key: 'hours' }] : [];
     let lastDay = '';
     let lastSender: number | null | undefined;
     const isGroupableMedia = (m: ChatMessage): m is PhotoMsg =>
