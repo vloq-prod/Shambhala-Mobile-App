@@ -341,6 +341,8 @@ export interface ServiceVisitItem {
   status: 'open' | 'completed' | 'rejected';
   completed_at: string | null;
   completion_remark: string | null;
+  document?: TrackerDocument | null;
+  documents?: TrackerDocument[];
 }
 
 export interface ServicingSummary {

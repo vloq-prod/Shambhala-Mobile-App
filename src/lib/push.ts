@@ -47,6 +47,11 @@ const complaintOf = (data: unknown) => {
   return d.type === 'client_complaint' ? positive(d.complaint_id) : null;
 };
 
+const servicingLeadOf = (data: unknown) => {
+  const d = (data ?? {}) as ChatPushData;
+  return d.type === 'SERVICING_COMPLETED' ? positive(d.lead_id) : null;
+};
+
 const pushAvailable = () => Platform.OS !== 'web' && !IS_DEMO && Device.isDevice;
 
 if (Platform.OS !== 'web') {
@@ -110,6 +115,11 @@ export async function unregisterClientPush() {
 }
 
 function openFromPush(data: unknown) {
+  const servicingLead = servicingLeadOf(data);
+  if (servicingLead) {
+    router.push({ pathname: '/project/servicing/[leadId]', params: { leadId: String(servicingLead) } });
+    return;
+  }
   const complaint = complaintOf(data);
   if (complaint) {
     router.push({ pathname: '/home/complaints/[id]', params: { id: String(complaint) } });
@@ -151,6 +161,11 @@ export function useClientPush() {
       if (leadOf(data)) void queryClient.invalidateQueries({ queryKey: ['client-chat-threads'] });
       const complaint = complaintOf(data);
       if (complaint) refreshComplaints(queryClient, complaint);
+      const servicingLead = servicingLeadOf(data);
+      if (servicingLead) {
+        void queryClient.invalidateQueries({ queryKey: ['project-tracker', servicingLead] });
+        void queryClient.invalidateQueries({ queryKey: ['project-updates', servicingLead] });
+      }
     });
     return () => received.remove();
   }, [queryClient]);

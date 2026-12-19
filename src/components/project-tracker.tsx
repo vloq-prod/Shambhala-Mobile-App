@@ -148,7 +148,8 @@ export function ProjectTracker({
       | 'PRODUCTION'
       | 'INSTALLATION'
       | 'USABLE_HANDOVER'
-      | 'HANDOVER',
+      | 'HANDOVER'
+      | 'SERVICING',
   ) => void;
   onServicingLayout?: (y: number) => void;
   onHandoverLayout?: (y: number) => void;
@@ -262,14 +263,12 @@ export function ProjectTracker({
         if (!servicingStage) return null;
         const { palette } = useTheme();
         const services = data.servicing?.services ?? [];
-        const ordinal = (n: number) => {
-          const mod100 = n % 100;
-          if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
-          if (n % 10 === 1) return `${n}st`;
-          if (n % 10 === 2) return `${n}nd`;
-          if (n % 10 === 3) return `${n}rd`;
-          return `${n}th`;
-        };
+        const hasCompletedService = services.some((s) => s.status === 'completed');
+        const nextService = services.find(
+          (s) => s.status !== 'completed' && s.status !== 'rejected',
+        );
+        const allDone = Boolean(data.servicing?.completed) || !nextService;
+        const scheduledStr = nextService ? formatDay(nextService.scheduled_for) : null;
         return (
           <View
             onLayout={(e) => onServicingLayout?.(e.nativeEvent.layout.y)}
@@ -280,58 +279,47 @@ export function ProjectTracker({
                 stage={servicingStage}
                 current={servicingStage.key === current?.key}
                 last
+                onPress={hasCompletedService && onOpenStage ? () => onOpenStage('SERVICING') : undefined}
               />
-              {services.length > 0 ? (
+              {!allDone && nextService ? (
                 <View
-                  className="mt-2 gap-2 pt-3"
+                  className="mt-2 pt-3"
                   style={{ borderTopWidth: 1, borderTopColor: palette.border }}
                 >
-                  {services.map((svc) => {
-                    const isDone = svc.status === 'completed';
-                    const isRejected = svc.status === 'rejected';
-                    const dateStr = formatDay(
-                      isDone ? (svc.completed_at ?? svc.scheduled_for) : svc.scheduled_for,
-                    );
-                    return (
-                      <View
-                        key={svc.id}
-                        className="flex-row items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5"
-                        style={{ backgroundColor: palette.surfaceMuted }}
+                  <View
+                    className="flex-row items-center justify-between gap-3 rounded-2xl px-3.5 py-3"
+                    style={{
+                      backgroundColor: palette.surfaceMuted,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                    }}
+                  >
+                    <View className="flex-1">
+                      <Text
+                        className="font-sora-semibold text-[13px]"
+                        style={{ color: palette.text }}
                       >
-                        <View className="flex-1">
-                          <Text
-                            className="font-sora-semibold text-[13px]"
-                            style={{ color: palette.text }}
-                          >
-                            {`${ordinal(svc.service_no)} Service${svc.service_type === 'amc' ? ' (AMC)' : ''}`}
-                          </Text>
-                          <Text
-                            className="mt-0.5 font-madefor text-[12px]"
-                            style={{ color: isDone ? '#15803D' : palette.textMuted }}
-                          >
-                            {isDone
-                              ? `Completed${dateStr ? ` · ${dateStr}` : ''}`
-                              : isRejected
-                                ? `Skipped${dateStr ? ` · ${dateStr}` : ''}`
-                                : `Scheduled${dateStr ? ` · ${dateStr}` : ''}`}
-                          </Text>
-                        </View>
-                        <View
-                          className="rounded-full px-2.5 py-1"
-                          style={{
-                            backgroundColor: isDone ? '#DCFCE7' : '#F1EFEC',
-                          }}
-                        >
-                          <Text
-                            className="font-madefor-semibold text-[11px]"
-                            style={{ color: isDone ? '#15803D' : '#57534E' }}
-                          >
-                            {isDone ? 'Completed' : isRejected ? 'Skipped' : 'Pending'}
-                          </Text>
-                        </View>
-                      </View>
-                    );
-                  })}
+                        {`Next: ${formatServiceOrdinal(nextService.service_no)} Service${nextService.service_type === 'amc' ? ' (AMC)' : ''}`}
+                      </Text>
+                      <Text
+                        className="mt-0.5 font-madefor text-[12px]"
+                        style={{ color: palette.textMuted }}
+                      >
+                        {`Scheduled${scheduledStr ? ` · ${scheduledStr}` : ' · To be confirmed'}`}
+                      </Text>
+                    </View>
+                    <View
+                      className="rounded-full px-2.5 py-1"
+                      style={{ backgroundColor: palette.surface }}
+                    >
+                      <Text
+                        className="font-madefor-semibold text-[11px]"
+                        style={{ color: palette.textMuted }}
+                      >
+                        Upcoming
+                      </Text>
+                    </View>
+                  </View>
                 </View>
               ) : null}
             </Card>
@@ -1135,6 +1123,274 @@ export function HandoverDetailsView({
       emptyTitle="No handover documents yet"
       emptySubtitle="Your final site photos, warranty cards, and handover records will appear here once uploaded."
     />
+  );
+}
+
+const formatServiceOrdinal = (n: number) => {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  if (n % 10 === 1) return `${n}st`;
+  if (n % 10 === 2) return `${n}nd`;
+  if (n % 10 === 3) return `${n}rd`;
+  return `${n}th`;
+};
+
+export function ServicingDetailsView({
+  servicing,
+  project,
+}: {
+  servicing: ProjectTrackerData['servicing'];
+  project: ProjectTrackerData['project'];
+}) {
+  const { palette, isDark } = useTheme();
+  const [viewerImages, setViewerImages] = useState<{ uri: string; name?: string }[]>([]);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const services = servicing?.services ?? [];
+  const completedCount = services.filter((s) => s.status === 'completed').length;
+  const pendingCount = services.filter((s) => s.status !== 'completed' && s.status !== 'rejected').length;
+  const allDone = Boolean(servicing?.completed) || (services.length > 0 && pendingCount === 0);
+
+  return (
+    <View className="gap-5">
+      <View className="items-center px-2 pt-2">
+        <View
+          className="mb-3.5 h-14 w-14 items-center justify-center rounded-full"
+          style={{
+            backgroundColor: allDone
+              ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+              : isDark ? 'rgba(245,158,11,0.2)' : '#FEF3C7',
+          }}
+        >
+          <Icon
+            d={allDone ? trackerIcons.check : trackerIcons.clock}
+            color={allDone ? (isDark ? '#4ADE80' : '#255F3A') : (isDark ? '#FBBF24' : '#B45309')}
+            size={24}
+          />
+        </View>
+        <View
+          className="mb-2 rounded-full px-3 py-1"
+          style={{
+            backgroundColor: isDark ? 'rgba(226,88,39,0.16)' : '#FBEAE2',
+          }}
+        >
+          <Text
+            className="font-madefor-semibold text-[11px] uppercase tracking-[0.8px]"
+            style={{ color: colors.secondary }}
+          >
+            Servicing & AMC
+          </Text>
+        </View>
+        <Text
+          className="text-center font-sora-bold text-[22px] tracking-[-0.4px]"
+          style={{ color: palette.text }}
+        >
+          {allDone ? 'All services completed' : 'Servicing schedule'}
+        </Text>
+        <Text
+          className="mt-1.5 text-center font-madefor text-[14px] leading-5"
+          style={{ color: palette.textMuted }}
+        >
+          {project.name || project.lead_code
+            ? `${project.name || project.lead_code} · Scheduled maintenance and post-handover visits.`
+            : 'Scheduled maintenance and post-handover service visits.'}
+        </Text>
+      </View>
+
+      <View className="flex-row gap-3">
+        <Card className="flex-1 p-4">
+          <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+            Completed
+          </Text>
+          <Text className="mt-1 font-sora-semibold text-[22px]" style={{ color: palette.text }}>
+            {completedCount}
+            <Text className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
+              {` / ${services.length}`}
+            </Text>
+          </Text>
+        </Card>
+        <Card className="flex-1 p-4">
+          <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+            Upcoming
+          </Text>
+          <Text className="mt-1 font-sora-semibold text-[22px]" style={{ color: palette.text }}>
+            {pendingCount}
+          </Text>
+        </Card>
+      </View>
+
+      {services.length === 0 ? (
+        <Card className="items-center p-6">
+          <Text className="font-sora-semibold text-[16px]" style={{ color: palette.text }}>
+            No services scheduled yet
+          </Text>
+          <Text
+            className="mt-1.5 text-center font-madefor text-[13px] leading-5"
+            style={{ color: palette.textMuted }}
+          >
+            Your service visits and completion reports will appear here once scheduled.
+          </Text>
+        </Card>
+      ) : (
+        <View className="gap-3">
+          {services.map((svc) => {
+            const isDone = svc.status === 'completed';
+            const isRejected = svc.status === 'rejected';
+            const scheduledStr = formatDay(svc.scheduled_for);
+            const completedStr = svc.completed_at ? formatDay(svc.completed_at) : null;
+            const statusLabel = isDone ? 'Completed' : isRejected ? 'Skipped' : 'Pending';
+            const statusBg = isDone
+              ? isDark ? 'rgba(34,197,94,0.18)' : '#DCFCE7'
+              : isRejected
+                ? isDark ? 'rgba(239,68,68,0.18)' : '#FEE2E2'
+                : palette.surfaceMuted;
+            const statusFg = isDone
+              ? isDark ? '#4ADE80' : '#15803D'
+              : isRejected
+                ? isDark ? '#F87171' : '#B91C1C'
+                : palette.textMuted;
+
+            return (
+              <Card key={svc.id} className="p-[18px]">
+                <View className="flex-row items-center justify-between gap-3">
+                  <View className="flex-1">
+                    <Text className="font-sora-semibold text-[16px]" style={{ color: palette.text }}>
+                      {`${formatServiceOrdinal(svc.service_no)} Service`}
+                    </Text>
+                    <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+                      {svc.service_type === 'amc' ? 'AMC Maintenance Visit' : 'Standard Service Visit'}
+                    </Text>
+                  </View>
+                  <View className="rounded-full px-3 py-1" style={{ backgroundColor: statusBg }}>
+                    <Text className="font-madefor-semibold text-[11px]" style={{ color: statusFg }}>
+                      {statusLabel}
+                    </Text>
+                  </View>
+                </View>
+
+                <View
+                  className="mt-3.5 gap-2.5 pt-3.5"
+                  style={{ borderTopWidth: 1, borderTopColor: palette.border }}
+                >
+                  <View className="flex-row items-center justify-between">
+                    <Text className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
+                      Scheduled Date
+                    </Text>
+                    <Text className="font-madefor-semibold text-[13px]" style={{ color: palette.text }}>
+                      {scheduledStr ?? 'To be confirmed'}
+                    </Text>
+                  </View>
+                  {completedStr ? (
+                    <View className="flex-row items-center justify-between">
+                      <Text className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
+                        Completed On
+                      </Text>
+                      <Text
+                        className="font-madefor-semibold text-[13px]"
+                        style={{ color: isDark ? '#4ADE80' : '#15803D' }}
+                      >
+                        {completedStr}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+
+                {svc.completion_remark ? (
+                  <View
+                    className="mt-3.5 rounded-2xl px-3.5 py-3"
+                    style={{
+                      backgroundColor: palette.surfaceMuted,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                    }}
+                  >
+                    <Text
+                      className="font-madefor-semibold text-[11px] uppercase tracking-[0.6px]"
+                      style={{ color: palette.textMuted }}
+                    >
+                      Completion Remarks
+                    </Text>
+                    <Text
+                      className="mt-1 font-madefor text-[13px] leading-[19px]"
+                      style={{ color: palette.text }}
+                    >
+                      {svc.completion_remark}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {(() => {
+                  const docs = svc.documents?.length
+                    ? svc.documents
+                    : svc.document
+                      ? [svc.document]
+                      : [];
+                  if (docs.length === 0) return null;
+                  const images = docs.filter((d) => d.kind === 'image');
+                  const files = docs.filter((d) => d.kind !== 'image');
+                  return (
+                    <View className="mt-3.5 gap-2.5">
+                      <Text
+                        className="font-madefor-semibold text-[11px] uppercase tracking-[0.6px]"
+                        style={{ color: palette.textMuted }}
+                      >
+                        {docs.length === 1 ? 'Completion Document' : `Completion Documents (${docs.length})`}
+                      </Text>
+                      {images.length > 0 ? (
+                        <View className="flex-row flex-wrap gap-2">
+                          {images.map((img, idx) => (
+                            <Pressable
+                              key={img.id}
+                              accessibilityRole="imagebutton"
+                              accessibilityLabel={`View ${img.name}`}
+                              onPress={() => {
+                                setViewerImages(images.map((item) => ({ uri: item.url, name: item.name })));
+                                setViewerIndex(idx);
+                              }}
+                              className={
+                                images.length === 1
+                                  ? 'h-44 w-full overflow-hidden rounded-2xl active:opacity-85'
+                                  : 'h-[98px] w-[31.5%] overflow-hidden rounded-2xl active:opacity-85'
+                              }
+                              style={{
+                                backgroundColor: palette.surfaceMuted,
+                                borderWidth: 1,
+                                borderColor: palette.border,
+                              }}
+                            >
+                              <Image
+                                source={{ uri: img.url }}
+                                contentFit="cover"
+                                transition={150}
+                                style={{ width: '100%', height: '100%' }}
+                              />
+                            </Pressable>
+                          ))}
+                        </View>
+                      ) : null}
+                      {files.length > 0 ? (
+                        <View className="gap-2">
+                          {files.map((doc) => (
+                            <DocumentRow key={doc.id} document={doc} />
+                          ))}
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })()}
+              </Card>
+            );
+          })}
+        </View>
+      )}
+
+      <UniversalImageViewer
+        visible={viewerIndex !== null}
+        images={viewerImages}
+        initialIndex={viewerIndex ?? 0}
+        allowDownload={false}
+        onClose={() => setViewerIndex(null)}
+      />
+    </View>
   );
 }
 

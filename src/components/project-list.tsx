@@ -15,6 +15,7 @@ import {
   MilestoneRow,
   ProductionDetailsView,
   ProjectTracker,
+  ServicingDetailsView,
   UsableHandoverDetailsView,
   SiteReadinessDetailsBody,
   UpdateBody,
@@ -305,7 +306,9 @@ export function ProjectTrackerScreen({
                               ? '/project/usable-handover/[leadId]'
                               : stageKey === 'HANDOVER'
                                 ? '/project/handover/[leadId]'
-                                : '/project/client-approval/[leadId]';
+                                : stageKey === 'SERVICING'
+                                  ? '/project/servicing/[leadId]'
+                                  : '/project/client-approval/[leadId]';
               router.push({ pathname, params: { leadId: String(leadId) } });
             }}
           />
@@ -443,6 +446,23 @@ export function HandoverDetailsScreen({
       navTitle="Handover"
       onBack={onBack}
       renderBody={(data) => <HandoverDetailsView finalHandover={data.final_handover} />}
+    />
+  );
+}
+
+export function ServicingDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      navTitle="Servicing"
+      onBack={onBack}
+      renderBody={(data) => <ServicingDetailsView servicing={data.servicing} project={data.project} />}
     />
   );
 }

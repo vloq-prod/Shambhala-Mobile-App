@@ -93,7 +93,7 @@ export function PaymentsSummary({
             value={remainingPct === 0 ? 'Fully paid' : `${remainingPct}%`}
           />
         ) : null}
-        <Stat label="Payments" value={`${count} received`} />
+        <Stat label="Payments" value={`${count} paid`} />
       </View>
     </View>
   );
@@ -138,7 +138,7 @@ function ReceiptRow({
           {label}
         </Text>
         <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
-          {date ? `Received ${formatDay(date)}` : 'Payment received'}
+          {date ? `Paid ${formatDay(date)}` : 'Paid'}
         </Text>
       </View>
       {pct !== null ? (
