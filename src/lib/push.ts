@@ -20,6 +20,7 @@ const CHANNEL_ID = 'chat';
 type ChatPushData = {
   type?: string;
   lead_id?: number | string;
+  leadId?: number | string;
   complaint_id?: number | string;
 };
 
@@ -60,6 +61,16 @@ const servicingDueLeadOf = (data: unknown) => {
 const erdUpdatedLeadOf = (data: unknown) => {
   const d = (data ?? {}) as ChatPushData;
   return d.type === 'ERD_UPDATED' ? positive(d.lead_id) : null;
+};
+
+const usableHandoverConfirmLeadOf = (data: unknown) => {
+  const d = (data ?? {}) as ChatPushData;
+  return d.type === 'USABLE_HANDOVER_CONFIRM' ? positive(d.lead_id ?? d.leadId) : null;
+};
+
+const finalHandoverConfirmLeadOf = (data: unknown) => {
+  const d = (data ?? {}) as ChatPushData;
+  return d.type === 'FINAL_HANDOVER_CONFIRM' ? positive(d.lead_id ?? d.leadId) : null;
 };
 
 const pushAvailable = () => Platform.OS !== 'web' && !IS_DEMO && Device.isDevice;
@@ -146,6 +157,22 @@ function openFromPush(data: unknown) {
     });
     return;
   }
+  const usableLead = usableHandoverConfirmLeadOf(data);
+  if (usableLead) {
+    router.push({
+      pathname: '/project/usable-handover/[leadId]',
+      params: { leadId: String(usableLead) },
+    });
+    return;
+  }
+  const finalLead = finalHandoverConfirmLeadOf(data);
+  if (finalLead) {
+    router.push({
+      pathname: '/project/handover/[leadId]',
+      params: { leadId: String(finalLead) },
+    });
+    return;
+  }
   const complaint = complaintOf(data);
   if (complaint) {
     router.push({ pathname: '/home/complaints/[id]', params: { id: String(complaint) } });
@@ -187,8 +214,14 @@ export function useClientPush() {
       if (leadOf(data)) void queryClient.invalidateQueries({ queryKey: ['client-chat-threads'] });
       const complaint = complaintOf(data);
       if (complaint) refreshComplaints(queryClient, complaint);
-      const trackerLead = servicingLeadOf(data) ?? servicingDueLeadOf(data) ?? erdUpdatedLeadOf(data);
+      const trackerLead =
+        servicingLeadOf(data) ??
+        servicingDueLeadOf(data) ??
+        erdUpdatedLeadOf(data) ??
+        usableHandoverConfirmLeadOf(data) ??
+        finalHandoverConfirmLeadOf(data);
       if (trackerLead) {
+        void queryClient.invalidateQueries({ queryKey: ['client-project-tracker', trackerLead] });
         void queryClient.invalidateQueries({ queryKey: ['project-tracker', trackerLead] });
         void queryClient.invalidateQueries({ queryKey: ['project-updates', trackerLead] });
       }

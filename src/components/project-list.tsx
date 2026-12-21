@@ -9,6 +9,7 @@ import {
   ClientApprovalDetailsBody,
   ClientDocsDetailsBody,
   DispatchDetailsBody,
+  DispatchPlanningDetailsBody,
   FinalMeasurementDetailsBody,
   HandoverDetailsView,
   InstallationDetailsBody,
@@ -289,8 +290,10 @@ export function ProjectTrackerScreen({
                     ? '/project/final-measurement/[leadId]'
                     : stageKey === 'SITE_READINESS'
                       ? '/project/site-readiness/[leadId]'
-                      : stageKey === 'DISPATCH'
-                        ? '/project/dispatch/[leadId]'
+                      : stageKey === 'DISPATCH_PLANNING'
+                        ? '/project/dispatch-planning/[leadId]'
+                        : stageKey === 'DISPATCH'
+                          ? '/project/dispatch/[leadId]'
                         : stageKey === 'PRODUCTION'
                           ? '/project/production/[leadId]'
                           : stageKey === 'INSTALLATION'
@@ -437,6 +440,33 @@ export function HandoverDetailsScreen({
       renderBody={(data) => (
         <HandoverDetailsView leadId={leadId} finalHandover={data.final_handover} />
       )}
+    />
+  );
+}
+
+export function DispatchPlanningDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      navTitle="Dispatch planning"
+      onBack={onBack}
+      renderBody={(data) =>
+        data.dispatch_planning ? (
+          <DispatchPlanningDetailsBody
+            leadId={leadId}
+            planning={data.dispatch_planning}
+            project={data.project}
+          />
+        ) : (
+          <EmptyStageNotice text="Your dispatch planning details will appear here once updated by our team." />
+        )
+      }
     />
   );
 }

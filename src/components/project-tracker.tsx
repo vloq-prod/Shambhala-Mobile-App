@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { type PropsWithChildren, type ReactNode, useState } from 'react';
-import { Alert, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
@@ -26,6 +26,7 @@ import {
   type FinalHandoverSummary,
   type InstanceDesignSelections,
   type CurrentStage,
+  type DispatchPlanningSummary,
   type DispatchSummary,
   type FinalMeasurementSummary,
   type InstallationSummary,
@@ -39,6 +40,7 @@ import {
   type TrackerUpdate,
   useConfirmFinalHandover,
   useConfirmUsableHandover,
+  useSubmitDispatchPlanning,
   useSubmitHandoverFeedback,
   useSubmitServicingFeedback,
   useSubmitUsableHandoverFeedback,
@@ -148,6 +150,7 @@ export function ProjectTracker({
       | 'FINAL_MEASUREMENT'
       | 'CLIENT_APPROVAL'
       | 'SITE_READINESS'
+      | 'DISPATCH_PLANNING'
       | 'DISPATCH'
       | 'PRODUCTION'
       | 'INSTALLATION'
@@ -174,6 +177,7 @@ export function ProjectTracker({
       <PendingProjectActions
         data={data}
         onOpenDesignReview={onOpenStage ? () => onOpenStage('CLIENT_APPROVAL') : undefined}
+        onOpenDispatchPlanning={onOpenStage ? () => onOpenStage('DISPATCH_PLANNING') : undefined}
         onUsableHandoverLayout={onUsableHandoverLayout}
         onHandoverLayout={onHandoverLayout}
       />
@@ -184,8 +188,7 @@ export function ProjectTracker({
           .filter(
             (s) =>
               s.key !== 'SERVICING' &&
-              s.key !== 'READY_TO_DISPATCH' &&
-              s.key !== 'DISPATCH_PLANNING',
+              s.key !== 'READY_TO_DISPATCH',
           )
           .flatMap((s) =>
             s.key === 'PRODUCTION'
@@ -247,8 +250,10 @@ export function ProjectTracker({
                     ? () => onOpenStage('CLIENT_APPROVAL')
                     : stage.key === 'SITE_READINESS' && data.site_readiness && onOpenStage
                       ? () => onOpenStage('SITE_READINESS')
-                      : stage.key === 'DISPATCH' && data.dispatch && onOpenStage
-                        ? () => onOpenStage('DISPATCH')
+                      : stage.key === 'DISPATCH_PLANNING' && data.dispatch_planning && onOpenStage
+                        ? () => onOpenStage('DISPATCH_PLANNING')
+                        : stage.key === 'DISPATCH' && data.dispatch && onOpenStage
+                          ? () => onOpenStage('DISPATCH')
                         : stage.key === 'PRODUCTION' && onOpenStage
                           ? () => onOpenStage('PRODUCTION')
                           : stage.key === 'INSTALLATION' && data.installation && onOpenStage
@@ -415,19 +420,50 @@ function DesignApprovalActionCard({ onPress }: { onPress: () => void }) {
   );
 }
 
+function DispatchPlanningActionCard({ onPress }: { onPress: () => void }) {
+  const { palette } = useTheme();
+  return (
+    <Card className="mt-4 border border-secondary/25 p-[18px]">
+      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+        Action Needed · Dispatch Planning
+      </Text>
+      <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
+        Share delivery details
+      </Text>
+      <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
+        Please confirm your preferred dispatch date, lift availability, and on-site contact details.
+      </Text>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={onPress}
+        className="mt-3.5 items-center rounded-[12px] bg-secondary py-3"
+      >
+        <Text className="font-madefor-semibold text-[14px] text-white">
+          Fill dispatch form
+        </Text>
+      </TouchableOpacity>
+    </Card>
+  );
+}
+
 export function PendingProjectActions({
   data,
   onOpenDesignReview,
+  onOpenDispatchPlanning,
   onUsableHandoverLayout,
   onHandoverLayout,
 }: {
   data: ProjectTrackerData | undefined;
   onOpenDesignReview?: () => void;
+  onOpenDispatchPlanning?: () => void;
   onUsableHandoverLayout?: (y: number) => void;
   onHandoverLayout?: (y: number) => void;
 }) {
   if (!data) return null;
   const needsDesignReview = Boolean(data.client_docs?.review?.can_decide && onOpenDesignReview);
+  const needsDispatchPlanning = Boolean(
+    data.needs_dispatch_planning_details && onOpenDispatchPlanning,
+  );
   const needsUsableConfirm = Boolean(data.needs_usable_handover_confirmation);
   const needsUsableFeedback = Boolean(
     data.usable_handover && data.can_give_usable_handover_feedback && !data.usable_handover_feedback,
@@ -442,6 +478,7 @@ export function PendingProjectActions({
 
   if (
     !needsDesignReview &&
+    !needsDispatchPlanning &&
     !needsUsableConfirm &&
     !needsUsableFeedback &&
     !needsFinalConfirm &&
@@ -455,6 +492,10 @@ export function PendingProjectActions({
     <View>
       {needsDesignReview && onOpenDesignReview ? (
         <DesignApprovalActionCard onPress={onOpenDesignReview} />
+      ) : null}
+
+      {needsDispatchPlanning && onOpenDispatchPlanning ? (
+        <DispatchPlanningActionCard onPress={onOpenDispatchPlanning} />
       ) : null}
 
       {needsUsableConfirm ? (
@@ -498,7 +539,7 @@ function FinalHandoverConfirmSection({ leadId }: { leadId: number }) {
         Confirm Final Handover
       </Text>
       <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
-        Final handover has been completed. Please confirm below to share your handover feedback.
+        All final handover documents have been uploaded. Please confirm below so your project can be marked as complete.
       </Text>
       <TouchableOpacity
         activeOpacity={0.85}
@@ -1245,7 +1286,9 @@ export function HandoverDetailsView({
 }) {
   const { isDark } = useTheme();
   const headerSlot =
-    finalHandover?.completed && !finalHandover?.client_confirmed && leadId !== undefined ? (
+    (finalHandover?.docs_complete || finalHandover?.completed) &&
+    !finalHandover?.client_confirmed &&
+    leadId !== undefined ? (
       <FinalHandoverConfirmSection leadId={leadId} />
     ) : finalHandover?.client_confirmed ? (
       <View
@@ -2865,6 +2908,805 @@ function SelectionRow({
     );
   }
 
+export function DispatchPlanningDetailsBody({
+  leadId,
+  planning,
+  project,
+}: {
+  leadId?: number;
+  planning: DispatchPlanningSummary;
+  project: ProjectTrackerData['project'];
+}) {
+  const { palette, isDark } = useTheme();
+  const submitMutation = useSubmitDispatchPlanning(leadId);
+  const isFilled = Boolean(
+    planning.required_date_for_dispatch &&
+      planning.onsite_contact_person_name &&
+      planning.onsite_contact_person_number,
+  );
+  const [editing, setEditing] = useState(!isFilled);
+  const [selectedDate, setSelectedDate] = useState<string>(
+    planning.required_date_for_dispatch ? planning.required_date_for_dispatch.slice(0, 10) : '',
+  );
+  const [materialLift, setMaterialLift] = useState<boolean | null>(
+    planning.material_lift_availability,
+  );
+  const [materialLiftSize, setMaterialLiftSize] = useState(planning.material_lift_size ?? '');
+  const [vehicleApproachable, setVehicleApproachable] = useState<boolean | null>(
+    planning.vehicle_approachability_for_dispatch ?? null,
+  );
+  const [contactName, setContactName] = useState(planning.onsite_contact_person_name ?? '');
+  const [contactNumber, setContactNumber] = useState(planning.onsite_contact_person_number ?? '');
+  const [altContactName, setAltContactName] = useState(planning.alt_onsite_contact_person_name ?? '');
+  const [altContactNumber, setAltContactNumber] = useState(
+    planning.alt_onsite_contact_person_number ?? '',
+  );
+  const [remark, setRemark] = useState(planning.dispatch_planning_remark ?? '');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  const dateOptions = (() => {
+    const out: { iso: string; weekday: string; day: string; month: string }[] = [];
+    const base = new Date();
+    for (let i = 1; i <= 30; i++) {
+      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      out.push({
+        iso: `${yyyy}-${mm}-${dd}`,
+        weekday: format(d, 'EEE'),
+        day: format(d, 'd'),
+        month: format(d, 'MMM'),
+      });
+    }
+    return out;
+  })();
+
+  const requiredDay = formatDay(planning.required_date_for_dispatch);
+  const hasPrimaryContact = Boolean(
+    planning.onsite_contact_person_name || planning.onsite_contact_person_number,
+  );
+  const hasAltContact = Boolean(
+    planning.alt_onsite_contact_person_name || planning.alt_onsite_contact_person_number,
+  );
+
+  const handleSubmit = () => {
+    setFormError(null);
+    setSavedNotice(false);
+    if (!leadId) return;
+    if (!selectedDate) {
+      setFormError('Please select a preferred dispatch date.');
+      return;
+    }
+    const cleanName = contactName.trim();
+    if (!cleanName) {
+      setFormError('Primary contact person name is required.');
+      return;
+    }
+    const cleanPhone = contactNumber.replace(/\D/g, '');
+    if (cleanPhone.length !== 10) {
+      setFormError('Please enter a valid 10-digit primary contact number.');
+      return;
+    }
+    const cleanAltPhone = altContactNumber.replace(/\D/g, '');
+    if (cleanAltPhone && cleanAltPhone.length !== 10) {
+      setFormError('Alternate contact number must be 10 digits.');
+      return;
+    }
+    const cleanLiftSize = materialLiftSize.trim();
+    if (materialLift === true && !cleanLiftSize) {
+      setFormError('Please enter the material lift size.');
+      return;
+    }
+
+    submitMutation.mutate(
+      {
+        required_date_for_dispatch: selectedDate,
+        material_lift_availability: materialLift,
+        material_lift_size: materialLift === true ? cleanLiftSize : null,
+        vehicle_approachability_for_dispatch: vehicleApproachable,
+        onsite_contact_person_name: cleanName,
+        onsite_contact_person_number: cleanPhone,
+        alt_onsite_contact_person_name: altContactName.trim() || null,
+        alt_onsite_contact_person_number: cleanAltPhone || null,
+        dispatch_planning_remark: remark.trim() || null,
+      },
+      {
+        onSuccess: () => {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          setSavedNotice(true);
+          setEditing(false);
+        },
+        onError: (err) => {
+          const msg =
+            (err as { response?: { data?: { message?: string } }; message?: string })?.response
+              ?.data?.message ||
+            (err as Error)?.message ||
+            'Could not save details. Please try again.';
+          setFormError(msg);
+        },
+      },
+    );
+  };
+
+  return (
+    <View className="gap-5">
+      <View className="items-center px-2 pt-2">
+        <View
+          className="mb-4 h-14 w-14 items-center justify-center rounded-full"
+          style={{
+            backgroundColor: isFilled
+              ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+              : isDark ? 'rgba(245,158,11,0.2)' : '#FEF3C7',
+          }}
+        >
+          <Icon
+            d={isFilled ? trackerIcons.check : trackerIcons.clock}
+            color={isFilled ? (isDark ? '#6EE7B7' : '#3B6E4C') : (isDark ? '#FBBF24' : '#B45309')}
+            size={22}
+          />
+        </View>
+        <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[26px] tracking-[-0.7px]">
+          Dispatch planning
+          <Text className="text-secondary">.</Text>
+        </Text>
+        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: palette.textMuted }}>
+          {project.name} · {project.lead_code}
+        </Text>
+      </View>
+
+      {savedNotice ? (
+        <View
+          style={{
+            backgroundColor: isDark ? 'rgba(34,197,94,0.16)' : '#F0FDF4',
+            borderWidth: 1,
+            borderColor: isDark ? 'rgba(74,222,128,0.3)' : 'rgba(21,128,61,0.25)',
+          }}
+          className="rounded-[18px] px-4 py-3"
+        >
+          <Text
+            className="font-sora-semibold text-[13px]"
+            style={{ color: isDark ? '#4ADE80' : '#15803D' }}
+          >
+            Dispatch planning details saved successfully.
+          </Text>
+        </View>
+      ) : null}
+
+      {editing ? (
+        <Card className="gap-4 p-4">
+          <View>
+            <Text
+              className="mb-2 font-madefor-semibold text-[12px] uppercase tracking-[0.6px]"
+              style={{ color: palette.textMuted }}
+            >
+              Required dispatch date *
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8 }}
+            >
+              {dateOptions.map((opt) => {
+                const active = selectedDate === opt.iso;
+                return (
+                  <Pressable
+                    key={opt.iso}
+                    onPress={() => setSelectedDate(opt.iso)}
+                    className="h-[74px] w-[58px] items-center justify-center rounded-[18px] border-[1.5px]"
+                    style={{
+                      borderColor: active ? colors.secondary : palette.border,
+                      backgroundColor: active ? colors.secondary : palette.surfaceMuted,
+                    }}
+                  >
+                    <Text
+                      className="font-madefor text-[11px]"
+                      style={{ color: active ? 'rgba(255,255,255,0.85)' : palette.textMuted }}
+                    >
+                      {opt.weekday}
+                    </Text>
+                    <Text
+                      className="font-sora-semibold text-[16px]"
+                      style={{ color: active ? '#FFFFFF' : palette.text }}
+                    >
+                      {opt.day}
+                    </Text>
+                    <Text
+                      className="font-madefor text-[10px]"
+                      style={{ color: active ? 'rgba(255,255,255,0.85)' : palette.textMuted }}
+                    >
+                      {opt.month}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          <View>
+            <Text
+              className="mb-2 font-madefor-semibold text-[12px] uppercase tracking-[0.6px]"
+              style={{ color: palette.textMuted }}
+            >
+              Material lift available?
+            </Text>
+            <View className="flex-row gap-2.5">
+              {[
+                { label: 'Yes, available', value: true },
+                { label: 'No lift', value: false },
+              ].map((opt) => {
+                const active = materialLift === opt.value;
+                return (
+                  <Pressable
+                    key={opt.label}
+                    onPress={() => {
+                      setMaterialLift(opt.value);
+                      if (!opt.value) setMaterialLiftSize('');
+                    }}
+                    className="flex-1 items-center rounded-[14px] border-[1.5px] py-3"
+                    style={{
+                      borderColor: active ? colors.secondary : palette.border,
+                      backgroundColor: active
+                        ? isDark ? 'rgba(226,88,39,0.18)' : 'rgba(226,88,39,0.1)'
+                        : palette.surfaceMuted,
+                    }}
+                  >
+                    <Text
+                      className="font-madefor-semibold text-[13px]"
+                      style={{ color: active ? colors.secondary : palette.text }}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {materialLift === true ? (
+            <View>
+              <Text
+                className="mb-1.5 font-madefor-semibold text-[12px] uppercase tracking-[0.6px]"
+                style={{ color: palette.textMuted }}
+              >
+                Material lift size *
+              </Text>
+              <TextInput
+                value={materialLiftSize}
+                onChangeText={setMaterialLiftSize}
+                placeholder="e.g. 6 ft × 4 ft × 7 ft"
+                placeholderTextColor={palette.textMuted}
+                style={{
+                  color: palette.text,
+                  backgroundColor: palette.surfaceMuted,
+                  borderColor: palette.border,
+                  borderWidth: 1,
+                }}
+                className="rounded-[14px] px-3.5 py-3 font-madefor text-[14px]"
+              />
+            </View>
+          ) : null}
+
+          <View>
+            <Text
+              className="mb-2 font-madefor-semibold text-[12px] uppercase tracking-[0.6px]"
+              style={{ color: palette.textMuted }}
+            >
+              Vehicle approachability
+            </Text>
+            <View className="flex-row gap-2.5">
+              {[
+                { label: 'Yes', value: true },
+                { label: 'No', value: false },
+              ].map((opt) => {
+                const active = vehicleApproachable === opt.value;
+                return (
+                  <Pressable
+                    key={opt.label}
+                    onPress={() => setVehicleApproachable(opt.value)}
+                    className="flex-1 items-center rounded-[14px] border-[1.5px] py-3"
+                    style={{
+                      borderColor: active ? colors.secondary : palette.border,
+                      backgroundColor: active
+                        ? isDark ? 'rgba(226,88,39,0.18)' : 'rgba(226,88,39,0.1)'
+                        : palette.surfaceMuted,
+                    }}
+                  >
+                    <Text
+                      className="font-madefor-semibold text-[13px]"
+                      style={{ color: active ? colors.secondary : palette.text }}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          <View>
+            <Text
+              className="mb-1.5 font-madefor-semibold text-[12px] uppercase tracking-[0.6px]"
+              style={{ color: palette.textMuted }}
+            >
+              Primary contact person *
+            </Text>
+            <TextInput
+              value={contactName}
+              onChangeText={setContactName}
+              placeholder="Full name"
+              placeholderTextColor={palette.textMuted}
+              style={{
+                color: palette.text,
+                backgroundColor: palette.surfaceMuted,
+                borderColor: palette.border,
+                borderWidth: 1,
+              }}
+              className="rounded-[14px] px-3.5 py-3 font-madefor text-[14px]"
+            />
+          </View>
+
+          <View>
+            <Text
+              className="mb-1.5 font-madefor-semibold text-[12px] uppercase tracking-[0.6px]"
+              style={{ color: palette.textMuted }}
+            >
+              Primary contact number *
+            </Text>
+            <TextInput
+              value={contactNumber}
+              onChangeText={(t) => setContactNumber(t.replace(/\D/g, '').slice(0, 10))}
+              placeholder="10-digit mobile number"
+              placeholderTextColor={palette.textMuted}
+              keyboardType="phone-pad"
+              maxLength={10}
+              style={{
+                color: palette.text,
+                backgroundColor: palette.surfaceMuted,
+                borderColor: palette.border,
+                borderWidth: 1,
+              }}
+              className="rounded-[14px] px-3.5 py-3 font-madefor text-[14px]"
+            />
+          </View>
+
+          <View>
+            <Text
+              className="mb-1.5 font-madefor-semibold text-[12px] uppercase tracking-[0.6px]"
+              style={{ color: palette.textMuted }}
+            >
+              Alternate contact person (optional)
+            </Text>
+            <TextInput
+              value={altContactName}
+              onChangeText={setAltContactName}
+              placeholder="Full name"
+              placeholderTextColor={palette.textMuted}
+              style={{
+                color: palette.text,
+                backgroundColor: palette.surfaceMuted,
+                borderColor: palette.border,
+                borderWidth: 1,
+              }}
+              className="rounded-[14px] px-3.5 py-3 font-madefor text-[14px]"
+            />
+          </View>
+
+          <View>
+            <Text
+              className="mb-1.5 font-madefor-semibold text-[12px] uppercase tracking-[0.6px]"
+              style={{ color: palette.textMuted }}
+            >
+              Alternate contact number (optional)
+            </Text>
+            <TextInput
+              value={altContactNumber}
+              onChangeText={(t) => setAltContactNumber(t.replace(/\D/g, '').slice(0, 10))}
+              placeholder="10-digit mobile number"
+              placeholderTextColor={palette.textMuted}
+              keyboardType="phone-pad"
+              maxLength={10}
+              style={{
+                color: palette.text,
+                backgroundColor: palette.surfaceMuted,
+                borderColor: palette.border,
+                borderWidth: 1,
+              }}
+              className="rounded-[14px] px-3.5 py-3 font-madefor text-[14px]"
+            />
+          </View>
+
+          <View>
+            <Text
+              className="mb-1.5 font-madefor-semibold text-[12px] uppercase tracking-[0.6px]"
+              style={{ color: palette.textMuted }}
+            >
+              Delivery instructions / remarks (optional)
+            </Text>
+            <TextInput
+              value={remark}
+              onChangeText={setRemark}
+              placeholder="Building gate timing, parking info, etc."
+              placeholderTextColor={palette.textMuted}
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+              style={{
+                color: palette.text,
+                backgroundColor: palette.surfaceMuted,
+                borderColor: palette.border,
+                borderWidth: 1,
+                minHeight: 88,
+              }}
+              className="rounded-[14px] px-3.5 py-3 font-madefor text-[14px]"
+            />
+          </View>
+
+          {formError ? (
+            <Text className="font-madefor text-[13px] text-[#DC2626]">{formError}</Text>
+          ) : null}
+
+          <View className="flex-row gap-2.5 pt-1">
+            {isFilled ? (
+              <Pressable
+                onPress={() => {
+                  setFormError(null);
+                  setEditing(false);
+                }}
+                style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+                className="flex-1 items-center justify-center rounded-[14px] border py-3.5 active:opacity-75"
+              >
+                <Text style={{ color: palette.text }} className="font-sora-semibold text-[14px]">
+                  Cancel
+                </Text>
+              </Pressable>
+            ) : null}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              disabled={submitMutation.isPending}
+              onPress={handleSubmit}
+              className="flex-1 items-center justify-center rounded-[14px] bg-secondary py-3.5"
+            >
+              <Text className="font-sora-semibold text-[14px] text-white">
+                {submitMutation.isPending
+                  ? 'Saving...'
+                  : isFilled
+                    ? 'Update details'
+                    : 'Save details'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </Card>
+      ) : (
+        <>
+          <View className="overflow-hidden rounded-[24px] bg-primary p-5" style={cardShadow}>
+            <View className="flex-row items-center justify-between gap-3">
+              <View className="flex-row items-center gap-2 rounded-full bg-white/15 px-3 py-1">
+                <View
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: colors.secondary }}
+                />
+                <Text className="font-madefor-semibold text-[11px] uppercase tracking-[0.8px] text-white">
+                  Preferred Dispatch Date
+                </Text>
+              </View>
+              <View className="rounded-full bg-[#22C55E]/25 px-2.5 py-1">
+                <Text className="font-madefor-semibold text-[11px] text-[#86EFAC]">
+                  Saved
+                </Text>
+              </View>
+            </View>
+            <Text className="mt-3.5 font-sora-semibold text-[24px] leading-[30px] text-white">
+              {requiredDay ?? 'To be confirmed'}
+            </Text>
+            <Text className="mt-1 font-madefor text-[13px] text-white/70">
+              Our dispatch team will coordinate with your on-site contact to confirm the final delivery slot.
+            </Text>
+          </View>
+
+          <View>
+            <SectionHeading>Site access & logistics</SectionHeading>
+            <Card className="overflow-hidden">
+              <View
+                className="flex-row items-center justify-between gap-3 px-4 py-4"
+                style={{ borderBottomWidth: 1, borderBottomColor: palette.border }}
+              >
+                <View className="flex-row flex-1 items-center gap-3">
+                  <View
+                    className="h-10 w-10 items-center justify-center rounded-full"
+                    style={{
+                      backgroundColor:
+                        planning.material_lift_availability === true
+                          ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+                          : planning.material_lift_availability === false
+                            ? isDark ? 'rgba(239,68,68,0.2)' : '#FEE2E2'
+                            : palette.surfaceMuted,
+                    }}
+                  >
+                    <Icon
+                      d={trackerIcons.box}
+                      color={
+                        planning.material_lift_availability === true
+                          ? isDark ? '#6EE7B7' : '#3B6E4C'
+                          : planning.material_lift_availability === false
+                            ? isDark ? '#F87171' : '#B91C1C'
+                            : palette.textMuted
+                      }
+                      size={18}
+                    />
+                  </View>
+                  <View className="flex-1">
+                    <Text style={{ color: palette.text }} className="font-sora-semibold text-[14px]">
+                      Material lift
+                    </Text>
+                    <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+                      {planning.material_lift_availability === true && planning.material_lift_size
+                        ? `Size: ${planning.material_lift_size}`
+                        : planning.material_lift_availability === false
+                          ? 'No lift available at site'
+                          : 'Lift availability not specified'}
+                    </Text>
+                  </View>
+                </View>
+                <View
+                  className="rounded-full px-3 py-1"
+                  style={{
+                    backgroundColor:
+                      planning.material_lift_availability === true
+                        ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+                        : planning.material_lift_availability === false
+                          ? isDark ? 'rgba(239,68,68,0.2)' : '#FEE2E2'
+                          : palette.surfaceMuted,
+                  }}
+                >
+                  <Text
+                    className="font-madefor-semibold text-[11px]"
+                    style={{
+                      color:
+                        planning.material_lift_availability === true
+                          ? isDark ? '#6EE7B7' : '#3B6E4C'
+                          : planning.material_lift_availability === false
+                            ? isDark ? '#F87171' : '#B91C1C'
+                            : palette.textMuted,
+                    }}
+                  >
+                    {planning.material_lift_availability === true
+                      ? 'Available'
+                      : planning.material_lift_availability === false
+                        ? 'Not available'
+                        : 'Pending'}
+                  </Text>
+                </View>
+              </View>
+
+              <View className="flex-row items-center justify-between gap-3 px-4 py-4">
+                <View className="flex-row flex-1 items-center gap-3">
+                  <View
+                    className="h-10 w-10 items-center justify-center rounded-full"
+                    style={{
+                      backgroundColor:
+                        planning.vehicle_approachability_for_dispatch === true
+                          ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+                          : planning.vehicle_approachability_for_dispatch === false
+                            ? isDark ? 'rgba(239,68,68,0.2)' : '#FEE2E2'
+                            : palette.surfaceMuted,
+                    }}
+                  >
+                    <Icon
+                      d={
+                        planning.vehicle_approachability_for_dispatch === true
+                          ? trackerIcons.check
+                          : trackerIcons.clock
+                      }
+                      color={
+                        planning.vehicle_approachability_for_dispatch === true
+                          ? isDark ? '#6EE7B7' : '#3B6E4C'
+                          : planning.vehicle_approachability_for_dispatch === false
+                            ? isDark ? '#F87171' : '#B91C1C'
+                            : palette.textMuted
+                      }
+                      size={18}
+                    />
+                  </View>
+                  <View className="flex-1">
+                    <Text style={{ color: palette.text }} className="font-sora-semibold text-[14px]">
+                      Vehicle approachability
+                    </Text>
+                    <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+                      {planning.vehicle_approachability_for_dispatch === true
+                        ? 'Delivery vehicle can reach site'
+                        : planning.vehicle_approachability_for_dispatch === false
+                          ? 'Limited vehicle access near site'
+                          : 'Access details not specified'}
+                    </Text>
+                  </View>
+                </View>
+                <View
+                  className="rounded-full px-3 py-1"
+                  style={{
+                    backgroundColor:
+                      planning.vehicle_approachability_for_dispatch === true
+                        ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+                        : planning.vehicle_approachability_for_dispatch === false
+                          ? isDark ? 'rgba(239,68,68,0.2)' : '#FEE2E2'
+                          : palette.surfaceMuted,
+                  }}
+                >
+                  <Text
+                    className="font-madefor-semibold text-[11px]"
+                    style={{
+                      color:
+                        planning.vehicle_approachability_for_dispatch === true
+                          ? isDark ? '#6EE7B7' : '#3B6E4C'
+                          : planning.vehicle_approachability_for_dispatch === false
+                            ? isDark ? '#F87171' : '#B91C1C'
+                            : palette.textMuted,
+                    }}
+                  >
+                    {planning.vehicle_approachability_for_dispatch === true
+                      ? 'Yes'
+                      : planning.vehicle_approachability_for_dispatch === false
+                        ? 'No'
+                        : 'Pending'}
+                  </Text>
+                </View>
+              </View>
+            </Card>
+          </View>
+
+          {hasPrimaryContact || hasAltContact ? (
+            <View>
+              <SectionHeading>On-site contacts</SectionHeading>
+              <Card className="overflow-hidden">
+                {[
+                  hasPrimaryContact
+                    ? {
+                        label: 'Primary',
+                        name: planning.onsite_contact_person_name ?? '—',
+                        phone: planning.onsite_contact_person_number,
+                      }
+                    : null,
+                  hasAltContact
+                    ? {
+                        label: 'Alternate',
+                        name: planning.alt_onsite_contact_person_name ?? '—',
+                        phone: planning.alt_onsite_contact_person_number,
+                      }
+                    : null,
+                ]
+                  .filter((c): c is NonNullable<typeof c> => Boolean(c))
+                  .map((contact, idx, arr) => {
+                    const initials = contact.name
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((p) => p[0]?.toUpperCase() ?? '')
+                      .join('') || 'C';
+                    return (
+                      <View
+                        key={contact.label}
+                        className="flex-row items-center gap-3 px-4 py-3.5"
+                        style={
+                          idx < arr.length - 1
+                            ? { borderBottomWidth: 1, borderBottomColor: palette.border }
+                            : undefined
+                        }
+                      >
+                        <View
+                          className="h-11 w-11 items-center justify-center rounded-full"
+                          style={{
+                            backgroundColor:
+                              idx === 0
+                                ? isDark ? 'rgba(226,88,39,0.2)' : 'rgba(226,88,39,0.12)'
+                                : palette.surfaceMuted,
+                          }}
+                        >
+                          <Text
+                            className="font-sora-semibold text-[14px]"
+                            style={{ color: idx === 0 ? colors.secondary : palette.textMuted }}
+                          >
+                            {initials}
+                          </Text>
+                        </View>
+                        <View className="flex-1">
+                          <View className="flex-row items-center gap-2">
+                            <Text
+                              style={{ color: palette.text }}
+                              className="font-sora-semibold text-[15px]"
+                              numberOfLines={1}
+                            >
+                              {contact.name}
+                            </Text>
+                            <View
+                              className="rounded-full px-2 py-0.5"
+                              style={{ backgroundColor: palette.surfaceMuted }}
+                            >
+                              <Text
+                                className="font-madefor-medium text-[10px] uppercase tracking-[0.4px]"
+                                style={{ color: palette.textMuted }}
+                              >
+                                {contact.label}
+                              </Text>
+                            </View>
+                          </View>
+                          {contact.phone ? (
+                            <Text
+                              className="mt-0.5 font-madefor text-[13px]"
+                              style={{ color: palette.textMuted }}
+                            >
+                              {contact.phone}
+                            </Text>
+                          ) : null}
+                        </View>
+                        {contact.phone ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Call ${contact.name}`}
+                            onPress={() => {
+                              void Linking.openURL(`tel:${contact.phone}`);
+                            }}
+                            className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+                            style={{
+                              backgroundColor: isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8',
+                            }}
+                          >
+                            <Icon
+                              d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"
+                              color={isDark ? '#6EE7B7' : '#255F3A'}
+                              size={17}
+                            />
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+              </Card>
+            </View>
+          ) : null}
+
+          {planning.dispatch_planning_remark ? (
+            <View>
+              <SectionHeading>Delivery instructions</SectionHeading>
+              <Card className="overflow-hidden">
+                <View
+                  className="p-4"
+                  style={{ borderLeftWidth: 3, borderLeftColor: colors.secondary }}
+                >
+                  <Text
+                    className="font-madefor text-[14px] leading-[21px]"
+                    style={{ color: palette.text }}
+                  >
+                    {planning.dispatch_planning_remark}
+                  </Text>
+                </View>
+              </Card>
+            </View>
+          ) : null}
+
+          <Pressable
+            onPress={() => {
+              setSavedNotice(false);
+              setEditing(true);
+            }}
+            style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+            className="flex-row items-center justify-center gap-2 rounded-full border py-3.5 active:opacity-75"
+          >
+            <Icon
+              d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"
+              color={palette.text}
+              size={15}
+            />
+            <Text style={{ color: palette.text }} className="font-sora-semibold text-[14px]">
+              Edit details
+            </Text>
+          </Pressable>
+        </>
+      )}
+    </View>
+  );
+}
+
 export function DispatchDetailsBody({
   dispatch,
   project,
@@ -3702,69 +4544,59 @@ export function InstallationDetailsBody({
 }
 
 function DayMediaGallery({ documents }: { documents: TrackerDocument[] }) {
-  const [photoIndex, setPhotoIndex] = useState<number | null>(null);
-  const [activeVideo, setActiveVideo] = useState<TrackerDocument | null>(null);
+  const { palette } = useTheme();
+  const [mediaIndex, setMediaIndex] = useState<number | null>(null);
 
   const media = documents.filter((d) => d.kind === 'image' || d.kind === 'video');
-  const photos = media.filter((d) => d.kind === 'image');
   const otherDocs = documents.filter((d) => d.kind !== 'image' && d.kind !== 'video');
-
-  const rows: TrackerDocument[][] = [];
-  for (let i = 0; i < media.length; i += 4) {
-    rows.push(media.slice(i, i + 4));
-  }
 
   return (
     <View className="mt-3 gap-2.5">
-      {rows.length > 0 ? (
-        <View className="gap-2">
-          {rows.map((row, rowIdx) => (
-            <View key={rowIdx} className="flex-row gap-2">
-              {row.map((item) => {
-                const isVideo = item.kind === 'video';
-                return (
-                  <Pressable
-                    key={item.id}
-                    accessibilityRole="imagebutton"
-                    accessibilityLabel={`${isVideo ? 'Play video' : 'Open photo'} ${item.name}`}
-                    onPress={() => {
-                      if (isVideo) {
-                        setActiveVideo(item);
-                      } else {
-                        const idx = photos.findIndex((p) => p.id === item.id);
-                        setPhotoIndex(idx >= 0 ? idx : 0);
-                      }
-                    }}
-                    className="flex-1 items-center justify-center overflow-hidden rounded-xl border border-primary/10 active:opacity-80"
-                    style={{ aspectRatio: 1, backgroundColor: isVideo ? '#1E1815' : '#EDE6E1' }}
-                  >
-                    {isVideo ? (
-                      <>
-                        <View className="h-8 w-8 items-center justify-center rounded-full bg-white/95 pl-0.5">
-                          <Icon d={trackerIcons.play} color={colors.primary} size={14} />
-                        </View>
-                        <View className="absolute bottom-1 left-1 rounded bg-black/70 px-1 py-0.5">
-          
-                        </View>
-                      </>
-                    ) : (
-                      <Image
-                        source={{ uri: item.url }}
-                        contentFit="cover"
-                        transition={150}
-                        accessible={false}
-                        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-                      />
-                    )}
-                  </Pressable>
-                );
-              })}
-              {Array.from({ length: 4 - row.length }).map((_, emptyIdx) => (
-                <View key={`empty-${emptyIdx}`} className="flex-1" />
-              ))}
-            </View>
-          ))}
-        </View>
+      {media.length > 0 ? (
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 10 }}
+        >
+          {media.map((item, idx) => {
+            const isVideo = item.kind === 'video';
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`${isVideo ? 'Play video' : 'Open photo'} ${item.name}`}
+                onPress={() => setMediaIndex(idx)}
+                className="h-[116px] w-[116px] items-center justify-center overflow-hidden rounded-2xl border active:opacity-80"
+                style={{
+                  borderColor: palette.border,
+                  backgroundColor: isVideo ? '#1E1815' : palette.surfaceMuted,
+                }}
+              >
+                {isVideo ? (
+                  <>
+                    <View className="h-9 w-9 items-center justify-center rounded-full bg-white/95 pl-0.5">
+                      <Icon d={trackerIcons.play} color={colors.primary} size={15} />
+                    </View>
+                    <View className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5">
+                      <Text className="font-madefor-semibold text-[9px] uppercase tracking-[0.5px] text-white">
+                        Video
+                      </Text>
+                    </View>
+                  </>
+                ) : (
+                  <Image
+                    source={{ uri: item.url }}
+                    contentFit="cover"
+                    transition={150}
+                    accessible={false}
+                    style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+                  />
+                )}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       ) : null}
 
       {otherDocs.length > 0 ? (
@@ -3776,20 +4608,14 @@ function DayMediaGallery({ documents }: { documents: TrackerDocument[] }) {
       ) : null}
 
       <UniversalImageViewer
-        visible={photoIndex !== null}
-        images={photos.map((p) => ({ uri: p.url, name: p.name }))}
-        initialIndex={photoIndex ?? 0}
-        onClose={() => setPhotoIndex(null)}
-      />
-      <UniversalDocumentViewer
-        visible={activeVideo !== null}
-        file={
-          activeVideo
-            ? { name: activeVideo.name, url: activeVideo.url, mimeType: 'video/mp4' }
-            : null
-        }
-        allowDownload={false}
-        onClose={() => setActiveVideo(null)}
+        visible={mediaIndex !== null}
+        images={media.map((m) => ({
+          uri: m.url,
+          name: m.name,
+          kind: m.kind === 'video' ? 'video' : 'image',
+        }))}
+        initialIndex={mediaIndex ?? 0}
+        onClose={() => setMediaIndex(null)}
       />
     </View>
   );

@@ -217,6 +217,7 @@ export default function HomeScreen() {
               <Icon d={dashIcons.bell} color={palette.primary} size={22} />
               {tracker.data?.needs_usable_handover_confirmation ||
               tracker.data?.needs_final_handover_confirmation ||
+              tracker.data?.needs_dispatch_planning_details ||
               tracker.data?.current?.key === 'CLIENT_APPROVAL' ||
               tracker.data?.current?.key === 'SITE_READINESS' ||
               (tracker.data?.stages?.find((s) => s.key === 'PRODUCTION')?.status === 'COMPLETED' &&
@@ -248,6 +249,15 @@ export default function HomeScreen() {
                     ? () =>
                         router.push({
                           pathname: '/project/client-approval/[leadId]',
+                          params: { leadId: String(activeId) },
+                        })
+                    : undefined
+                }
+                onOpenDispatchPlanning={
+                  activeId !== undefined
+                    ? () =>
+                        router.push({
+                          pathname: '/project/dispatch-planning/[leadId]',
                           params: { leadId: String(activeId) },
                         })
                     : undefined

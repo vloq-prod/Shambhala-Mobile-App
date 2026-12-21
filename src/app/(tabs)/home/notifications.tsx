@@ -11,6 +11,7 @@ import { useComplaints } from '@/lib/complaints';
 import { useProjectDashboard } from '@/lib/dashboard-api';
 import {
   useClientProjects,
+  useConfirmFinalHandover,
   useConfirmUsableHandover,
   useProjectTracker,
 } from '@/lib/projects-api';
@@ -59,6 +60,7 @@ export default function NotificationsScreen() {
   const activeId = projects.data?.[0]?.id;
   const tracker = useProjectTracker(activeId);
   const confirmUsableMutation = useConfirmUsableHandover(activeId);
+  const confirmFinalMutation = useConfirmFinalHandover(activeId);
   const dashboard = useProjectDashboard(activeId);
   const { complaints } = useComplaints();
   const chatUnread = useChatUnreadTotal();
@@ -67,6 +69,7 @@ export default function NotificationsScreen() {
   const [dismissedUsableHandover, setDismissedUsableHandover] = useState(false);
 
   const showUsableHandoverConfirm = Boolean(tracker.data?.needs_usable_handover_confirmation);
+  const showFinalHandoverConfirm = Boolean(tracker.data?.needs_final_handover_confirmation);
   const showPaymentReminder = tracker.data?.current?.key === 'CLIENT_APPROVAL';
   const showSiteReadinessPaymentReminder =
     tracker.data?.current?.key === 'SITE_READINESS' ||
@@ -90,6 +93,7 @@ export default function NotificationsScreen() {
 
   const hasToday =
     showUsableHandoverConfirm ||
+    showFinalHandoverConfirm ||
     showPaymentReminder ||
     showSiteReadinessPaymentReminder ||
     showServicing ||
@@ -193,6 +197,57 @@ export default function NotificationsScreen() {
                 ) : null}
 
                 {showUsableHandoverConfirm &&
+                (showFinalHandoverConfirm ||
+                  showPaymentReminder ||
+                  showSiteReadinessPaymentReminder ||
+                  showUsableHandover ||
+                  showHandover ||
+                  showServicing ||
+                  chatUnread > 0) ? (
+                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
+                ) : null}
+
+                {showFinalHandoverConfirm && activeId !== undefined ? (
+                  <View className="p-4">
+                    <View className="flex-row items-start gap-3">
+                      <CircleIcon
+                        d={CHECK_PATH}
+                        bg="rgba(226, 88, 39, 0.12)"
+                        stroke={colors.secondary}
+                      />
+                      <View className="flex-1">
+                        <Pressable
+                          onPress={() =>
+                            router.navigate({
+                              pathname: '/project/handover/[leadId]',
+                              params: { leadId: String(activeId) },
+                            })
+                          }
+                        >
+                          <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                            Confirm Final Handover
+                          </Text>
+                          <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                            Final handover is complete. Please confirm to share your handover feedback.
+                          </Text>
+                        </Pressable>
+                        <View className="mt-3 flex-row gap-2.5">
+                          <Pressable
+                            disabled={confirmFinalMutation.isPending}
+                            onPress={() => confirmFinalMutation.mutate()}
+                            className="rounded-[12px] bg-secondary px-5 py-2.5 active:opacity-85"
+                          >
+                            <Text className="font-madefor-semibold text-[13px] text-white">
+                              {confirmFinalMutation.isPending ? 'Confirming...' : 'Confirm'}
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                ) : null}
+
+                {showFinalHandoverConfirm &&
                 (showPaymentReminder ||
                   showSiteReadinessPaymentReminder ||
                   showUsableHandover ||
