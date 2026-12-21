@@ -405,6 +405,7 @@ export interface ServicingFeedback {
 
 export interface ProductionSummary {
   no_of_boxes: number | null;
+  erd_date?: string | null;
   woodwork_remark: string | null;
   hardware_remark: string | null;
   woodwork_files: TrackerDocument[];

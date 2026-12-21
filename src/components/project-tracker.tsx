@@ -1714,23 +1714,64 @@ export function ProductionDetailsView({
   production: ProductionSummary | null | undefined;
 }) {
   const { palette } = useTheme();
+  const erdFormatted = formatDay(production?.erd_date);
   const boxesCard = (
-    <Card className="mt-4 flex-row items-center justify-between p-[18px]">
-      <View>
-        <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
-          Total Boxes
+    <View className="mt-4 flex-row gap-3">
+      <Card className="flex-1 p-4">
+        <View className="flex-row items-center justify-between gap-2">
+          <Text
+            className="font-madefor-medium text-[11px] uppercase tracking-[0.6px]"
+            style={{ color: palette.textMuted }}
+          >
+            Total Boxes
+          </Text>
+          <View
+            className="h-8 w-8 items-center justify-center rounded-full"
+            style={{ backgroundColor: 'rgba(226,88,39,0.12)' }}
+          >
+            <Icon d={trackerIcons.box} color={colors.secondary} size={16} />
+          </View>
+        </View>
+        <Text
+          style={{ color: palette.text }}
+          className="mt-2.5 font-sora-semibold text-[20px]"
+          numberOfLines={1}
+        >
+          {production?.no_of_boxes != null ? String(production.no_of_boxes) : 'Not set'}
         </Text>
-        <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[22px]">
-          {production?.no_of_boxes ?? 'Not set'}
+        <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+          {production?.no_of_boxes != null ? 'Packed units' : 'Pending count'}
         </Text>
-      </View>
-      <View
-        className="h-11 w-11 items-center justify-center rounded-full"
-        style={{ backgroundColor: 'rgba(226,88,39,0.12)' }}
-      >
-        <Icon d={trackerIcons.box} color={colors.secondary} size={20} />
-      </View>
-    </Card>
+      </Card>
+
+      <Card className="flex-1 p-4">
+        <View className="flex-row items-center justify-between gap-2">
+          <Text
+            className="font-madefor-medium text-[11px] uppercase tracking-[0.6px]"
+            style={{ color: palette.textMuted }}
+          >
+            Est. Ready Date
+          </Text>
+          <View
+            className="h-8 w-8 items-center justify-center rounded-full"
+            style={{ backgroundColor: 'rgba(59,130,246,0.14)' }}
+          >
+            <Icon d={trackerIcons.clock} color="#3B82F6" size={16} />
+          </View>
+        </View>
+        <Text
+          style={{ color: palette.text }}
+          className="mt-2.5 font-sora-semibold text-[18px]"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {erdFormatted ?? 'TBA'}
+        </Text>
+        <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+          {erdFormatted ? 'Production ERD' : 'To be confirmed'}
+        </Text>
+      </Card>
+    </View>
   );
 
   return (
@@ -1932,8 +1973,6 @@ function CurrentStageCard({ stage }: { stage: CurrentStage }) {
         <StageDates stage={stage} />
       </View>
 
-      <ItemStatuses stage={stage} />
-
       {stage.remark ? (
         <View className="mt-4 rounded-2xl p-3.5" style={{ backgroundColor: palette.surfaceMuted }}>
           <View className="flex-row items-center justify-between">
@@ -1957,7 +1996,8 @@ function CurrentStageCard({ stage }: { stage: CurrentStage }) {
 
 /** Original and latest approved dates; the original is struck through once revised. */
 function StageDates({ stage }: { stage: TrackerStage }) {
-  if (!stage.original_expected_date) {
+  const displayDate = stage.latest_expected_date ?? stage.original_expected_date;
+  if (!displayDate) {
     return (
       <Detail label="Expected completion">
         <DetailText>Date to be confirmed</DetailText>
@@ -1967,7 +2007,7 @@ function StageDates({ stage }: { stage: TrackerStage }) {
   if (!stage.revised) {
     return (
       <Detail label="Expected completion">
-        <DetailText>{formatDay(stage.original_expected_date)!}</DetailText>
+        <DetailText>{formatDay(displayDate)!}</DetailText>
       </Detail>
     );
   }
