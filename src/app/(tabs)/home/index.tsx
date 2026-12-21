@@ -218,7 +218,7 @@ export default function HomeScreen() {
               {tracker.data?.needs_usable_handover_confirmation ||
               tracker.data?.needs_final_handover_confirmation ||
               tracker.data?.needs_dispatch_planning_details ||
-              tracker.data?.current?.key === 'CLIENT_APPROVAL' ||
+              tracker.data?.is_so_value_received ||
               tracker.data?.current?.key === 'SITE_READINESS' ||
               (tracker.data?.stages?.find((s) => s.key === 'PRODUCTION')?.status === 'COMPLETED' &&
                 tracker.data?.stages?.find((s) => s.key === 'SITE_READINESS')?.status !==

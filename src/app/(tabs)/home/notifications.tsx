@@ -70,7 +70,7 @@ export default function NotificationsScreen() {
 
   const showUsableHandoverConfirm = Boolean(tracker.data?.needs_usable_handover_confirmation);
   const showFinalHandoverConfirm = Boolean(tracker.data?.needs_final_handover_confirmation);
-  const showPaymentReminder = tracker.data?.current?.key === 'CLIENT_APPROVAL';
+  const showPaymentReminder = Boolean(tracker.data?.is_so_value_received);
   const showSiteReadinessPaymentReminder =
     tracker.data?.current?.key === 'SITE_READINESS' ||
     (tracker.data?.stages?.find((s) => s.key === 'PRODUCTION')?.status === 'COMPLETED' &&
@@ -257,8 +257,16 @@ export default function NotificationsScreen() {
                   <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
                 ) : null}
 
-                {showSiteReadinessPaymentReminder ? (
-                  <View className="flex-row items-center gap-3 p-4">
+                {showSiteReadinessPaymentReminder && activeId !== undefined ? (
+                  <Pressable
+                    onPress={() =>
+                      router.navigate({
+                        pathname: '/project/site-readiness/[leadId]',
+                        params: { leadId: String(activeId) },
+                      })
+                    }
+                    className="flex-row items-center gap-3 p-4 active:opacity-80"
+                  >
                     <CircleIcon
                       d={CARD_PATH}
                       bg="rgba(226, 88, 39, 0.12)"
@@ -269,10 +277,10 @@ export default function NotificationsScreen() {
                         Payment Reminder · 30% Site Readiness
                       </Text>
                       <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
-                        Your project is ready for Site Readiness. Please complete your 30% payment.
+                        Your project is ready for Site Readiness. Tap to open.
                       </Text>
                     </View>
-                  </View>
+                  </Pressable>
                 ) : null}
 
                 {showSiteReadinessPaymentReminder &&
