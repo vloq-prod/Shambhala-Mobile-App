@@ -318,6 +318,9 @@ export interface ProjectTrackerData {
   can_give_servicing_feedback?: boolean;
   handover_feedback?: HandoverFeedback | null;
   can_give_handover_feedback?: boolean;
+  ready_to_dispatch?: {
+    files: TrackerDocument[];
+  } | null;
   usable_handover?: {
     completed?: boolean;
     completed_at: string | null;
@@ -329,6 +332,7 @@ export interface ProjectTrackerData {
   final_handover?: FinalHandoverSummary | null;
   servicing?: ServicingSummary | null;
   needs_usable_handover_confirmation?: boolean;
+  is_so_value_received?: boolean;
   usable_handover_feedback?: UsableHandoverFeedback | null;
   can_give_usable_handover_feedback?: boolean;
 }

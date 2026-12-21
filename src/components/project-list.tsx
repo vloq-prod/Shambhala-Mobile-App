@@ -15,6 +15,7 @@ import {
   MilestoneRow,
   ProductionDetailsView,
   ProjectTracker,
+  ReadyToDispatchDetailsView,
   UsableHandoverDetailsView,
   SiteReadinessDetailsBody,
   UpdateBody,
@@ -298,6 +299,8 @@ export function ProjectTrackerScreen({
                         ? '/project/dispatch/[leadId]'
                         : stageKey === 'PRODUCTION'
                           ? '/project/production/[leadId]'
+                          : stageKey === 'READY_TO_DISPATCH'
+                            ? '/project/ready-to-dispatch/[leadId]'
                           : stageKey === 'INSTALLATION'
                             ? '/project/installation/[leadId]'
                             : stageKey === 'USABLE_HANDOVER'
@@ -407,6 +410,25 @@ function StageDetailShell({
 }
 
 /** Dedicated Booking confirmation details screen. */
+export function ReadyToDispatchDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      navTitle="RTD Sites"
+      onBack={onBack}
+      renderBody={(data) => (
+        <ReadyToDispatchDetailsView readyToDispatch={data.ready_to_dispatch} />
+      )}
+    />
+  );
+}
+
 export function UsableHandoverDetailsScreen({
   leadId,
   onBack,

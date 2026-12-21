@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useState, type PropsWithChildren } from 'react';
-import { Alert, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Modal, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { UniversalDocumentViewer } from '@/components/file-viewer/UniversalDocumentViewer';
@@ -145,6 +145,7 @@ export function ProjectTracker({
       | 'SITE_READINESS'
       | 'DISPATCH'
       | 'PRODUCTION'
+      | 'READY_TO_DISPATCH'
       | 'INSTALLATION'
       | 'USABLE_HANDOVER'
       | 'HANDOVER',
@@ -171,7 +172,6 @@ export function ProjectTracker({
           .filter(
             (s) =>
               s.key !== 'SERVICING' &&
-              s.key !== 'READY_TO_DISPATCH' &&
               s.key !== 'DISPATCH_PLANNING',
           )
           .flatMap((s) =>
@@ -238,7 +238,9 @@ export function ProjectTracker({
                         ? () => onOpenStage('DISPATCH')
                         : stage.key === 'PRODUCTION' && onOpenStage
                           ? () => onOpenStage('PRODUCTION')
-                          : stage.key === 'INSTALLATION' && data.installation && onOpenStage
+                          : stage.key === 'READY_TO_DISPATCH' && onOpenStage
+                            ? () => onOpenStage('READY_TO_DISPATCH')
+                            : stage.key === 'INSTALLATION' && data.installation && onOpenStage
                             ? () => onOpenStage('INSTALLATION')
                             : (stage.key as string) === 'USABLE_HANDOVER' && onOpenStage
                               ? () => onOpenStage('USABLE_HANDOVER')
@@ -432,17 +434,71 @@ function UsableHandoverConfirmSection({ leadId }: { leadId: number }) {
   );
 }
 
+function FeedbackThankYouModal({
+  visible,
+  onClose,
+}: {
+  visible: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable
+        onPress={onClose}
+        className="flex-1 items-center justify-center bg-black/45 px-6"
+      >
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          className="w-full max-w-[330px] items-center rounded-[24px] bg-white p-6"
+        >
+          <View
+            className="h-14 w-14 items-center justify-center rounded-full"
+            style={{ backgroundColor: '#DCFCE7' }}
+          >
+            <Svg width={28} height={28} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M20 6L9 17l-5-5"
+                stroke="#15803D"
+                strokeWidth={2.4}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+          </View>
+          <Text className="mt-4 text-center font-sora-semibold text-[18px] text-primary">
+            Thank you!
+          </Text>
+          <Text
+            className="mt-1.5 text-center font-madefor text-[13px] leading-[19px]"
+            style={{ color: muted }}
+          >
+            Your feedback has been submitted and helps us serve you better.
+          </Text>
+          <Pressable
+            onPress={onClose}
+            className="mt-5 w-full items-center rounded-[12px] bg-secondary py-3 active:opacity-85"
+          >
+            <Text className="font-madefor-semibold text-[14px] text-white">Done</Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
 function UsableHandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
   const { palette } = useTheme();
   const submitMutation = useSubmitUsableHandoverFeedback(data.project.lead_id);
   const [open, setOpen] = useState(false);
+  const [thankYouOpen, setThankYouOpen] = useState(false);
   const [rating, setRating] = useState(0);
   const [remarks, setRemarks] = useState('');
 
   if (data.usable_handover_feedback) {
     const uf = data.usable_handover_feedback;
     return (
-      <Card className="mt-4 p-[18px]">
+      <>
+        <Card className="mt-4 p-[18px]">
         <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
           Your Usable Handover Feedback (Submitted)
         </Text>
@@ -460,6 +516,8 @@ function UsableHandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
           Submitted on {format(parseISO(uf.submitted_at), 'd MMM yyyy')}
         </Text>
       </Card>
+      <FeedbackThankYouModal visible={thankYouOpen} onClose={() => setThankYouOpen(false)} />
+      </>
     );
   }
 
@@ -546,7 +604,7 @@ function UsableHandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
               {
                 onSuccess: () => {
                   setOpen(false);
-                  Alert.alert('Done', 'Thank you for your feedback!');
+                  setThankYouOpen(true);
                 },
                 onError: () => {
                   Alert.alert('Error', 'Could not submit feedback. Please try again.');
@@ -572,13 +630,15 @@ function HandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
   const { palette } = useTheme();
   const submitMutation = useSubmitHandoverFeedback(data.project.lead_id);
   const [open, setOpen] = useState(false);
+  const [thankYouOpen, setThankYouOpen] = useState(false);
   const [rating, setRating] = useState(0);
   const [remarks, setRemarks] = useState('');
 
   if (data.handover_feedback) {
     const hf = data.handover_feedback;
     return (
-      <Card className="mt-4 p-[18px]">
+      <>
+        <Card className="mt-4 p-[18px]">
         <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
           Your Final Handover Feedback (Submitted)
         </Text>
@@ -596,6 +656,8 @@ function HandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
           Submitted on {format(parseISO(hf.submitted_at), 'd MMM yyyy')}
         </Text>
       </Card>
+      <FeedbackThankYouModal visible={thankYouOpen} onClose={() => setThankYouOpen(false)} />
+      </>
     );
   }
 
@@ -683,7 +745,7 @@ function HandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
               {
                 onSuccess: () => {
                   setOpen(false);
-                  Alert.alert('Done', 'Thank you for your feedback!');
+                  setThankYouOpen(true);
                 },
                 onError: () => {
                   Alert.alert('Error', 'Could not submit feedback. Please try again.');
@@ -709,13 +771,15 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
   const { palette } = useTheme();
   const submitMutation = useSubmitServicingFeedback(data.project.lead_id);
   const [open, setOpen] = useState(false);
+  const [thankYouOpen, setThankYouOpen] = useState(false);
   const [rating, setRating] = useState(0);
   const [remarks, setRemarks] = useState('');
 
   if (data.servicing_feedback) {
     const sf = data.servicing_feedback;
     return (
-      <Card className="mt-4 p-[18px]">
+      <>
+        <Card className="mt-4 p-[18px]">
         <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
           Your Servicing Feedback (Submitted)
         </Text>
@@ -733,6 +797,8 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
           Submitted on {format(parseISO(sf.submitted_at), 'd MMM yyyy')}
         </Text>
       </Card>
+      <FeedbackThankYouModal visible={thankYouOpen} onClose={() => setThankYouOpen(false)} />
+      </>
     );
   }
 
@@ -820,7 +886,7 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
               {
                 onSuccess: () => {
                   setOpen(false);
-                  Alert.alert('Done', 'Thank you for your feedback!');
+                  setThankYouOpen(true);
                 },
                 onError: () => {
                   Alert.alert('Error', 'Could not submit feedback. Please try again.');
@@ -839,6 +905,31 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
         </Pressable>
       </View>
     </Card>
+  );
+}
+
+export function ReadyToDispatchDetailsView({
+  readyToDispatch,
+}: {
+  readyToDispatch: ProjectTrackerData['ready_to_dispatch'];
+}) {
+  const files = readyToDispatch?.files ?? [];
+  return (
+    <View>
+      <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+        Ready to dispatch files and site photos.
+      </Text>
+      <SectionHeading>Files</SectionHeading>
+      <Card className="p-[18px]">
+        {files.length ? (
+          files.map((doc) => <DocumentRow key={doc.id} document={doc} />)
+        ) : (
+          <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+            No files uploaded yet.
+          </Text>
+        )}
+      </Card>
+    </View>
   );
 }
 
