@@ -231,16 +231,6 @@ export default function HomeScreen() {
             <>
               <DashboardHero data={data} />
 
-              {complaintsEnabled ? (
-                <View className="mt-4">
-                  <ComplaintsHomeCard
-                    complaints={complaints}
-                    onOpen={() => router.push('/home/complaints')}
-                    onRaise={() => router.push('/home/complaints/new')}
-                  />
-                </View>
-              ) : null}
-
               {data.current ? (
                 <>
                   <SectionTitle>Project timeline</SectionTitle>
@@ -295,6 +285,16 @@ export default function HomeScreen() {
                   </SectionTitle>
                   <TeamCard team={data.team} />
                 </>
+              ) : null}
+
+              {complaintsEnabled ? (
+                <View className="mt-5">
+                  <ComplaintsHomeCard
+                    complaints={complaints}
+                    onOpen={() => router.push('/home/complaints')}
+                    onRaise={() => router.push('/home/complaints/new')}
+                  />
+                </View>
               ) : null}
             </>
           ) : (
