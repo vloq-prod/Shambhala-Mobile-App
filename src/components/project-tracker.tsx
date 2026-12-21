@@ -180,7 +180,27 @@ export function ProjectTracker({
               s.key !== 'DISPATCH_PLANNING',
           )
           .flatMap((s) =>
-            s.key === 'HANDOVER' && data.usable_handover
+            s.key === 'PRODUCTION'
+              ? [
+                  {
+                    key: 'PRE_PRODUCTION' as TrackerStage['key'],
+                    name: 'Pre-production',
+                    status:
+                      s.status === 'COMPLETED' || s.status === 'IN_PROGRESS'
+                        ? ('COMPLETED' as const)
+                        : ('PENDING' as const),
+                    started_at: s.started_at,
+                    completed_at: s.started_at,
+                    original_expected_date: null,
+                    latest_expected_date: null,
+                    hold: null,
+                    sub_stage_count: 0,
+                    revised: false,
+                    items: [],
+                  },
+                  s,
+                ]
+              : s.key === 'HANDOVER' && data.usable_handover
               ? [
                   {
                     key: 'USABLE_HANDOVER',
@@ -192,6 +212,7 @@ export function ProjectTracker({
                     latest_expected_date: null,
                     hold: null,
                     sub_stage_count: 0,
+                    revised: false,
                     items: [],
                   } as unknown as TrackerStage,
                   s,
