@@ -370,13 +370,56 @@ function ChatView({ chat }: { chat: ChatController }) {
     return out.reverse();
   }, [thread, typing, unreadFrom]);
 
-  const openTracker = () =>
-    IS_DEMO || !thread
-      ? router.navigate('/project')
-      : router.navigate({
-          pathname: '/project/[leadId]',
-          params: { leadId: String(thread.projectId) },
-        });
+  const openTracker = (message?: ChatMessage) => {
+    if (IS_DEMO || !thread) {
+      router.navigate('/project');
+      return;
+    }
+    const leadId = String(thread.projectId);
+    const kind = message?.kind === 'auto' ? message.auto.toUpperCase() : undefined;
+    const title = (message?.kind === 'auto' ? message.title : '').toLowerCase();
+
+    let pathname:
+      | '/project/[leadId]'
+      | '/project/booking/[leadId]'
+      | '/project/final-measurement/[leadId]'
+      | '/project/client-approval/[leadId]'
+      | '/project/site-readiness/[leadId]'
+      | '/project/dispatch-planning/[leadId]'
+      | '/project/dispatch/[leadId]'
+      | '/project/production/[leadId]'
+      | '/project/installation/[leadId]'
+      | '/project/usable-handover/[leadId]'
+      | '/project/handover/[leadId]'
+      | '/project/servicing/[leadId]' = '/project/[leadId]';
+
+    if (kind === 'DISPATCH') {
+      pathname = '/project/dispatch/[leadId]';
+    } else if (kind === 'PAYMENT') {
+      router.push({ pathname: '/home/payments', params: { projectId: leadId } });
+      return;
+    } else if (kind === 'COMPLAINT') {
+      router.push('/home/complaints');
+      return;
+    } else if (kind === 'VISIT') {
+      if (title.includes('final measurement')) pathname = '/project/final-measurement/[leadId]';
+      else if (title.includes('site readiness')) pathname = '/project/site-readiness/[leadId]';
+    } else if (kind === 'STAGE') {
+      if (title.includes('usable handover')) pathname = '/project/usable-handover/[leadId]';
+      else if (title.includes('final handover')) pathname = '/project/handover/[leadId]';
+      else if (title.includes('booking')) pathname = '/project/booking/[leadId]';
+      else if (title.includes('final measurement')) pathname = '/project/final-measurement/[leadId]';
+      else if (title.includes('client') || title.includes('design'))
+        pathname = '/project/client-approval/[leadId]';
+      else if (title.includes('site readiness')) pathname = '/project/site-readiness/[leadId]';
+      else if (title.includes('dispatch planning')) pathname = '/project/dispatch-planning/[leadId]';
+      else if (title.includes('production')) pathname = '/project/production/[leadId]';
+      else if (title.includes('installation')) pathname = '/project/installation/[leadId]';
+      else if (title.includes('servicing')) pathname = '/project/servicing/[leadId]';
+    }
+
+    router.push({ pathname, params: { leadId } });
+  };
 
   const { isDark, palette } = useTheme();
   const headerHeight = insets.top + HEADER_HEIGHT;
@@ -442,7 +485,7 @@ function ChatView({ chat }: { chat: ChatController }) {
                 const m = item.message;
                 const row =
                   m.kind === 'auto' ? (
-                    <AutoUpdateCard message={m} onOpenTracker={openTracker} />
+                    <AutoUpdateCard message={m} onOpenTracker={() => openTracker(m)} />
                   ) : (
                     <MessageBubble
                       message={m}
