@@ -73,6 +73,11 @@ const finalHandoverConfirmLeadOf = (data: unknown) => {
   return d.type === 'FINAL_HANDOVER_CONFIRM' ? positive(d.lead_id ?? d.leadId) : null;
 };
 
+const dispatchPlanningFormLeadOf = (data: unknown) => {
+  const d = (data ?? {}) as ChatPushData;
+  return d.type === 'DISPATCH_PLANNING_FORM' ? positive(d.lead_id ?? d.leadId) : null;
+};
+
 const pushAvailable = () => Platform.OS !== 'web' && !IS_DEMO && Device.isDevice;
 
 if (Platform.OS !== 'web') {
@@ -173,6 +178,14 @@ function openFromPush(data: unknown) {
     });
     return;
   }
+  const dispatchPlanningLead = dispatchPlanningFormLeadOf(data);
+  if (dispatchPlanningLead) {
+    router.push({
+      pathname: '/project/dispatch-planning/[leadId]',
+      params: { leadId: String(dispatchPlanningLead) },
+    });
+    return;
+  }
   const complaint = complaintOf(data);
   if (complaint) {
     router.push({ pathname: '/home/complaints/[id]', params: { id: String(complaint) } });
@@ -219,7 +232,8 @@ export function useClientPush() {
         servicingDueLeadOf(data) ??
         erdUpdatedLeadOf(data) ??
         usableHandoverConfirmLeadOf(data) ??
-        finalHandoverConfirmLeadOf(data);
+        finalHandoverConfirmLeadOf(data) ??
+        dispatchPlanningFormLeadOf(data);
       if (trackerLead) {
         void queryClient.invalidateQueries({ queryKey: ['client-project-tracker', trackerLead] });
         void queryClient.invalidateQueries({ queryKey: ['project-tracker', trackerLead] });

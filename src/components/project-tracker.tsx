@@ -172,7 +172,7 @@ export function ProjectTracker({
       ) : current?.hold ? (
         <HoldCard stage={current} />
       ) : current ? (
-        <CurrentStageCard stage={current} />
+        <CurrentStageCard stage={current} servicing={data.servicing} />
       ) : null}
 
       <PendingProjectActions
@@ -1077,23 +1077,109 @@ export function ReadyToDispatchDetailsView({
 }: {
   readyToDispatch: ProjectTrackerData['ready_to_dispatch'];
 }) {
+  const { palette, isDark } = useTheme();
   const files = readyToDispatch?.files ?? [];
-  return (
-    <View>
-      <Text className="font-madefor text-[13px]" style={{ color: muted }}>
-        Ready to dispatch files and site photos.
-      </Text>
-      <SectionHeading>Files</SectionHeading>
-      <Card className="p-[18px]">
-        {files.length ? (
-          files.map((doc) => <DocumentRow key={doc.id} document={doc} />)
-        ) : (
-          <Text className="font-madefor text-[13px]" style={{ color: muted }}>
-            No files uploaded yet.
+  const photos = files.filter((f) => f.kind === 'image');
+  const docs = files.filter((f) => f.kind !== 'image');
+  const latestUpload = files.reduce<string | null>((latest, f) => {
+    if (!f.uploaded_at) return latest;
+    if (!latest) return f.uploaded_at;
+    return new Date(f.uploaded_at).getTime() > new Date(latest).getTime() ? f.uploaded_at : latest;
+  }, null);
+  const isReady = files.length > 0;
+
+  const statusCard = (
+    <View className="mt-4 flex-row gap-3">
+      <Card className="flex-1 p-4">
+        <View className="flex-row items-center justify-between gap-2">
+          <Text
+            className="font-madefor-medium text-[11px] uppercase tracking-[0.6px]"
+            style={{ color: palette.textMuted }}
+          >
+            RTD Status
           </Text>
-        )}
+          <View
+            className="h-8 w-8 items-center justify-center rounded-full"
+            style={{
+              backgroundColor: isReady
+                ? isDark
+                  ? 'rgba(59,110,76,0.24)'
+                  : '#E5F2E8'
+                : isDark
+                  ? 'rgba(245,158,11,0.2)'
+                  : '#FEF3C7',
+            }}
+          >
+            <Icon
+              d={isReady ? trackerIcons.check : trackerIcons.clock}
+              color={isReady ? (isDark ? '#6EE7B7' : '#3B6E4C') : isDark ? '#FBBF24' : '#B45309'}
+              size={16}
+            />
+          </View>
+        </View>
+        <Text
+          style={{ color: palette.text }}
+          className="mt-2.5 font-sora-semibold text-[16px]"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {isReady ? 'Files uploaded' : 'Pending upload'}
+        </Text>
+        <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+          {latestUpload ? `Updated ${formatDay(latestUpload)}` : 'Awaiting site photos'}
+        </Text>
+      </Card>
+
+      <Card className="flex-1 p-4">
+        <View className="flex-row items-center justify-between gap-2">
+          <Text
+            className="font-madefor-medium text-[11px] uppercase tracking-[0.6px]"
+            style={{ color: palette.textMuted }}
+          >
+            Attachments
+          </Text>
+          <View
+            className="h-8 w-8 items-center justify-center rounded-full"
+            style={{ backgroundColor: 'rgba(226,88,39,0.12)' }}
+          >
+            <Icon d={trackerIcons.image} color={colors.secondary} size={16} />
+          </View>
+        </View>
+        <Text
+          style={{ color: palette.text }}
+          className="mt-2.5 font-sora-semibold text-[20px]"
+          numberOfLines={1}
+        >
+          {String(files.length)}
+        </Text>
+        <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+          {`${photos.length} ${photos.length === 1 ? 'photo' : 'photos'} · ${docs.length} ${docs.length === 1 ? 'file' : 'files'}`}
+        </Text>
       </Card>
     </View>
+  );
+
+  return (
+    <HandoverPackView
+      badgeLabel="Ready to Dispatch"
+      title="Ready to dispatch"
+      subtitle="Site readiness photos and pre-dispatch verification files."
+      headerSlot={statusCard}
+      sections={[
+        {
+          title: 'Current Site Photos',
+          subtitle: 'Photos captured before moving to Site Readiness',
+          docs: photos,
+        },
+        {
+          title: 'Documents & Files',
+          subtitle: 'Supporting files uploaded at Ready to Dispatch',
+          docs,
+        },
+      ]}
+      emptyTitle="No files uploaded yet"
+      emptySubtitle="Site photos and files uploaded at Ready to Dispatch will appear here."
+    />
   );
 }
 
@@ -1943,8 +2029,21 @@ function DetailText({ children, struck = false }: { children: string; struck?: b
   );
 }
 
-function CurrentStageCard({ stage }: { stage: CurrentStage }) {
+function CurrentStageCard({
+  stage,
+  servicing,
+}: {
+  stage: CurrentStage;
+  servicing?: ProjectTrackerData['servicing'];
+}) {
   const { palette } = useTheme();
+  const nextService =
+    stage.key === 'SERVICING'
+      ? servicing?.services?.find((s) => s.status !== 'completed' && s.status !== 'rejected')
+      : undefined;
+  const nextServiceDate = nextService ? formatMonthYear(nextService.scheduled_for) : null;
+  const allServicesDone = stage.key === 'SERVICING' && Boolean(servicing?.completed);
+
   return (
     <Card className="mt-4">
       <View className="flex-row items-center justify-between">
@@ -1970,7 +2069,21 @@ function CurrentStageCard({ stage }: { stage: CurrentStage }) {
         <Detail label="Responsible team">
           <DetailText>{stage.department}</DetailText>
         </Detail>
-        <StageDates stage={stage} />
+        {stage.key === 'SERVICING' && nextService ? (
+          <Detail
+            label={`Next: ${formatServiceOrdinal(nextService.service_no)} Service${
+              nextService.service_type === 'amc' ? ' (AMC)' : ''
+            }`}
+          >
+            <DetailText>{nextServiceDate ?? 'To be confirmed'}</DetailText>
+          </Detail>
+        ) : allServicesDone ? (
+          <Detail label="Servicing status">
+            <DetailText>All services completed</DetailText>
+          </Detail>
+        ) : (
+          <StageDates stage={stage} />
+        )}
       </View>
 
       {stage.remark ? (
@@ -2000,7 +2113,9 @@ function StageDates({ stage }: { stage: TrackerStage }) {
   if (!displayDate) {
     return (
       <Detail label="Expected completion">
-        <DetailText>Date to be confirmed</DetailText>
+        <DetailText>
+          {stage.key === 'DISPATCH' ? 'Dispatch to be scheduled' : 'Date to be confirmed'}
+        </DetailText>
       </Detail>
     );
   }
@@ -2221,10 +2336,18 @@ function Milestone({
   const caption = done
     ? `Completed${stage.completed_at ? ` · ${formatDay(stage.completed_at)}` : ''}`
     : current
-      ? `${meta.label}${stage.latest_expected_date ? ` · expected ${formatDay(stage.latest_expected_date)}` : ''}`
+      ? `${meta.label}${
+          stage.latest_expected_date
+            ? ` · expected ${formatDay(stage.latest_expected_date)}`
+            : stage.key === 'DISPATCH'
+              ? ' · dispatch to be scheduled'
+              : ''
+        }`
       : stage.latest_expected_date
         ? `Expected ${formatDay(stage.latest_expected_date)}`
-        : 'Date to be confirmed';
+        : stage.key === 'DISPATCH'
+          ? 'Dispatch to be scheduled'
+          : 'Date to be confirmed';
   const captionColor = current ? (stage.status === 'IN_PROGRESS' ? '#C2410C' : meta.fg) : palette.textMuted;
 
   const content = (
@@ -3040,10 +3163,12 @@ export function DispatchPlanningDetailsBody({
   leadId,
   planning,
   project,
+  canEdit = true,
 }: {
   leadId?: number;
   planning: DispatchPlanningSummary;
   project: ProjectTrackerData['project'];
+  canEdit?: boolean;
 }) {
   const { palette, isDark } = useTheme();
   const submitMutation = useSubmitDispatchPlanning(leadId);
@@ -3052,7 +3177,8 @@ export function DispatchPlanningDetailsBody({
       planning.onsite_contact_person_name &&
       planning.onsite_contact_person_number,
   );
-  const [editing, setEditing] = useState(!isFilled);
+  const [editing, setEditing] = useState(canEdit && !isFilled);
+  const isEditing = canEdit && editing;
   const [selectedDate, setSelectedDate] = useState<string>(
     planning.required_date_for_dispatch ? planning.required_date_for_dispatch.slice(0, 10) : '',
   );
@@ -3202,7 +3328,7 @@ export function DispatchPlanningDetailsBody({
         </View>
       ) : null}
 
-      {editing ? (
+      {isEditing ? (
         <Card className="gap-4 p-4">
           <View>
             <Text
@@ -3812,23 +3938,35 @@ export function DispatchPlanningDetailsBody({
             </View>
           ) : null}
 
-          <Pressable
-            onPress={() => {
-              setSavedNotice(false);
-              setEditing(true);
-            }}
-            style={{ borderColor: palette.border, backgroundColor: palette.surface }}
-            className="flex-row items-center justify-center gap-2 rounded-full border py-3.5 active:opacity-75"
-          >
-            <Icon
-              d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"
-              color={palette.text}
-              size={15}
-            />
-            <Text style={{ color: palette.text }} className="font-sora-semibold text-[14px]">
-              Edit details
-            </Text>
-          </Pressable>
+          {canEdit ? (
+            <Pressable
+              onPress={() => {
+                setSavedNotice(false);
+                setEditing(true);
+              }}
+              style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+              className="flex-row items-center justify-center gap-2 rounded-full border py-3.5 active:opacity-75"
+            >
+              <Icon
+                d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"
+                color={palette.text}
+                size={15}
+              />
+              <Text style={{ color: palette.text }} className="font-sora-semibold text-[14px]">
+                Edit details
+              </Text>
+            </Pressable>
+          ) : (
+            <View
+              className="flex-row items-center justify-center gap-2 rounded-2xl px-4 py-3"
+              style={{ backgroundColor: palette.surfaceMuted }}
+            >
+              <Icon d={trackerIcons.lock} color={palette.textMuted} size={14} />
+              <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+                Locked after moving to the next stage.
+              </Text>
+            </View>
+          )}
         </>
       )}
     </View>
@@ -3870,7 +4008,7 @@ export function DispatchDetailsBody({
           />
         </View>
         <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[26px] tracking-[-0.7px]">
-          {dispatchDay ? `Dispatched · ${dispatchDay}` : 'Dispatch details'}
+          {dispatchDay ? `Dispatched · ${dispatchDay}` : 'Dispatch to be scheduled'}
           <Text className="text-secondary">.</Text>
         </Text>
         <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: palette.textMuted }}>
@@ -3884,7 +4022,7 @@ export function DispatchDetailsBody({
           {!hasDetails ? (
             <View className="p-5">
               <Text className="font-madefor text-[14px]" style={{ color: palette.textMuted }}>
-                Dispatch details have not been added yet.
+                Dispatch is yet to be scheduled. Details will appear here once scheduled.
               </Text>
             </View>
           ) : (

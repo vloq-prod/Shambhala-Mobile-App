@@ -484,6 +484,9 @@ export function DispatchPlanningDetailsScreen({
             leadId={leadId}
             planning={data.dispatch_planning}
             project={data.project}
+            canEdit={
+              data.stages.find((s) => s.key === 'DISPATCH_PLANNING')?.status !== 'COMPLETED'
+            }
           />
         ) : (
           <EmptyStageNotice text="Your dispatch planning details will appear here once updated by our team." />
