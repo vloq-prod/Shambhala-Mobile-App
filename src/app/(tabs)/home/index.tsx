@@ -26,6 +26,7 @@ import {
 import { ComplaintsHomeCard } from '@/components/complaints';
 import { DashboardSheets, type SheetKey } from '@/components/dashboard-sheets';
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
+import { PendingProjectActions } from '@/components/project-tracker';
 import { BrandMark, cardShadow, Chip, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import { useComplaintProjects, useComplaints } from '@/lib/complaints';
@@ -215,6 +216,7 @@ export default function HomeScreen() {
             >
               <Icon d={dashIcons.bell} color={palette.primary} size={22} />
               {tracker.data?.needs_usable_handover_confirmation ||
+              tracker.data?.needs_final_handover_confirmation ||
               tracker.data?.current?.key === 'CLIENT_APPROVAL' ||
               tracker.data?.current?.key === 'SITE_READINESS' ||
               (tracker.data?.stages?.find((s) => s.key === 'PRODUCTION')?.status === 'COMPLETED' &&
@@ -238,6 +240,19 @@ export default function HomeScreen() {
           {data ? (
             <>
               <DashboardHero data={data} onPress={openTracker} />
+
+              <PendingProjectActions
+                data={tracker.data}
+                onOpenDesignReview={
+                  activeId !== undefined
+                    ? () =>
+                        router.push({
+                          pathname: '/project/client-approval/[leadId]',
+                          params: { leadId: String(activeId) },
+                        })
+                    : undefined
+                }
+              />
 
               {data.current ? (
                 <>

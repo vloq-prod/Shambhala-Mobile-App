@@ -434,7 +434,9 @@ export function HandoverDetailsScreen({
       leadId={leadId}
       navTitle="Handover"
       onBack={onBack}
-      renderBody={(data) => <HandoverDetailsView finalHandover={data.final_handover} />}
+      renderBody={(data) => (
+        <HandoverDetailsView leadId={leadId} finalHandover={data.final_handover} />
+      )}
     />
   );
 }

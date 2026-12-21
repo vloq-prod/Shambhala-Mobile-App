@@ -37,6 +37,7 @@ import {
   type TrackerFile,
   type TrackerStage,
   type TrackerUpdate,
+  useConfirmFinalHandover,
   useConfirmUsableHandover,
   useSubmitHandoverFeedback,
   useSubmitServicingFeedback,
@@ -170,6 +171,13 @@ export function ProjectTracker({
         <CurrentStageCard stage={current} />
       ) : null}
 
+      <PendingProjectActions
+        data={data}
+        onOpenDesignReview={onOpenStage ? () => onOpenStage('CLIENT_APPROVAL') : undefined}
+        onUsableHandoverLayout={onUsableHandoverLayout}
+        onHandoverLayout={onHandoverLayout}
+      />
+
       <SectionHeading>Project journey</SectionHeading>
       <Card className="px-[18px] pb-1.5">
         {data.stages
@@ -263,20 +271,13 @@ export function ProjectTracker({
           })}
       </Card>
 
-      {data.needs_usable_handover_confirmation ? (
-        <View onLayout={(e) => onUsableHandoverLayout?.(e.nativeEvent.layout.y)}>
-          <UsableHandoverConfirmSection leadId={data.project.lead_id} />
-        </View>
-      ) : null}
-
-      {data.usable_handover &&
-      (data.can_give_usable_handover_feedback || data.usable_handover_feedback) ? (
+      {data.usable_handover && data.usable_handover_feedback ? (
         <View onLayout={(e) => onUsableHandoverLayout?.(e.nativeEvent.layout.y)}>
           <UsableHandoverFeedbackSection data={data} />
         </View>
       ) : null}
 
-      {data.can_give_handover_feedback || data.handover_feedback ? (
+      {data.handover_feedback ? (
         <View onLayout={(e) => onHandoverLayout?.(e.nativeEvent.layout.y)}>
           <HandoverFeedbackSection data={data} />
         </View>
@@ -351,7 +352,7 @@ export function ProjectTracker({
         );
       })()}
 
-      {data.can_give_servicing_feedback || data.servicing_feedback ? (
+      {data.servicing_feedback ? (
         <ServicingFeedbackSection data={data} />
       ) : null}
 
@@ -385,6 +386,139 @@ function StarIcon({ filled, size = 36 }: { filled: boolean; size?: number }) {
         strokeLinejoin="round"
       />
     </Svg>
+  );
+}
+
+function DesignApprovalActionCard({ onPress }: { onPress: () => void }) {
+  const { palette } = useTheme();
+  return (
+    <Card className="mt-4 border border-secondary/25 p-[18px]">
+      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+        Action Needed · Design Approval
+      </Text>
+      <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
+        Review & approve your designs
+      </Text>
+      <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
+        Your design documents are ready for review. Tap below to approve or request changes.
+      </Text>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={onPress}
+        className="mt-3.5 items-center rounded-[12px] bg-secondary py-3"
+      >
+        <Text className="font-madefor-semibold text-[14px] text-white">
+          Review designs
+        </Text>
+      </TouchableOpacity>
+    </Card>
+  );
+}
+
+export function PendingProjectActions({
+  data,
+  onOpenDesignReview,
+  onUsableHandoverLayout,
+  onHandoverLayout,
+}: {
+  data: ProjectTrackerData | undefined;
+  onOpenDesignReview?: () => void;
+  onUsableHandoverLayout?: (y: number) => void;
+  onHandoverLayout?: (y: number) => void;
+}) {
+  if (!data) return null;
+  const needsDesignReview = Boolean(data.client_docs?.review?.can_decide && onOpenDesignReview);
+  const needsUsableConfirm = Boolean(data.needs_usable_handover_confirmation);
+  const needsUsableFeedback = Boolean(
+    data.usable_handover && data.can_give_usable_handover_feedback && !data.usable_handover_feedback,
+  );
+  const needsFinalConfirm = Boolean(data.needs_final_handover_confirmation);
+  const needsFinalFeedback = Boolean(
+    data.can_give_handover_feedback && !data.handover_feedback,
+  );
+  const needsServicingFeedback = Boolean(
+    data.can_give_servicing_feedback && !data.servicing_feedback,
+  );
+
+  if (
+    !needsDesignReview &&
+    !needsUsableConfirm &&
+    !needsUsableFeedback &&
+    !needsFinalConfirm &&
+    !needsFinalFeedback &&
+    !needsServicingFeedback
+  ) {
+    return null;
+  }
+
+  return (
+    <View>
+      {needsDesignReview && onOpenDesignReview ? (
+        <DesignApprovalActionCard onPress={onOpenDesignReview} />
+      ) : null}
+
+      {needsUsableConfirm ? (
+        <View onLayout={(e) => onUsableHandoverLayout?.(e.nativeEvent.layout.y)}>
+          <UsableHandoverConfirmSection leadId={data.project.lead_id} />
+        </View>
+      ) : null}
+
+      {needsUsableFeedback ? (
+        <View onLayout={(e) => onUsableHandoverLayout?.(e.nativeEvent.layout.y)}>
+          <UsableHandoverFeedbackSection data={data} />
+        </View>
+      ) : null}
+
+      {needsFinalConfirm ? (
+        <View onLayout={(e) => onHandoverLayout?.(e.nativeEvent.layout.y)}>
+          <FinalHandoverConfirmSection leadId={data.project.lead_id} />
+        </View>
+      ) : null}
+
+      {needsFinalFeedback ? (
+        <View onLayout={(e) => onHandoverLayout?.(e.nativeEvent.layout.y)}>
+          <HandoverFeedbackSection data={data} />
+        </View>
+      ) : null}
+
+      {needsServicingFeedback ? <ServicingFeedbackSection data={data} /> : null}
+    </View>
+  );
+}
+
+function FinalHandoverConfirmSection({ leadId }: { leadId: number }) {
+  const { palette } = useTheme();
+  const confirmMutation = useConfirmFinalHandover(leadId);
+  return (
+    <Card className="mt-4 border border-secondary/25 p-[18px]">
+      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
+        Confirmation Needed · Final Handover
+      </Text>
+      <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
+        Confirm Final Handover
+      </Text>
+      <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
+        Final handover has been completed. Please confirm below to share your handover feedback.
+      </Text>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        disabled={confirmMutation.isPending}
+        onPress={() => confirmMutation.mutate()}
+        className="mt-3.5 items-center rounded-[12px] bg-secondary py-3"
+      >
+        <Text className="font-madefor-semibold text-[14px] text-white">
+          {confirmMutation.isPending ? 'Confirming...' : 'Confirm'}
+        </Text>
+      </TouchableOpacity>
+      {confirmMutation.isError ? (
+        <Text className="mt-2 font-madefor text-[12px] text-[#DC2626]">
+          {(confirmMutation.error as { response?: { data?: { message?: string } }; message?: string })
+            ?.response?.data?.message ||
+            (confirmMutation.error as Error)?.message ||
+            'Failed to confirm. Please try again.'}
+        </Text>
+      ) : null}
+    </Card>
   );
 }
 
@@ -1103,15 +1237,40 @@ export function UsableHandoverDetailsView({
 }
 
 export function HandoverDetailsView({
+  leadId,
   finalHandover,
 }: {
+  leadId?: number;
   finalHandover: FinalHandoverSummary | null | undefined;
 }) {
+  const { isDark } = useTheme();
+  const headerSlot =
+    finalHandover?.completed && !finalHandover?.client_confirmed && leadId !== undefined ? (
+      <FinalHandoverConfirmSection leadId={leadId} />
+    ) : finalHandover?.client_confirmed ? (
+      <View
+        style={{
+          backgroundColor: isDark ? 'rgba(34,197,94,0.16)' : '#F0FDF4',
+          borderWidth: 1,
+          borderColor: isDark ? 'rgba(74,222,128,0.3)' : 'rgba(21,128,61,0.25)',
+        }}
+        className="mt-4 rounded-[20px] p-4"
+      >
+        <Text
+          className="font-sora-semibold text-[14px]"
+          style={{ color: isDark ? '#4ADE80' : '#15803D' }}
+        >
+          Final Handover Confirmed
+        </Text>
+      </View>
+    ) : null;
+
   return (
     <HandoverPackView
       badgeLabel="Final Handover Pack"
       title="Your handover documents"
       subtitle="Site photos, warranty cards, care booklet, and quality inspection records."
+      headerSlot={headerSlot}
       sections={[
         {
           title: 'Final Site Photos',

@@ -330,6 +330,7 @@ export interface ProjectTrackerData {
   final_handover?: FinalHandoverSummary | null;
   servicing?: ServicingSummary | null;
   needs_usable_handover_confirmation?: boolean;
+  needs_final_handover_confirmation?: boolean;
   usable_handover_feedback?: UsableHandoverFeedback | null;
   can_give_usable_handover_feedback?: boolean;
 }
@@ -352,6 +353,10 @@ export interface ServicingSummary {
 }
 
 export interface FinalHandoverSummary {
+  completed?: boolean;
+  completed_at?: string | null;
+  client_confirmed?: boolean;
+  client_confirmed_at?: string | null;
   final_site_photos?: TrackerDocument[];
   warranty_card_photos?: TrackerDocument[];
   booklet_photos?: TrackerDocument[];
@@ -519,6 +524,39 @@ export function useConfirmUsableHandover(leadId: number | undefined) {
     },
     onError: (err) => {
       console.log('[useConfirmUsableHandover] error:', err);
+    },
+  });
+}
+
+export function useConfirmFinalHandover(leadId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.post<{
+        final_handover_client_confirmed: boolean;
+        final_handover_client_confirmed_at: string;
+      }>(`${PROJECTS_PATH}/${leadId}/final-handover-confirm`);
+      return data;
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          needs_final_handover_confirmation: false,
+          can_give_handover_feedback:
+            !old.handover_feedback && Boolean(old.final_handover?.completed),
+          final_handover: old.final_handover
+            ? {
+                ...old.final_handover,
+                client_confirmed: true,
+                client_confirmed_at:
+                  res.final_handover_client_confirmed_at ?? new Date().toISOString(),
+              }
+            : old.final_handover,
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
     },
   });
 }
