@@ -57,6 +57,11 @@ const servicingDueLeadOf = (data: unknown) => {
   return d.type === 'SERVICING_DUE' ? positive(d.lead_id) : null;
 };
 
+const erdUpdatedLeadOf = (data: unknown) => {
+  const d = (data ?? {}) as ChatPushData;
+  return d.type === 'ERD_UPDATED' ? positive(d.lead_id) : null;
+};
+
 const pushAvailable = () => Platform.OS !== 'web' && !IS_DEMO && Device.isDevice;
 
 if (Platform.OS !== 'web') {
@@ -133,6 +138,14 @@ function openFromPush(data: unknown) {
     });
     return;
   }
+  const erdLead = erdUpdatedLeadOf(data);
+  if (erdLead) {
+    router.push({
+      pathname: '/project/production/[leadId]',
+      params: { leadId: String(erdLead) },
+    });
+    return;
+  }
   const complaint = complaintOf(data);
   if (complaint) {
     router.push({ pathname: '/home/complaints/[id]', params: { id: String(complaint) } });
@@ -174,10 +187,10 @@ export function useClientPush() {
       if (leadOf(data)) void queryClient.invalidateQueries({ queryKey: ['client-chat-threads'] });
       const complaint = complaintOf(data);
       if (complaint) refreshComplaints(queryClient, complaint);
-      const servicingLead = servicingLeadOf(data) ?? servicingDueLeadOf(data);
-      if (servicingLead) {
-        void queryClient.invalidateQueries({ queryKey: ['project-tracker', servicingLead] });
-        void queryClient.invalidateQueries({ queryKey: ['project-updates', servicingLead] });
+      const trackerLead = servicingLeadOf(data) ?? servicingDueLeadOf(data) ?? erdUpdatedLeadOf(data);
+      if (trackerLead) {
+        void queryClient.invalidateQueries({ queryKey: ['project-tracker', trackerLead] });
+        void queryClient.invalidateQueries({ queryKey: ['project-updates', trackerLead] });
       }
     });
     return () => received.remove();

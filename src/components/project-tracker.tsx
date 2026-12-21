@@ -3196,18 +3196,18 @@ export function InstallationDetailsBody({
         <View className="flex-row gap-2.5">
           <View style={{ backgroundColor: palette.surfaceMuted }} className="flex-1 rounded-2xl px-3 py-2.5">
             <Text className="font-madefor text-[11px] uppercase tracking-[0.5px]" style={{ color: palette.textMuted }}>
-              Expected date
-            </Text>
-            <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[14px]">
-              {expectedDay ?? 'TBA'}
-            </Text>
-          </View>
-          <View style={{ backgroundColor: palette.surfaceMuted }} className="flex-1 rounded-2xl px-3 py-2.5">
-            <Text className="font-madefor text-[11px] uppercase tracking-[0.5px]" style={{ color: palette.textMuted }}>
               {completedDay ? 'Completed' : 'Started'}
             </Text>
             <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[14px]">
               {completedDay ?? startDay ?? 'Pending'}
+            </Text>
+          </View>
+          <View style={{ backgroundColor: palette.surfaceMuted }} className="flex-1 rounded-2xl px-3 py-2.5">
+            <Text className="font-madefor text-[11px] uppercase tracking-[0.5px]" style={{ color: palette.textMuted }}>
+              Expected date
+            </Text>
+            <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[14px]">
+              {expectedDay ?? 'TBA'}
             </Text>
           </View>
         </View>
