@@ -336,7 +336,7 @@ export interface ProjectTrackerData {
     product_type: string;
     sections: {
       title: string;
-      fields: { label: string; value: string; docs?: TrackerDocument[] }[];
+      fields: { label: string; value: string; group_path?: string[]; docs?: TrackerDocument[] }[];
     }[];
   }[];
   client_approval?: ClientApprovalSummary | null;

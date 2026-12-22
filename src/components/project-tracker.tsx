@@ -2621,6 +2621,12 @@ export function FinalMeasurementDetailsBody({
   const { palette, isDark } = useTheme();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [viewerImages, setViewerImages] = useState<{ uri: string; name?: string }[]>([]);
+  const [activeProductIdx, setActiveProductIdx] = useState(0);
+  const [activeSectionIdx, setActiveSectionIdx] = useState(0);
+  const [activeGroupIdx, setActiveGroupIdx] = useState(0);
+  const [activeView, setActiveView] = useState<'checklist' | 'documents'>(
+    fmChecklist?.length ? 'checklist' : 'documents',
+  );
 
   const openChecklistGallery = (images: TrackerDocument[], startIndex: number) => {
     setViewerImages(images.map((img) => ({ uri: img.url, name: img.name })));
@@ -2645,273 +2651,451 @@ export function FinalMeasurementDetailsBody({
     fm.site_photos.length +
     totalChecklistAttachments;
 
+  const hasTopDocs =
+    (fm.required_documents?.length ?? 0) > 0 ||
+    fm.measurement_documents.length > 0 ||
+    fm.site_photos.length > 0;
+  const hasChecklist = Boolean(fmChecklist?.length);
+  const selectedProduct = hasChecklist
+    ? fmChecklist![Math.min(activeProductIdx, fmChecklist!.length - 1)]
+    : null;
+  const showDocumentsTab = !hasChecklist || activeView === 'documents';
+  const showChecklistTab = hasChecklist && activeView === 'checklist';
+
   return (
-    <View className="gap-5">
+    <View className="gap-4">
       {/* Centered completion hero + clean project info */}
       <View className="items-center px-2 pt-2">
         <View
-          className="mb-4 h-14 w-14 items-center justify-center rounded-full"
+          className="mb-3 h-12 w-12 items-center justify-center rounded-full"
           style={{ backgroundColor: isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8' }}
         >
           <View
-            className="h-7 w-7 items-center justify-center rounded-full border-[1.8px]"
+            className="h-6 w-6 items-center justify-center rounded-full border-[1.8px]"
             style={{ borderColor: isDark ? '#6EE7B7' : '#3B6E4C' }}
           >
-            <Icon d={trackerIcons.check} color={isDark ? '#6EE7B7' : '#3B6E4C'} size={14} />
+            <Icon d={trackerIcons.check} color={isDark ? '#6EE7B7' : '#3B6E4C'} size={13} />
           </View>
         </View>
-        <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[26px] tracking-[-0.7px]">
+        <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[24px] tracking-[-0.6px]">
           Final measurement done<Text className="text-secondary">.</Text>
         </Text>
-        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: palette.textMuted }}>
-          Your site dimensions, checklist, and photos are captured.
+        <Text className="mt-1 text-center font-madefor text-[13px]" style={{ color: palette.textMuted }}>
+          {[project.name, project.lead_code, completedDay ? `Completed ${completedDay}` : null]
+            .filter(Boolean)
+            .join(' · ')}
         </Text>
-
-        <View className="mt-4 items-center">
-          <View className="flex-row items-center gap-2">
-            <Icon d={icons.armchair} color={colors.secondary} size={16} />
-            <Text style={{ color: palette.text }} numberOfLines={1} className="font-sora-semibold text-[16px]">
-              {project.name}
-            </Text>
-          </View>
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
-            {[project.lead_code, completedDay ? `Completed on ${completedDay}` : null].filter(Boolean).join(' · ')}
-          </Text>
-        </View>
       </View>
 
+      {/* Compact 2-card summary */}
       <View className="flex-row gap-3">
-        <Card className="flex-1 p-4">
+        <Card className="flex-1 p-3.5">
           <View className="flex-row items-center justify-between gap-2">
             <Text
-              className="font-madefor-medium text-[11px] uppercase tracking-[0.6px]"
+              className="font-madefor-medium text-[10px] uppercase tracking-[0.6px]"
               style={{ color: palette.textMuted }}
             >
-              Completed On
+              Completed
             </Text>
             <View
-              className="h-8 w-8 items-center justify-center rounded-full"
+              className="h-7 w-7 items-center justify-center rounded-full"
               style={{ backgroundColor: isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8' }}
             >
-              <Icon d={trackerIcons.check} color={isDark ? '#6EE7B7' : '#3B6E4C'} size={15} />
+              <Icon d={trackerIcons.check} color={isDark ? '#6EE7B7' : '#3B6E4C'} size={13} />
             </View>
           </View>
           <Text
             style={{ color: palette.text }}
-            className="mt-2.5 font-sora-semibold text-[16px]"
+            className="mt-1.5 font-sora-semibold text-[15px]"
             numberOfLines={1}
             adjustsFontSizeToFit
           >
             {completedDay ?? 'Done'}
           </Text>
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+          <Text className="mt-0.5 font-madefor text-[11px]" style={{ color: palette.textMuted }}>
             {fmChecklist?.length
               ? `${fmChecklist.length} ${fmChecklist.length === 1 ? 'product' : 'products'} measured`
               : 'Site verified'}
           </Text>
         </Card>
 
-        <Card className="flex-1 p-4">
+        <Card className="flex-1 p-3.5">
           <View className="flex-row items-center justify-between gap-2">
             <Text
-              className="font-madefor-medium text-[11px] uppercase tracking-[0.6px]"
+              className="font-madefor-medium text-[10px] uppercase tracking-[0.6px]"
               style={{ color: palette.textMuted }}
             >
-              Files & Photos
+              Attachments
             </Text>
             <View
-              className="h-8 w-8 items-center justify-center rounded-full"
+              className="h-7 w-7 items-center justify-center rounded-full"
               style={{ backgroundColor: 'rgba(226,88,39,0.12)' }}
             >
-              <Icon d={trackerIcons.image} color={colors.secondary} size={15} />
+              <Icon d={trackerIcons.image} color={colors.secondary} size={13} />
             </View>
           </View>
           <Text
             style={{ color: palette.text }}
-            className="mt-2.5 font-sora-semibold text-[20px]"
+            className="mt-1.5 font-sora-semibold text-[18px]"
             numberOfLines={1}
           >
             {String(totalAttachments)}
           </Text>
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
-            {totalAttachments === 1 ? 'Attachment uploaded' : 'Attachments uploaded'}
+          <Text className="mt-0.5 font-madefor text-[11px]" style={{ color: palette.textMuted }}>
+            {totalAttachments === 1 ? 'File uploaded' : 'Files uploaded'}
           </Text>
         </Card>
       </View>
 
-      {fm.notes ? (
-        <Card className="overflow-hidden">
-          <View
-            className="p-4"
-            style={{ borderLeftWidth: 3, borderLeftColor: colors.secondary }}
-          >
-            <Text className="mb-1 font-madefor-medium text-[12px]" style={{ color: palette.textMuted }}>
-              Measurement notes
-            </Text>
-            <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: palette.text }}>
-              {fm.notes}
-            </Text>
-          </View>
-        </Card>
-      ) : null}
-
-      {(fm.required_documents?.length ?? 0) > 0 ||
-      fm.measurement_documents.length > 0 ||
-      fm.site_photos.length > 0 ||
-      !fmChecklist?.length ? (
-        <PackSections
-          compactTop
-          sections={[
-            {
-              title: 'Required Documents',
-              subtitle: 'Required documents submitted for measurement',
-              docs: fm.required_documents ?? [],
-            },
-            {
-              title: 'Measurement Documents',
-              subtitle: 'Floor plans & final measurement sheets',
-              docs: fm.measurement_documents,
-            },
-            {
-              title: 'Current Site Photos',
-              subtitle: 'Site dimensions & condition photos',
-              docs: fm.site_photos,
-            },
-          ]}
-          emptyTitle="No measurement documents yet"
-          emptySubtitle="No measurement documents or site photos uploaded yet."
-        />
-      ) : null}
-
-      {fmChecklist?.length
-        ? fmChecklist.map((item) => (
-            <View key={item.product_type} className="gap-3">
-              <View className="flex-row items-center justify-between px-1 pt-1">
+      {/* Segmented switcher when both Checklist and Documents/Notes exist */}
+      {hasChecklist && (hasTopDocs || fm.notes) ? (
+        <View
+          className="flex-row rounded-2xl p-1"
+          style={{
+            backgroundColor: palette.surfaceMuted,
+            borderWidth: 1,
+            borderColor: palette.border,
+          }}
+        >
+          {(
+            [
+              { key: 'checklist', label: `Site Checklist (${fmChecklist!.length})` },
+              {
+                key: 'documents',
+                label: `Docs & Notes (${
+                  (fm.required_documents?.length ?? 0) +
+                  fm.measurement_documents.length +
+                  fm.site_photos.length
+                })`,
+              },
+            ] as const
+          ).map((tab) => {
+            const active = activeView === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                onPress={() => setActiveView(tab.key)}
+                className="flex-1 items-center rounded-xl py-2.5 active:opacity-85"
+                style={active ? { backgroundColor: palette.surface } : undefined}
+              >
                 <Text
-                  className="font-madefor-semibold text-[11px] uppercase tracking-[0.9px]"
-                  style={{ color: palette.textMuted }}
+                  className={active ? 'font-sora-semibold text-[13px]' : 'font-madefor-medium text-[13px]'}
+                  style={{ color: active ? palette.text : palette.textMuted }}
                 >
-                  {`${item.product_type} · Site Checklist`}
+                  {tab.label}
                 </Text>
-                <View
-                  className="rounded-full px-2.5 py-0.5"
-                  style={{ backgroundColor: palette.surfaceMuted }}
-                >
-                  <Text
-                    className="font-madefor-semibold text-[11px]"
-                    style={{ color: palette.textMuted }}
-                  >
-                    {`${item.sections.length} ${item.sections.length === 1 ? 'section' : 'sections'}`}
-                  </Text>
-                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {showDocumentsTab ? (
+        <>
+          {fm.notes ? (
+            <Card className="overflow-hidden">
+              <View className="p-4" style={{ borderLeftWidth: 3, borderLeftColor: colors.secondary }}>
+                <Text className="mb-1 font-madefor-medium text-[12px]" style={{ color: palette.textMuted }}>
+                  Measurement notes
+                </Text>
+                <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: palette.text }}>
+                  {fm.notes}
+                </Text>
               </View>
-              {item.sections.map((sec) => (
-                <Card key={sec.title} className="overflow-hidden p-0">
-                  <View
-                    className="flex-row items-center justify-between px-[18px] py-3"
+            </Card>
+          ) : null}
+
+          {hasTopDocs || !hasChecklist ? (
+            <PackSections
+              compactTop
+              sections={[
+                {
+                  title: 'Required Documents',
+                  subtitle: 'Required documents submitted for measurement',
+                  docs: fm.required_documents ?? [],
+                },
+                {
+                  title: 'Measurement Documents',
+                  subtitle: 'Floor plans & final measurement sheets',
+                  docs: fm.measurement_documents,
+                },
+                {
+                  title: 'Current Site Photos',
+                  subtitle: 'Site dimensions & condition photos',
+                  docs: fm.site_photos,
+                },
+              ]}
+              emptyTitle="No measurement documents yet"
+              emptySubtitle="No measurement documents or site photos uploaded yet."
+            />
+          ) : null}
+        </>
+      ) : null}
+
+      {showChecklistTab && selectedProduct ? (
+        <View className="gap-3.5">
+          {fmChecklist!.length > 1 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8, paddingHorizontal: 2 }}
+            >
+              {fmChecklist!.map((prod, idx) => {
+                const selected = idx === Math.min(activeProductIdx, fmChecklist!.length - 1);
+                return (
+                  <Pressable
+                    key={prod.product_type}
+                    onPress={() => {
+                      setActiveProductIdx(idx);
+                      setActiveSectionIdx(0);
+                      setActiveGroupIdx(0);
+                    }}
+                    className="rounded-full px-4 py-2 active:opacity-80"
                     style={{
-                      backgroundColor: palette.surfaceMuted,
-                      borderBottomWidth: 1,
-                      borderBottomColor: palette.border,
+                      backgroundColor: selected ? colors.secondary : palette.surface,
+                      borderWidth: 1,
+                      borderColor: selected ? colors.secondary : palette.border,
                     }}
                   >
                     <Text
-                      style={{ color: palette.text }}
-                      className="font-sora-semibold text-[12px] uppercase tracking-[0.7px]"
+                      className="font-madefor-semibold text-[13px]"
+                      style={{ color: selected ? '#FFFFFF' : palette.text }}
                     >
-                      {sec.title}
+                      {prod.product_type}
                     </Text>
-                    <Text
-                      style={{ color: palette.textMuted }}
-                      className="font-madefor text-[11px]"
-                    >
-                      {`${sec.fields.length} ${sec.fields.length === 1 ? 'item' : 'items'}`}
-                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : null}
+
+          {selectedProduct.sections.length > 0 ? (() => {
+            const safeSecIdx = Math.min(activeSectionIdx, selectedProduct.sections.length - 1);
+            const activeSec = selectedProduct.sections[safeSecIdx];
+            const topGroups: string[] = [];
+            for (const f of activeSec.fields) {
+              const g = f.group_path?.[0] ?? 'General';
+              if (!topGroups.includes(g)) topGroups.push(g);
+            }
+            const hasMultipleGroups = topGroups.length > 1;
+            const safeGroupIdx = Math.min(activeGroupIdx, topGroups.length - 1);
+            const activeTopGroup = topGroups[safeGroupIdx];
+            const visibleFields = hasMultipleGroups
+              ? activeSec.fields.filter((f) => (f.group_path?.[0] ?? 'General') === activeTopGroup)
+              : activeSec.fields;
+            return (
+              <View className="gap-3">
+                <View
+                  className="flex-row flex-wrap gap-x-4 gap-y-1 px-1"
+                  style={{ borderBottomWidth: 1, borderBottomColor: palette.border }}
+                >
+                  {selectedProduct.sections.map((sec, sIdx) => {
+                    const isActive = sIdx === safeSecIdx;
+                    return (
+                      <Pressable
+                        key={sec.title}
+                        onPress={() => {
+                          setActiveSectionIdx(sIdx);
+                          setActiveGroupIdx(0);
+                        }}
+                        className="pb-2.5 active:opacity-80"
+                        style={
+                          isActive
+                            ? { borderBottomWidth: 2, borderBottomColor: colors.secondary }
+                            : undefined
+                        }
+                      >
+                        <Text
+                          className={
+                            isActive
+                              ? 'font-sora-semibold text-[13px]'
+                              : 'font-madefor-medium text-[13px]'
+                          }
+                          style={{ color: isActive ? palette.text : palette.textMuted }}
+                        >
+                          {sec.title}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {hasMultipleGroups ? (
+                  <View className="flex-row flex-wrap gap-2 px-0.5">
+                    {topGroups.map((grp, gIdx) => {
+                      const isActive = gIdx === safeGroupIdx;
+                      return (
+                        <Pressable
+                          key={grp}
+                          onPress={() => setActiveGroupIdx(gIdx)}
+                          className="rounded-full px-3.5 py-1.5 active:opacity-80"
+                          style={{
+                            backgroundColor: isActive ? palette.text : palette.surfaceMuted,
+                            borderWidth: 1,
+                            borderColor: isActive ? palette.text : palette.border,
+                          }}
+                        >
+                          <Text
+                            className="font-madefor-semibold text-[12px]"
+                            style={{ color: isActive ? palette.surface : palette.textMuted }}
+                          >
+                            {grp}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
                   </View>
-                  <View className="px-[18px] py-1">
-                    {sec.fields.map((f, idx) => {
+                ) : null}
+
+                <Card className="overflow-hidden p-0">
+                  <View className="px-4">
+                    {visibleFields.map((f, idx) => {
+                      const isLast = idx === visibleFields.length - 1;
                       const images = (f.docs ?? []).filter((d) => d.kind === 'image');
                       const files = (f.docs ?? []).filter((d) => d.kind !== 'image');
-                      const isLast = idx === sec.fields.length - 1;
+                      const isSimpleRow = !f.docs?.length && f.value.length <= 28;
+                      const displayPath = hasMultipleGroups
+                        ? (f.group_path ?? []).slice(1)
+                        : (f.group_path ?? []);
+                      const groupKey = displayPath.join(' › ');
+                      const prevDisplayPath =
+                        idx > 0
+                          ? hasMultipleGroups
+                            ? (visibleFields[idx - 1]?.group_path ?? []).slice(1)
+                            : (visibleFields[idx - 1]?.group_path ?? [])
+                          : [];
+                      const prevGroupKey = prevDisplayPath.join(' › ');
+                      const showGroupHeader = Boolean(groupKey) && groupKey !== prevGroupKey;
+                      const isInGroup = Boolean(groupKey);
                       return (
-                        <View
-                          key={`${f.label}-${idx}`}
-                          className="py-3"
-                          style={
-                            !isLast
-                              ? { borderBottomWidth: 1, borderBottomColor: palette.border }
-                              : undefined
-                          }
-                        >
-                          <View className="flex-row items-center justify-between gap-2">
-                            <Text
-                              style={{ color: palette.textMuted }}
-                              className="flex-1 font-madefor text-[12px]"
+                        <View key={`${f.label}-${idx}`}>
+                          {showGroupHeader ? (
+                            <View
+                              className="mb-1 mt-3 flex-row items-center gap-2 rounded-xl px-3 py-2"
+                              style={{ backgroundColor: palette.surfaceMuted }}
                             >
-                              {f.label}
-                            </Text>
-                            {f.docs?.length ? (
                               <View
-                                className="rounded-full px-2 py-0.5"
-                                style={{ backgroundColor: palette.surfaceMuted }}
+                                className="h-3.5 w-1 rounded-full"
+                                style={{ backgroundColor: colors.secondary }}
+                              />
+                              <Text
+                                style={{ color: palette.text }}
+                                className="flex-1 font-sora-semibold text-[12px]"
                               >
-                                <Text
-                                  className="font-madefor-medium text-[11px]"
-                                  style={{ color: palette.textMuted }}
-                                >
-                                  {`${f.docs.length} ${f.docs.length === 1 ? 'file' : 'files'}`}
-                                </Text>
-                              </View>
-                            ) : null}
-                          </View>
-                          {f.docs?.length ? (
-                            <View className="mt-2.5 gap-2.5">
-                              {images.length > 0 ? (
-                                <View className="flex-row flex-wrap gap-2">
-                                  {images.map((img, imgIdx) => (
-                                    <Pressable
-                                      key={img.id}
-                                      accessibilityRole="imagebutton"
-                                      accessibilityLabel={`View ${img.name}`}
-                                      onPress={() => openChecklistGallery(images, imgIdx)}
-                                      className="h-[88px] w-[31%] overflow-hidden rounded-2xl active:opacity-80"
-                                      style={{ backgroundColor: palette.surfaceMuted }}
-                                    >
-                                      <Image
-                                        source={{ uri: img.url }}
-                                        contentFit="cover"
-                                        transition={150}
-                                        style={{ width: '100%', height: '100%' }}
-                                      />
-                                    </Pressable>
-                                  ))}
-                                </View>
-                              ) : null}
-                              {files.length > 0 ? (
-                                <View className="gap-2">
-                                  {files.map((doc) => (
-                                    <DocumentRow key={doc.id} document={doc} />
-                                  ))}
-                                </View>
-                              ) : null}
+                                {groupKey}
+                              </Text>
+                            </View>
+                          ) : null}
+                          <View
+                            className={`py-3.5 ${isInGroup ? 'pl-3' : ''}`}
+                            style={{
+                              ...(isInGroup
+                                ? {
+                                    borderLeftWidth: 2,
+                                    borderLeftColor: palette.border,
+                                  }
+                                : {}),
+                              ...(!isLast
+                                ? { borderBottomWidth: 1, borderBottomColor: palette.border }
+                                : {}),
+                            }}
+                          >
+                          {isSimpleRow ? (
+                            <View className="flex-row items-center justify-between gap-4">
+                              <Text
+                                style={{ color: palette.textMuted }}
+                                className="flex-1 font-madefor text-[13px]"
+                              >
+                                {f.label}
+                              </Text>
+                              <Text
+                                style={{ color: palette.text }}
+                                className="text-right font-sora-semibold text-[14px]"
+                              >
+                                {f.value}
+                              </Text>
                             </View>
                           ) : (
-                            <Text
-                              style={{ color: palette.text }}
-                              className="mt-1 font-sora-medium text-[14px]"
-                            >
-                              {f.value}
-                            </Text>
+                            <View>
+                              <View className="flex-row items-center justify-between gap-2">
+                                <Text
+                                  style={{ color: palette.textMuted }}
+                                  className="flex-1 font-madefor text-[13px]"
+                                >
+                                  {f.label}
+                                </Text>
+                                {f.docs?.length ? (
+                                  <Text
+                                    className="font-madefor-medium text-[11px]"
+                                    style={{ color: palette.textMuted }}
+                                  >
+                                    {`${f.docs.length} ${f.docs.length === 1 ? 'file' : 'files'}`}
+                                  </Text>
+                                ) : null}
+                              </View>
+                              {f.docs?.length ? (
+                                <View className="mt-2.5 gap-2.5">
+                                  {images.length > 0 ? (
+                                    <View className="flex-row flex-wrap gap-2">
+                                      {images.map((img, imgIdx) => (
+                                        <Pressable
+                                          key={img.id}
+                                          accessibilityRole="imagebutton"
+                                          accessibilityLabel={`View ${img.name}`}
+                                          onPress={() => openChecklistGallery(images, imgIdx)}
+                                          className="h-[100px] w-[31%] overflow-hidden rounded-2xl active:opacity-80"
+                                          style={{ backgroundColor: palette.surfaceMuted }}
+                                        >
+                                          <Image
+                                            source={{ uri: img.url }}
+                                            contentFit="cover"
+                                            transition={150}
+                                            style={{ width: '100%', height: '100%' }}
+                                          />
+                                          <View
+                                            className="absolute bottom-0 left-0 right-0 px-2 py-1"
+                                            style={{ backgroundColor: 'rgba(0,0,0,0.58)' }}
+                                          >
+                                            <Text
+                                              numberOfLines={1}
+                                              className="font-madefor-medium text-[10px] text-white"
+                                            >
+                                              {img.name}
+                                            </Text>
+                                          </View>
+                                        </Pressable>
+                                      ))}
+                                    </View>
+                                  ) : null}
+                                  {files.length > 0 ? (
+                                    <View className="gap-2">
+                                      {files.map((doc) => (
+                                        <DocumentRow key={doc.id} document={doc} />
+                                      ))}
+                                    </View>
+                                  ) : null}
+                                </View>
+                              ) : (
+                                <Text
+                                  style={{ color: palette.text }}
+                                  className="mt-1.5 font-sora-medium text-[14px] leading-[20px]"
+                                >
+                                  {f.value}
+                                </Text>
+                              )}
+                            </View>
                           )}
+                          </View>
                         </View>
                       );
                     })}
                   </View>
                 </Card>
-              ))}
-            </View>
-          ))
-        : null}
+              </View>
+            );
+          })() : null}
+        </View>
+      ) : null}
 
       <UniversalImageViewer
         visible={viewerIndex !== null}
