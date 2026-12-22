@@ -92,8 +92,20 @@ export const openLink = (url: string) => {
   });
 };
 
+export const darkStatusMeta: Record<
+  StageStatus,
+  { label: string; fg: string; bg: string; dot: string }
+> = {
+  PENDING: { label: 'Pending', fg: '#D6D3D1', bg: 'rgba(168,162,158,0.16)', dot: '#A8A29E' },
+  IN_PROGRESS: { label: 'In progress', fg: '#93C5FD', bg: 'rgba(59,130,246,0.20)', dot: '#60A5FA' },
+  ON_HOLD: { label: 'On hold', fg: '#FCD34D', bg: 'rgba(245,158,11,0.20)', dot: '#FBBF24' },
+  DELAYED: { label: 'Delayed', fg: '#FCA5A5', bg: 'rgba(239,68,68,0.20)', dot: '#F87171' },
+  COMPLETED: { label: 'Completed', fg: '#86EFAC', bg: 'rgba(34,197,94,0.20)', dot: '#4ADE80' },
+};
+
 export function StatusChip({ status, onDark = false }: { status: StageStatus; onDark?: boolean }) {
-  const meta = statusMeta[status];
+  const { isDark } = useTheme();
+  const meta = isDark && !onDark ? darkStatusMeta[status] : statusMeta[status];
   return (
     <View
       className="flex-row items-center gap-1.5 self-start rounded-full px-2.5 py-1"
@@ -164,6 +176,7 @@ export function ProjectTracker({
   onHandoverLayout?: (y: number) => void;
   onUsableHandoverLayout?: (y: number) => void;
 }) {
+  const { palette } = useTheme();
   const { current, project } = data;
   return (
     <View>
@@ -365,7 +378,7 @@ export function ProjectTracker({
         </Card>
       ) : (
         <Card className="p-[18px]">
-          <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: body }}>
+          <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: palette.textMuted }}>
             Updates from our team will appear here as your project moves ahead.
           </Text>
         </Card>
@@ -1033,7 +1046,7 @@ function ServicingFeedbackSection({
       <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
         {targetService ? `${serviceTitle} Feedback` : 'Servicing Feedback'}
       </Text>
-      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
         How was your servicing experience? Was our team on time and did everything meet your
         expectations?
       </Text>
@@ -1369,6 +1382,7 @@ function HandoverPackView({
   emptySubtitle: string;
   headerSlot?: ReactNode;
 }) {
+  const { isDark } = useTheme();
   const visibleSections = sections.filter((s) => s.docs.length > 0);
   const allDocs = visibleSections.flatMap((s) => s.docs);
   const photoCount = allDocs.filter((d) => d.kind === 'image').length;
@@ -1377,7 +1391,13 @@ function HandoverPackView({
   return (
     <View>
       {/* Summary hero card */}
-      <View className="overflow-hidden rounded-[24px] bg-primary p-5" style={cardShadow}>
+      <View
+        className="overflow-hidden rounded-[24px] bg-primary p-5"
+        style={[
+          cardShadow,
+          isDark ? { borderWidth: 1, borderColor: 'rgba(245,239,234,0.16)' } : undefined,
+        ]}
+      >
         <View className="flex-row items-center justify-between gap-3">
           <View className="flex-row items-center gap-2 rounded-full bg-white/15 px-3 py-1">
             <View
@@ -1941,11 +1961,15 @@ export function ProductionDetailsView({
 }
 
 function Overview({ data }: { data: ProjectTrackerData }) {
+  const { isDark } = useTheme();
   const { project, current, expected_completion: expected } = data;
   const changed = expected.latest && expected.original && expected.latest !== expected.original;
 
   return (
-    <View className="rounded-[28px] bg-primary px-5 pb-5 pt-[22px]">
+    <View
+      className="rounded-[28px] bg-primary px-5 pb-5 pt-[22px]"
+      style={isDark ? { borderWidth: 1, borderColor: 'rgba(245,239,234,0.16)' } : undefined}
+    >
       <View className="flex-row items-center justify-between gap-3">
         <Text className="font-madefor text-[12px] uppercase tracking-[1px] text-white/70">
           {`Booking · ${project.lead_code}`}
@@ -2379,9 +2403,9 @@ function Milestone({
   last: boolean;
   onPress?: () => void;
 }) {
-  const { palette } = useTheme();
+  const { palette, isDark } = useTheme();
   const done = stage.status === 'COMPLETED';
-  const meta = statusMeta[stage.status];
+  const meta = isDark ? darkStatusMeta[stage.status] : statusMeta[stage.status];
   const caption = done
     ? `Completed${stage.completed_at ? ` · ${formatDay(stage.completed_at)}` : ''}`
     : current
@@ -2397,7 +2421,13 @@ function Milestone({
         : stage.key === 'DISPATCH'
           ? 'Dispatch to be scheduled'
           : 'Date to be confirmed';
-  const captionColor = current ? (stage.status === 'IN_PROGRESS' ? '#C2410C' : meta.fg) : palette.textMuted;
+  const captionColor = current
+    ? stage.status === 'IN_PROGRESS'
+      ? isDark
+        ? '#FB923C'
+        : '#C2410C'
+      : meta.fg
+    : palette.textMuted;
 
   const content = (
     <View className="flex-row items-center justify-between gap-3">
@@ -2930,14 +2960,14 @@ export function FinalMeasurementDetailsBody({
                           onPress={() => setActiveGroupIdx(gIdx)}
                           className="rounded-full px-3.5 py-1.5 active:opacity-80"
                           style={{
-                            backgroundColor: isActive ? palette.text : palette.surfaceMuted,
+                            backgroundColor: isActive ? colors.secondary : palette.surfaceMuted,
                             borderWidth: 1,
-                            borderColor: isActive ? palette.text : palette.border,
+                            borderColor: isActive ? colors.secondary : palette.border,
                           }}
                         >
                           <Text
                             className="font-madefor-semibold text-[12px]"
-                            style={{ color: isActive ? palette.surface : palette.textMuted }}
+                            style={{ color: isActive ? '#FFFFFF' : palette.textMuted }}
                           >
                             {grp}
                           </Text>
@@ -4714,10 +4744,17 @@ const kindTone: Record<string, { bg: string; fg: string; icon: string }> = {
   MILESTONE: { bg: '#DCFCE7', fg: '#15803D', icon: trackerIcons.arrow },
 };
 
+const darkKindTone: Record<string, { bg: string; fg: string; icon: string }> = {
+  HOLD: { bg: 'rgba(245,158,11,0.20)', fg: '#FBBF24', icon: trackerIcons.pause },
+  DELAYED: { bg: 'rgba(239,68,68,0.20)', fg: '#F87171', icon: trackerIcons.clock },
+  RESUMED: { bg: 'rgba(59,130,246,0.20)', fg: '#60A5FA', icon: trackerIcons.play },
+  MILESTONE: { bg: 'rgba(34,197,94,0.20)', fg: '#4ADE80', icon: trackerIcons.arrow },
+};
+
 /** A milestone reached: a compact row rather than a card. */
 export function MilestoneRow({ update }: { update: TrackerUpdate }) {
-  const { palette } = useTheme();
-  const tone = kindTone.MILESTONE;
+  const { palette, isDark } = useTheme();
+  const tone = isDark ? darkKindTone.MILESTONE : kindTone.MILESTONE;
   return (
     <View
       className="flex-row items-center gap-3 rounded-2xl border border-dashed px-3.5 py-3"
@@ -4749,11 +4786,11 @@ export function UpdateBody({
   update: TrackerUpdate;
   compact?: boolean;
 }) {
-  const { palette } = useTheme();
+  const { palette, isDark } = useTheme();
   const media = update.files.filter((f) => f.media_type !== 'DOCUMENT');
   const photos = media.filter((f) => f.media_type === 'PHOTO');
   const docs = update.files.filter((f) => f.media_type === 'DOCUMENT');
-  const tone = kindTone[update.kind];
+  const tone = (isDark ? darkKindTone : kindTone)[update.kind];
   const shown = compact ? media.slice(0, 3) : media;
   const extra = compact ? media.length - shown.length : 0;
 

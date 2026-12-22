@@ -252,6 +252,7 @@ export function DashboardHero({
   servicing?: ProjectTrackerData['servicing'];
   onPress?: () => void;
 }) {
+  const { isDark } = useTheme();
   const isPostHandover = data.completed || data.current?.key === 'SERVICING';
   const percent = isPostHandover
     ? 100
@@ -269,6 +270,7 @@ export function DashboardHero({
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={onPress ? `${data.project.name}, open project details` : undefined}
       accessibilityHint={onPress ? 'Opens project details screen' : undefined}
+      style={isDark ? { borderWidth: 1, borderColor: 'rgba(245,239,234,0.16)' } : undefined}
       className={`overflow-hidden rounded-[28px] bg-primary px-5 pb-5 pt-[22px] ${
         onPress ? 'active:opacity-90' : ''
       }`}
