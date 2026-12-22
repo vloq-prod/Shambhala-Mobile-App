@@ -240,7 +240,11 @@ export default function HomeScreen() {
 
           {data ? (
             <>
-              <DashboardHero data={data} onPress={openTracker} />
+              <DashboardHero
+                data={data}
+                servicing={tracker.data?.servicing}
+                onPress={openTracker}
+              />
 
               <PendingProjectActions
                 data={tracker.data}

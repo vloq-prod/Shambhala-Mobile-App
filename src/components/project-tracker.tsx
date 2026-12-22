@@ -32,6 +32,7 @@ import {
   type InstallationSummary,
   type ProductionSummary,
   type ProjectTrackerData,
+  type ServicingFeedback,
   type SiteReadinessSummary,
   type StageStatus,
   type TrackerDocument,
@@ -356,10 +357,6 @@ export function ProjectTracker({
         );
       })()}
 
-      {data.servicing_feedback ? (
-        <ServicingFeedbackSection data={data} />
-      ) : null}
-
       <SectionHeading>Latest update</SectionHeading>
       {data.latest_update ? (
         <Card className="p-[18px]">
@@ -472,7 +469,8 @@ export function PendingProjectActions({
     data.can_give_handover_feedback && !data.handover_feedback,
   );
   const needsServicingFeedback = Boolean(
-    data.can_give_servicing_feedback && !data.servicing_feedback,
+    data.pending_servicing_feedback ||
+      (data.can_give_servicing_feedback && !data.servicing_feedback),
   );
 
   if (
@@ -931,21 +929,58 @@ function HandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
   );
 }
 
-function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
+function ServicingFeedbackSection({
+  data,
+  pendingService,
+  leadIdOverride,
+  submittedFeedback,
+}: {
+  data?: ProjectTrackerData;
+  pendingService?: {
+    service_schedule_id: number;
+    service_no: number;
+    service_type: 'free' | 'amc';
+  } | null;
+  leadIdOverride?: number;
+  submittedFeedback?: ServicingFeedback | null;
+}) {
   const { palette } = useTheme();
-  const submitMutation = useSubmitServicingFeedback(data.project.lead_id);
+  const leadId = leadIdOverride ?? data?.project.lead_id;
+  const targetService = pendingService ?? data?.pending_servicing_feedback ?? null;
+  const existingFeedback = submittedFeedback ?? (targetService ? null : data?.servicing_feedback);
+  const rawSubmitMutation = useSubmitServicingFeedback(leadId);
+  const submitMutation = {
+    isPending: rawSubmitMutation.isPending,
+    mutate: (
+      p: { rating: number; remarks: string | null },
+      opts?: Parameters<typeof rawSubmitMutation.mutate>[1],
+    ) =>
+      rawSubmitMutation.mutate(
+        {
+          ...p,
+          ...(targetService ? { service_schedule_id: targetService.service_schedule_id } : {}),
+        },
+        opts,
+      ),
+  };
   const [open, setOpen] = useState(false);
   const [thankYouOpen, setThankYouOpen] = useState(false);
   const [rating, setRating] = useState(0);
   const [remarks, setRemarks] = useState('');
 
-  if (data.servicing_feedback) {
-    const sf = data.servicing_feedback;
+  const serviceTitle = targetService
+    ? `${formatServiceOrdinal(targetService.service_no)} Service${
+        targetService.service_type === 'amc' ? ' (AMC)' : ''
+      }`
+    : 'Servicing';
+
+  if (existingFeedback) {
+    const sf = existingFeedback;
     return (
       <>
         <Card className="mt-4 p-[18px]">
         <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
-          Your Servicing Feedback (Submitted)
+          {targetService ? `${serviceTitle} Feedback (Submitted)` : 'Your Servicing Feedback (Submitted)'}
         </Text>
         <View className="mt-2.5 flex-row gap-1">
           {[1, 2, 3, 4, 5].map((n) => (
@@ -970,13 +1005,15 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
     return (
       <Card className="mt-4 border border-secondary/25 p-[18px]">
         <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
-          Action Needed
+          {targetService ? `Action Needed · ${serviceTitle}` : 'Action Needed'}
         </Text>
         <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
-          Share your servicing feedback
+          {targetService ? `Share feedback for ${serviceTitle}` : 'Share your servicing feedback'}
         </Text>
         <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
-          Your servicing is complete! Tap below to rate your experience.
+          {targetService
+            ? `Your ${serviceTitle.toLowerCase()} is complete! Tap below to rate your experience.`
+            : 'Your servicing is complete! Tap below to rate your experience.'}
         </Text>
         <Pressable
           onPress={() => setOpen(true)}
@@ -991,10 +1028,10 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
   return (
     <Card className="mt-4 border border-secondary/25 p-[18px]">
       <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
-        Action Needed
+        {targetService ? `Action Needed · ${serviceTitle}` : 'Action Needed'}
       </Text>
       <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
-        Servicing Feedback
+        {targetService ? `${serviceTitle} Feedback` : 'Servicing Feedback'}
       </Text>
       <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
         How was your servicing experience? Was our team on time and did everything meet your
@@ -1526,7 +1563,7 @@ export function HandoverDetailsView({
   );
 }
 
-const formatServiceOrdinal = (n: number) => {
+export const formatServiceOrdinal = (n: number) => {
   const mod100 = n % 100;
   if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
   if (n % 10 === 1) return `${n}st`;
@@ -1777,6 +1814,18 @@ export function ServicingDetailsView({
                     </View>
                   );
                 })()}
+
+                {svc.feedback || svc.can_give_feedback ? (
+                  <ServicingFeedbackSection
+                    leadIdOverride={project.lead_id}
+                    pendingService={{
+                      service_schedule_id: svc.id,
+                      service_no: svc.service_no,
+                      service_type: svc.service_type,
+                    }}
+                    submittedFeedback={svc.feedback}
+                  />
+                ) : null}
               </Card>
             );
           })}

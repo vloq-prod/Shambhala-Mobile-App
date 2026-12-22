@@ -4,7 +4,12 @@ import type { PropsWithChildren, ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { formatDay, StatusChip } from '@/components/project-tracker';
+import {
+  formatDay,
+  formatMonthYear,
+  formatServiceOrdinal,
+  StatusChip,
+} from '@/components/project-tracker';
 import { cardShadow, Icon, icons } from '@/components/project-ui';
 import { dashboardImages, projectPhoto } from '@/constants/dashboard-images';
 import { colors } from '@/constants/theme';
@@ -17,7 +22,7 @@ import {
   type TeamMember,
 } from '@/lib/dashboard-api';
 import type { ClientBooking } from '@/lib/dashboard-mock';
-import type { TrackerStage } from '@/lib/projects-api';
+import type { ProjectTrackerData, TrackerStage } from '@/lib/projects-api';
 
 // Home dashboard building blocks. Read-only for the client.
 
@@ -238,12 +243,24 @@ export function ProgressRing({
 
 /* --------------------------------- Hero ---------------------------------- */
 
-export function DashboardHero({ data, onPress }: { data: DashboardData; onPress?: () => void }) {
+export function DashboardHero({
+  data,
+  servicing,
+  onPress,
+}: {
+  data: DashboardData;
+  servicing?: ProjectTrackerData['servicing'];
+  onPress?: () => void;
+}) {
   const isPostHandover = data.completed || data.current?.key === 'SERVICING';
   const percent = isPostHandover
     ? 100
     : Math.round((data.milestones_completed / data.milestones_total) * 100);
   const stageNo = isPostHandover ? data.milestones_total : data.milestones_completed + 1;
+  const nextService = servicing?.services?.find(
+    (s) => s.status !== 'completed' && s.status !== 'rejected',
+  );
+  const nextServiceMonth = nextService ? formatMonthYear(nextService.scheduled_for) : null;
 
   return (
     <Pressable
@@ -332,6 +349,30 @@ export function DashboardHero({ data, onPress }: { data: DashboardData; onPress?
           <Text className="font-madefor-medium text-[12px] text-white/70">
             {inDays(data.actual_ready_date)}
           </Text>
+        </View>
+      ) : null}
+
+      {isPostHandover && nextService ? (
+        <View className="mt-4 flex-row items-center gap-3 rounded-[18px] bg-white/10 px-4 py-3.5">
+          <View
+            className="h-10 w-10 items-center justify-center rounded-full"
+            style={{ backgroundColor: colors.secondary }}
+          >
+            <Icon d={dashIcons.calendar} color="#FFFFFF" size={18} />
+          </View>
+          <View className="flex-1">
+            <Text className="font-madefor text-[12px] text-white/70">
+              {`Next: ${formatServiceOrdinal(nextService.service_no)} Service${
+                nextService.service_type === 'amc' ? ' (AMC)' : ''
+              }`}
+            </Text>
+            <Text className="mt-0.5 font-sora-semibold text-[16px] text-white">
+              {nextServiceMonth ?? 'To be confirmed'}
+            </Text>
+          </View>
+          <View className="rounded-full bg-white/15 px-2.5 py-1">
+            <Text className="font-madefor-medium text-[11px] text-white">Upcoming</Text>
+          </View>
         </View>
       ) : null}
     </Pressable>
