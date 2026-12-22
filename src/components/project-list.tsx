@@ -576,7 +576,11 @@ export function FinalMeasurementDetailsScreen({
       onBack={onBack}
       renderBody={(data) =>
         data.final_measurement ? (
-          <FinalMeasurementDetailsBody fm={data.final_measurement} project={data.project} />
+          <FinalMeasurementDetailsBody
+            fm={data.final_measurement}
+            project={data.project}
+            fmChecklist={data.fm_checklist}
+          />
         ) : (
           <EmptyStageNotice text="Final measurement details are not available yet." />
         )
