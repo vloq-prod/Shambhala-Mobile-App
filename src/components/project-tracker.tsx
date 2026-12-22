@@ -2570,8 +2570,31 @@ export function FinalMeasurementDetailsBody({
   fmChecklist?: ProjectTrackerData['fm_checklist'];
 }) {
   const { palette, isDark } = useTheme();
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [viewerImages, setViewerImages] = useState<{ uri: string; name?: string }[]>([]);
+
+  const openChecklistGallery = (images: TrackerDocument[], startIndex: number) => {
+    setViewerImages(images.map((img) => ({ uri: img.url, name: img.name })));
+    setViewerIndex(startIndex);
+  };
   const completedDay = fm.completed_at ? formatDay(fm.completed_at) : null;
   const hasAnyDocs = fm.measurement_documents.length > 0 || fm.site_photos.length > 0;
+
+  const totalChecklistAttachments = (fmChecklist ?? []).reduce(
+    (sum, item) =>
+      sum +
+      item.sections.reduce(
+        (sSum, sec) =>
+          sSum + sec.fields.reduce((fSum, f) => fSum + (f.docs?.length ?? 0), 0),
+        0,
+      ),
+    0,
+  );
+  const totalAttachments =
+    (fm.required_documents?.length ?? 0) +
+    fm.measurement_documents.length +
+    fm.site_photos.length +
+    totalChecklistAttachments;
 
   return (
     <View className="gap-5">
@@ -2592,7 +2615,7 @@ export function FinalMeasurementDetailsBody({
           Final measurement done<Text className="text-secondary">.</Text>
         </Text>
         <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: palette.textMuted }}>
-          Your site dimensions and photos are captured.
+          Your site dimensions, checklist, and photos are captured.
         </Text>
 
         <View className="mt-4 items-center">
@@ -2608,76 +2631,246 @@ export function FinalMeasurementDetailsBody({
         </View>
       </View>
 
+      <View className="flex-row gap-3">
+        <Card className="flex-1 p-4">
+          <View className="flex-row items-center justify-between gap-2">
+            <Text
+              className="font-madefor-medium text-[11px] uppercase tracking-[0.6px]"
+              style={{ color: palette.textMuted }}
+            >
+              Completed On
+            </Text>
+            <View
+              className="h-8 w-8 items-center justify-center rounded-full"
+              style={{ backgroundColor: isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8' }}
+            >
+              <Icon d={trackerIcons.check} color={isDark ? '#6EE7B7' : '#3B6E4C'} size={15} />
+            </View>
+          </View>
+          <Text
+            style={{ color: palette.text }}
+            className="mt-2.5 font-sora-semibold text-[16px]"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {completedDay ?? 'Done'}
+          </Text>
+          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+            {fmChecklist?.length
+              ? `${fmChecklist.length} ${fmChecklist.length === 1 ? 'product' : 'products'} measured`
+              : 'Site verified'}
+          </Text>
+        </Card>
+
+        <Card className="flex-1 p-4">
+          <View className="flex-row items-center justify-between gap-2">
+            <Text
+              className="font-madefor-medium text-[11px] uppercase tracking-[0.6px]"
+              style={{ color: palette.textMuted }}
+            >
+              Files & Photos
+            </Text>
+            <View
+              className="h-8 w-8 items-center justify-center rounded-full"
+              style={{ backgroundColor: 'rgba(226,88,39,0.12)' }}
+            >
+              <Icon d={trackerIcons.image} color={colors.secondary} size={15} />
+            </View>
+          </View>
+          <Text
+            style={{ color: palette.text }}
+            className="mt-2.5 font-sora-semibold text-[20px]"
+            numberOfLines={1}
+          >
+            {String(totalAttachments)}
+          </Text>
+          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+            {totalAttachments === 1 ? 'Attachment uploaded' : 'Attachments uploaded'}
+          </Text>
+        </Card>
+      </View>
+
       {fm.notes ? (
-        <View
-          style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
-          className="rounded-[22px] p-5"
-        >
-          <Text className="mb-1.5 font-madefor-medium text-[12px]" style={{ color: palette.textMuted }}>
-            Measurement notes
-          </Text>
-          <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: palette.text }}>
-            {fm.notes}
-          </Text>
-        </View>
+        <Card className="overflow-hidden">
+          <View
+            className="p-4"
+            style={{ borderLeftWidth: 3, borderLeftColor: colors.secondary }}
+          >
+            <Text className="mb-1 font-madefor-medium text-[12px]" style={{ color: palette.textMuted }}>
+              Measurement notes
+            </Text>
+            <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: palette.text }}>
+              {fm.notes}
+            </Text>
+          </View>
+        </Card>
       ) : null}
 
-      <PackSections
-        compactTop
-        sections={[
-          {
-            title: 'Required Documents',
-            subtitle: 'Floor plans & final measurement sheets',
-            docs: fm.measurement_documents,
-          },
-          {
-            title: 'Current Site Photos',
-            subtitle: 'Site dimensions & condition photos',
-            docs: fm.site_photos,
-          },
-        ]}
-        emptyTitle="No measurement documents yet"
-        emptySubtitle="No measurement documents or site photos uploaded yet."
-      />
+      {(fm.required_documents?.length ?? 0) > 0 ||
+      fm.measurement_documents.length > 0 ||
+      fm.site_photos.length > 0 ||
+      !fmChecklist?.length ? (
+        <PackSections
+          compactTop
+          sections={[
+            {
+              title: 'Required Documents',
+              subtitle: 'Required documents submitted for measurement',
+              docs: fm.required_documents ?? [],
+            },
+            {
+              title: 'Measurement Documents',
+              subtitle: 'Floor plans & final measurement sheets',
+              docs: fm.measurement_documents,
+            },
+            {
+              title: 'Current Site Photos',
+              subtitle: 'Site dimensions & condition photos',
+              docs: fm.site_photos,
+            },
+          ]}
+          emptyTitle="No measurement documents yet"
+          emptySubtitle="No measurement documents or site photos uploaded yet."
+        />
+      ) : null}
 
       {fmChecklist?.length
         ? fmChecklist.map((item) => (
             <View key={item.product_type} className="gap-3">
-              <SectionHeading>{`${item.product_type} · Site Checklist`}</SectionHeading>
-              {item.sections.map((sec) => (
-                <Card key={sec.title} className="p-[18px]">
+              <View className="flex-row items-center justify-between px-1 pt-1">
+                <Text
+                  className="font-madefor-semibold text-[11px] uppercase tracking-[0.9px]"
+                  style={{ color: palette.textMuted }}
+                >
+                  {`${item.product_type} · Site Checklist`}
+                </Text>
+                <View
+                  className="rounded-full px-2.5 py-0.5"
+                  style={{ backgroundColor: palette.surfaceMuted }}
+                >
                   <Text
+                    className="font-madefor-semibold text-[11px]"
                     style={{ color: palette.textMuted }}
-                    className="mb-2 font-madefor-semibold text-[11px] uppercase tracking-[0.8px]"
                   >
-                    {sec.title}
+                    {`${item.sections.length} ${item.sections.length === 1 ? 'section' : 'sections'}`}
                   </Text>
-                  <View className="gap-2.5">
-                    {sec.fields.map((f, idx) => (
-                      <View
-                        key={`${f.label}-${idx}`}
-                        className="border-b border-primary/10 pb-2 last:border-b-0 last:pb-0"
-                      >
-                        <Text
-                          style={{ color: palette.textMuted }}
-                          className="font-madefor text-[12px]"
+                </View>
+              </View>
+              {item.sections.map((sec) => (
+                <Card key={sec.title} className="overflow-hidden p-0">
+                  <View
+                    className="flex-row items-center justify-between px-[18px] py-3"
+                    style={{
+                      backgroundColor: palette.surfaceMuted,
+                      borderBottomWidth: 1,
+                      borderBottomColor: palette.border,
+                    }}
+                  >
+                    <Text
+                      style={{ color: palette.text }}
+                      className="font-sora-semibold text-[12px] uppercase tracking-[0.7px]"
+                    >
+                      {sec.title}
+                    </Text>
+                    <Text
+                      style={{ color: palette.textMuted }}
+                      className="font-madefor text-[11px]"
+                    >
+                      {`${sec.fields.length} ${sec.fields.length === 1 ? 'item' : 'items'}`}
+                    </Text>
+                  </View>
+                  <View className="px-[18px] py-1">
+                    {sec.fields.map((f, idx) => {
+                      const images = (f.docs ?? []).filter((d) => d.kind === 'image');
+                      const files = (f.docs ?? []).filter((d) => d.kind !== 'image');
+                      const isLast = idx === sec.fields.length - 1;
+                      return (
+                        <View
+                          key={`${f.label}-${idx}`}
+                          className="py-3"
+                          style={
+                            !isLast
+                              ? { borderBottomWidth: 1, borderBottomColor: palette.border }
+                              : undefined
+                          }
                         >
-                          {f.label}
-                        </Text>
-                        <Text
-                          style={{ color: palette.text }}
-                          className="mt-0.5 font-sora-medium text-[14px]"
-                        >
-                          {f.value}
-                        </Text>
-                      </View>
-                    ))}
+                          <View className="flex-row items-center justify-between gap-2">
+                            <Text
+                              style={{ color: palette.textMuted }}
+                              className="flex-1 font-madefor text-[12px]"
+                            >
+                              {f.label}
+                            </Text>
+                            {f.docs?.length ? (
+                              <View
+                                className="rounded-full px-2 py-0.5"
+                                style={{ backgroundColor: palette.surfaceMuted }}
+                              >
+                                <Text
+                                  className="font-madefor-medium text-[11px]"
+                                  style={{ color: palette.textMuted }}
+                                >
+                                  {`${f.docs.length} ${f.docs.length === 1 ? 'file' : 'files'}`}
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
+                          {f.docs?.length ? (
+                            <View className="mt-2.5 gap-2.5">
+                              {images.length > 0 ? (
+                                <View className="flex-row flex-wrap gap-2">
+                                  {images.map((img, imgIdx) => (
+                                    <Pressable
+                                      key={img.id}
+                                      accessibilityRole="imagebutton"
+                                      accessibilityLabel={`View ${img.name}`}
+                                      onPress={() => openChecklistGallery(images, imgIdx)}
+                                      className="h-[88px] w-[31%] overflow-hidden rounded-2xl active:opacity-80"
+                                      style={{ backgroundColor: palette.surfaceMuted }}
+                                    >
+                                      <Image
+                                        source={{ uri: img.url }}
+                                        contentFit="cover"
+                                        transition={150}
+                                        style={{ width: '100%', height: '100%' }}
+                                      />
+                                    </Pressable>
+                                  ))}
+                                </View>
+                              ) : null}
+                              {files.length > 0 ? (
+                                <View className="gap-2">
+                                  {files.map((doc) => (
+                                    <DocumentRow key={doc.id} document={doc} />
+                                  ))}
+                                </View>
+                              ) : null}
+                            </View>
+                          ) : (
+                            <Text
+                              style={{ color: palette.text }}
+                              className="mt-1 font-sora-medium text-[14px]"
+                            >
+                              {f.value}
+                            </Text>
+                          )}
+                        </View>
+                      );
+                    })}
                   </View>
                 </Card>
               ))}
             </View>
           ))
         : null}
+
+      <UniversalImageViewer
+        visible={viewerIndex !== null}
+        images={viewerImages}
+        initialIndex={viewerIndex ?? 0}
+        allowDownload={false}
+        onClose={() => setViewerIndex(null)}
+      />
     </View>
   );
 }

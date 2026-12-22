@@ -55,6 +55,7 @@ export interface BookingConfirmation {
 export interface FinalMeasurementSummary {
   completed_at: string | null;
   notes: string | null;
+  required_documents?: TrackerDocument[];
   measurement_documents: TrackerDocument[];
   site_photos: TrackerDocument[];
 }
@@ -335,7 +336,7 @@ export interface ProjectTrackerData {
     product_type: string;
     sections: {
       title: string;
-      fields: { label: string; value: string }[];
+      fields: { label: string; value: string; docs?: TrackerDocument[] }[];
     }[];
   }[];
   client_approval?: ClientApprovalSummary | null;
