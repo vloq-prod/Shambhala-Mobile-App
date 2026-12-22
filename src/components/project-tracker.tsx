@@ -503,15 +503,15 @@ export function PendingProjectActions({
         </View>
       ) : null}
 
-      {needsUsableFeedback ? (
-        <View onLayout={(e) => onUsableHandoverLayout?.(e.nativeEvent.layout.y)}>
-          <UsableHandoverFeedbackSection data={data} />
-        </View>
-      ) : null}
-
       {needsFinalConfirm ? (
         <View onLayout={(e) => onHandoverLayout?.(e.nativeEvent.layout.y)}>
           <FinalHandoverConfirmSection leadId={data.project.lead_id} />
+        </View>
+      ) : null}
+
+      {needsUsableFeedback ? (
+        <View onLayout={(e) => onUsableHandoverLayout?.(e.nativeEvent.layout.y)}>
+          <UsableHandoverFeedbackSection data={data} />
         </View>
       ) : null}
 
