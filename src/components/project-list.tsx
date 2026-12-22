@@ -521,7 +521,11 @@ export function FinalMeasurementDetailsScreen({
       onBack={onBack}
       renderBody={(data) =>
         data.final_measurement ? (
-          <FinalMeasurementDetailsBody fm={data.final_measurement} project={data.project} />
+          <FinalMeasurementDetailsBody
+            fm={data.final_measurement}
+            project={data.project}
+            fmChecklist={data.fm_checklist}
+          />
         ) : (
           <View className="rounded-[22px] border border-primary/10 bg-white p-5">
             <Text className="font-madefor text-[14px] text-primary/60">

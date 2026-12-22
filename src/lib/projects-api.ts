@@ -306,6 +306,13 @@ export interface ProjectTrackerData {
   stages: TrackerStage[];
   booking: BookingConfirmation | null;
   final_measurement?: FinalMeasurementSummary | null;
+  fm_checklist?: {
+    product_type: string;
+    sections: {
+      title: string;
+      fields: { label: string; value: string }[];
+    }[];
+  }[];
   client_approval?: ClientApprovalSummary | null;
   /** Present only for vendors running Client Docs & Approval as one stage. */
   client_docs?: ClientDocsSummary | null;

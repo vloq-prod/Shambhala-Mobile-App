@@ -1907,9 +1907,11 @@ export function BookingDetailsBody({
 export function FinalMeasurementDetailsBody({
   fm,
   project,
+  fmChecklist,
 }: {
   fm: FinalMeasurementSummary;
   project: ProjectTrackerData['project'];
+  fmChecklist?: ProjectTrackerData['fm_checklist'];
 }) {
   const { palette, isDark } = useTheme();
   const completedDay = fm.completed_at ? formatDay(fm.completed_at) : null;
@@ -1996,6 +1998,45 @@ export function FinalMeasurementDetailsBody({
           </Text>
         </View>
       ) : null}
+
+      {fmChecklist?.length
+        ? fmChecklist.map((item) => (
+            <View key={item.product_type} className="gap-3">
+              <SectionHeading>{`${item.product_type} · Site Checklist`}</SectionHeading>
+              {item.sections.map((sec) => (
+                <Card key={sec.title} className="p-[18px]">
+                  <Text
+                    style={{ color: palette.textMuted }}
+                    className="mb-2 font-madefor-semibold text-[11px] uppercase tracking-[0.8px]"
+                  >
+                    {sec.title}
+                  </Text>
+                  <View className="gap-2.5">
+                    {sec.fields.map((f, idx) => (
+                      <View
+                        key={`${f.label}-${idx}`}
+                        className="border-b border-primary/10 pb-2 last:border-b-0 last:pb-0"
+                      >
+                        <Text
+                          style={{ color: palette.textMuted }}
+                          className="font-madefor text-[12px]"
+                        >
+                          {f.label}
+                        </Text>
+                        <Text
+                          style={{ color: palette.text }}
+                          className="mt-0.5 font-sora-medium text-[14px]"
+                        >
+                          {f.value}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </Card>
+              ))}
+            </View>
+          ))
+        : null}
     </View>
   );
 }
