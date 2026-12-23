@@ -207,12 +207,13 @@ export function ProjectTracker({
                   {
                     key: 'PRE_PRODUCTION' as TrackerStage['key'],
                     name: 'Pre-production',
-                    status:
-                      s.status === 'COMPLETED' || s.status === 'IN_PROGRESS'
+                    status: data.is_pre_production
+                      ? ('IN_PROGRESS' as const)
+                      : s.status === 'COMPLETED' || s.status === 'IN_PROGRESS'
                         ? ('COMPLETED' as const)
                         : ('PENDING' as const),
                     started_at: s.started_at,
-                    completed_at: s.started_at,
+                    completed_at: data.is_pre_production ? null : s.started_at,
                     original_expected_date: null,
                     latest_expected_date: null,
                     hold: null,
@@ -220,7 +221,14 @@ export function ProjectTracker({
                     revised: false,
                     items: [],
                   },
-                  s,
+                  data.is_pre_production
+                    ? {
+                        ...s,
+                        status: 'PENDING' as const,
+                        started_at: null,
+                        completed_at: null,
+                      }
+                    : s,
                 ]
               : s.key === 'HANDOVER' && data.usable_handover
               ? [
@@ -242,8 +250,14 @@ export function ProjectTracker({
               : [s],
           )
           .map((stage, index, arr) => {
-            const isCurrent = stage.key === current?.key;
-            const currentIndex = current ? arr.findIndex((s) => s.key === current.key) : -1;
+            const isCurrent = data.is_pre_production
+              ? (stage.key as string) === 'PRE_PRODUCTION'
+              : stage.key === current?.key;
+            const currentIndex = data.is_pre_production
+              ? arr.findIndex((s) => (s.key as string) === 'PRE_PRODUCTION')
+              : current
+                ? arr.findIndex((s) => s.key === current.key)
+                : -1;
             const postHandover = project.completed || current?.key === 'SERVICING';
             const reached =
               postHandover ||
@@ -3697,9 +3711,9 @@ export function DispatchPlanningDetailsBody({
   const [savedNotice, setSavedNotice] = useState(false);
 
   const dateOptions = (() => {
-    const out: { iso: string; weekday: string; day: string; month: string }[] = [];
+    const out: { iso: string; weekday: string; day: string; month: string; disabled: boolean }[] = [];
     const base = new Date();
-    for (let i = 1; i <= 30; i++) {
+    for (let i = 2; i <= 31; i++) {
       const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
       const yyyy = d.getFullYear();
       const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -3709,6 +3723,7 @@ export function DispatchPlanningDetailsBody({
         weekday: format(d, 'EEE'),
         day: format(d, 'd'),
         month: format(d, 'MMM'),
+        disabled: d.getDay() === 0,
       });
     }
     return out;
@@ -3840,15 +3855,23 @@ export function DispatchPlanningDetailsBody({
               contentContainerStyle={{ gap: 8 }}
             >
               {dateOptions.map((opt) => {
-                const active = selectedDate === opt.iso;
+                const active = !opt.disabled && selectedDate === opt.iso;
                 return (
                   <Pressable
                     key={opt.iso}
-                    onPress={() => setSelectedDate(opt.iso)}
+                    disabled={opt.disabled}
+                    onPress={() => {
+                      if (!opt.disabled) setSelectedDate(opt.iso);
+                    }}
                     className="h-[74px] w-[58px] items-center justify-center rounded-[18px] border-[1.5px]"
                     style={{
                       borderColor: active ? colors.secondary : palette.border,
-                      backgroundColor: active ? colors.secondary : palette.surfaceMuted,
+                      backgroundColor: active
+                        ? colors.secondary
+                        : opt.disabled
+                          ? palette.surface
+                          : palette.surfaceMuted,
+                      opacity: opt.disabled ? 0.38 : 1,
                     }}
                   >
                     <Text
@@ -3859,7 +3882,10 @@ export function DispatchPlanningDetailsBody({
                     </Text>
                     <Text
                       className="font-sora-semibold text-[16px]"
-                      style={{ color: active ? '#FFFFFF' : palette.text }}
+                      style={{
+                        color: active ? '#FFFFFF' : opt.disabled ? palette.textMuted : palette.text,
+                        textDecorationLine: opt.disabled ? 'line-through' : 'none',
+                      }}
                     >
                       {opt.day}
                     </Text>
@@ -3873,6 +3899,9 @@ export function DispatchPlanningDetailsBody({
                 );
               })}
             </ScrollView>
+            <Text className="mt-1.5 font-madefor text-[11px]" style={{ color: palette.textMuted }}>
+              Earliest selectable date is 2 days from today (Sundays excluded).
+            </Text>
           </View>
 
           <View>
@@ -5143,10 +5172,10 @@ export function InstallationDetailsBody({
                       }}
                     >
                       <Text
-                        className="font-sora-semibold text-[11px]"
+                        className="font-sora-semibold text-[12px]"
                         style={{ color: isOpen ? '#FFFFFF' : colors.secondary }}
                       >
-                        D{dayNumber}
+                        {dayNumber}
                       </Text>
                     </View>
                     {!isLast ? (

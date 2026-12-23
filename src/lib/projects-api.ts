@@ -329,6 +329,7 @@ export interface ProjectTrackerData {
   };
   expected_completion: { original: string | null; latest: string | null };
   current: CurrentStage | null;
+  is_pre_production?: boolean;
   stages: TrackerStage[];
   booking: BookingConfirmation | null;
   final_measurement?: FinalMeasurementSummary | null;

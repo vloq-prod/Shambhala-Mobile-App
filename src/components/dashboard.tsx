@@ -343,12 +343,12 @@ export function DashboardHero({
             <Icon d={dashIcons.truck} color="#FFFFFF" size={19} />
           </View>
           <View className="flex-1">
-            <Text className="font-madefor text-[12px] text-white/70">Actual ready date</Text>
+            <Text className="font-madefor-medium text-[12px] text-white/85">Actual Dispatch date</Text>
             <Text className="mt-0.5 font-sora-semibold text-[16px] text-white">
               {formatDay(data.actual_ready_date)}
             </Text>
           </View>
-          <Text className="font-madefor-medium text-[12px] text-white/70">
+          <Text className="font-madefor-medium text-[12px] text-white/85">
             {inDays(data.actual_ready_date)}
           </Text>
         </View>
