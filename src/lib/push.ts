@@ -78,6 +78,11 @@ const dispatchPlanningFormLeadOf = (data: unknown) => {
   return d.type === 'DISPATCH_PLANNING_FORM' ? positive(d.lead_id ?? d.leadId) : null;
 };
 
+const designApprovalLeadOf = (data: unknown) => {
+  const d = (data ?? {}) as ChatPushData;
+  return d.type === 'DESIGN_APPROVAL_REQUESTED' ? positive(d.lead_id ?? d.leadId) : null;
+};
+
 const pushAvailable = () => Platform.OS !== 'web' && !IS_DEMO && Device.isDevice;
 
 if (Platform.OS !== 'web') {
@@ -186,6 +191,14 @@ function openFromPush(data: unknown) {
     });
     return;
   }
+  const designApprovalLead = designApprovalLeadOf(data);
+  if (designApprovalLead) {
+    router.push({
+      pathname: '/project/client-approval/[leadId]',
+      params: { leadId: String(designApprovalLead) },
+    });
+    return;
+  }
   const complaint = complaintOf(data);
   if (complaint) {
     router.push({ pathname: '/home/complaints/[id]', params: { id: String(complaint) } });
@@ -233,11 +246,14 @@ export function useClientPush() {
         erdUpdatedLeadOf(data) ??
         usableHandoverConfirmLeadOf(data) ??
         finalHandoverConfirmLeadOf(data) ??
-        dispatchPlanningFormLeadOf(data);
+        dispatchPlanningFormLeadOf(data) ??
+        designApprovalLeadOf(data);
       if (trackerLead) {
         void queryClient.invalidateQueries({ queryKey: ['client-project-tracker', trackerLead] });
         void queryClient.invalidateQueries({ queryKey: ['project-tracker', trackerLead] });
         void queryClient.invalidateQueries({ queryKey: ['project-updates', trackerLead] });
+        void queryClient.invalidateQueries({ queryKey: ['client-dashboard'] });
+        void queryClient.invalidateQueries({ queryKey: ['client-chat-threads'] });
       }
     });
     return () => received.remove();

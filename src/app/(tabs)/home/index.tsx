@@ -61,7 +61,7 @@ function greeting() {
 
 export default function HomeScreen() {
   const auth = useAppSelector((state) => state.auth);
-  const { palette } = useTheme();
+  const { palette, isDark } = useTheme();
   const padding = useTabScreenPadding();
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const [selectedId, setSelectedId] = useState<number | undefined>();
@@ -206,32 +206,55 @@ export default function HomeScreen() {
                 <Text className="text-secondary">.</Text>
               </Text>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Notifications, new updates"
-              hitSlop={8}
-              onPress={() => router.push('/home/notifications' as never)}
-              style={{ backgroundColor: palette.surface, borderColor: palette.border }}
-              className="h-12 w-12 items-center justify-center rounded-full border active:opacity-70"
-            >
-              <Icon d={dashIcons.bell} color={palette.primary} size={22} />
-              {tracker.data?.needs_usable_handover_confirmation ||
-              tracker.data?.needs_final_handover_confirmation ||
-              tracker.data?.needs_dispatch_planning_details ||
-              tracker.data?.is_so_value_received ||
-              tracker.data?.current?.key === 'SITE_READINESS' ||
-              (tracker.data?.stages?.find((s) => s.key === 'PRODUCTION')?.status === 'COMPLETED' &&
-                tracker.data?.stages?.find((s) => s.key === 'SITE_READINESS')?.status !==
-                  'COMPLETED') ||
-              tracker.data?.can_give_servicing_feedback ||
-              tracker.data?.can_give_handover_feedback ||
-              tracker.data?.can_give_usable_handover_feedback ? (
-                <View
-                  className="absolute right-[11px] top-[10px] h-[10px] w-[10px] rounded-full border-2 border-white"
-                  style={{ backgroundColor: '#EF4444' }}
-                />
-              ) : null}
-            </Pressable>
+            {(() => {
+              const hasClientAction = Boolean(
+                tracker.data?.client_docs?.review?.can_decide ||
+                  tracker.data?.needs_usable_handover_confirmation ||
+                  tracker.data?.needs_final_handover_confirmation ||
+                  tracker.data?.needs_dispatch_planning_details,
+              );
+              const hasNotification = Boolean(
+                hasClientAction ||
+                  tracker.data?.is_so_value_received ||
+                  tracker.data?.current?.key === 'SITE_READINESS' ||
+                  (tracker.data?.stages?.find((s) => s.key === 'PRODUCTION')?.status === 'COMPLETED' &&
+                    tracker.data?.stages?.find((s) => s.key === 'SITE_READINESS')?.status !==
+                      'COMPLETED') ||
+                  tracker.data?.can_give_servicing_feedback ||
+                  tracker.data?.can_give_handover_feedback ||
+                  tracker.data?.can_give_usable_handover_feedback,
+              );
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Notifications, new updates"
+                  hitSlop={8}
+                  onPress={() => router.push('/home/notifications' as never)}
+                  style={{
+                    backgroundColor: hasClientAction
+                      ? isDark
+                        ? 'rgba(226,88,39,0.22)'
+                        : '#FFF3ED'
+                      : palette.surface,
+                    borderColor: hasClientAction ? colors.secondary : palette.border,
+                    borderWidth: hasClientAction ? 1.5 : 1,
+                  }}
+                  className="h-12 w-12 items-center justify-center rounded-full active:opacity-70"
+                >
+                  <Icon
+                    d={dashIcons.bell}
+                    color={hasClientAction ? colors.secondary : palette.primary}
+                    size={22}
+                  />
+                  {hasNotification ? (
+                    <View
+                      className="absolute right-[9px] top-[9px] h-[11px] w-[11px] rounded-full border-2 border-white"
+                      style={{ backgroundColor: hasClientAction ? colors.secondary : '#EF4444' }}
+                    />
+                  ) : null}
+                </Pressable>
+              );
+            })()}
           </View>
 
           {activeId !== undefined ? (

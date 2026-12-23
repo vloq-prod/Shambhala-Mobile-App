@@ -417,55 +417,129 @@ function StarIcon({ filled, size = 36 }: { filled: boolean; size?: number }) {
   );
 }
 
-function DesignApprovalActionCard({ onPress }: { onPress: () => void }) {
-  const { palette } = useTheme();
+function DesignApprovalActionCard({
+  onPress,
+  isRevision = false,
+  round,
+}: {
+  onPress: () => void;
+  isRevision?: boolean;
+  round?: number;
+}) {
+  const { palette, isDark } = useTheme();
   return (
-    <Card className="mt-4 border border-secondary/25 p-[18px]">
-      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
-        Action Needed · Design Approval
-      </Text>
-      <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
-        Review & approve your designs
-      </Text>
-      <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
-        Your design documents are ready for review. Tap below to approve or request changes.
-      </Text>
+    <View
+      className="mt-4 overflow-hidden rounded-[22px] p-4"
+      style={{
+        backgroundColor: isDark ? 'rgba(226,88,39,0.14)' : '#FFF7ED',
+        borderWidth: 1.5,
+        borderColor: 'rgba(226,88,39,0.45)',
+      }}
+    >
+      <View className="flex-row items-center justify-between gap-2">
+        <View
+          className="flex-row items-center gap-1.5 rounded-full px-2.5 py-1"
+          style={{ backgroundColor: 'rgba(226,88,39,0.18)' }}
+        >
+          <View className="h-2 w-2 rounded-full" style={{ backgroundColor: colors.secondary }} />
+          <Text className="font-madefor-semibold text-[10.5px] uppercase tracking-[0.8px] text-secondary">
+            Action Required · Design Approval
+          </Text>
+        </View>
+        {isRevision ? (
+          <View
+            className="rounded-full px-2.5 py-1"
+            style={{ backgroundColor: colors.secondary }}
+          >
+            <Text className="font-madefor-semibold text-[10px] uppercase tracking-[0.5px] text-white">
+              {round && round > 1 ? `Revised · R${round}` : 'Revised'}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View className="mt-3 flex-row items-center gap-3">
+        <View
+          className="h-11 w-11 items-center justify-center rounded-full"
+          style={{ backgroundColor: colors.secondary }}
+        >
+          <Icon d={trackerIcons.file} color="#FFFFFF" size={20} />
+        </View>
+        <View className="flex-1">
+          <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
+            {isRevision ? 'Revised designs ready for approval' : 'Review & approve your designs'}
+          </Text>
+          <Text className="mt-0.5 font-madefor text-[12.5px] leading-[18px]" style={{ color: palette.textMuted }}>
+            {isRevision
+              ? 'Your design team updated the files based on your feedback.'
+              : 'Tap to inspect your presentation & selections, then approve or request changes.'}
+          </Text>
+        </View>
+      </View>
+
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={onPress}
-        className="mt-3.5 items-center rounded-[12px] bg-secondary py-3"
+        className="mt-3.5 flex-row items-center justify-center gap-2 rounded-full bg-secondary py-3"
       >
-        <Text className="font-madefor-semibold text-[14px] text-white">
-          Review designs
+        <Text className="font-sora-semibold text-[14px] text-white">
+          {isRevision ? 'Review Revised Designs' : 'Review & Approve Designs'}
         </Text>
+        <Icon d={trackerIcons.arrow} color="#FFFFFF" size={16} />
       </TouchableOpacity>
-    </Card>
+    </View>
   );
 }
 
 function DispatchPlanningActionCard({ onPress }: { onPress: () => void }) {
-  const { palette } = useTheme();
+  const { palette, isDark } = useTheme();
   return (
-    <Card className="mt-4 border border-secondary/25 p-[18px]">
-      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
-        Action Needed · Dispatch Planning
-      </Text>
-      <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
-        Share delivery details
-      </Text>
-      <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
-        Please confirm your preferred dispatch date, lift availability, and on-site contact details.
-      </Text>
+    <View
+      className="mt-4 overflow-hidden rounded-[22px] p-4"
+      style={{
+        backgroundColor: isDark ? 'rgba(226,88,39,0.14)' : '#FFF7ED',
+        borderWidth: 1.5,
+        borderColor: 'rgba(226,88,39,0.45)',
+      }}
+    >
+      <View
+        className="flex-row items-center gap-1.5 self-start rounded-full px-2.5 py-1"
+        style={{ backgroundColor: 'rgba(226,88,39,0.18)' }}
+      >
+        <View className="h-2 w-2 rounded-full" style={{ backgroundColor: colors.secondary }} />
+        <Text className="font-madefor-semibold text-[10.5px] uppercase tracking-[0.8px] text-secondary">
+          Action Required · Dispatch Planning
+        </Text>
+      </View>
+
+      <View className="mt-3 flex-row items-center gap-3">
+        <View
+          className="h-11 w-11 items-center justify-center rounded-full"
+          style={{ backgroundColor: colors.secondary }}
+        >
+          <Icon d={trackerIcons.clock} color="#FFFFFF" size={20} />
+        </View>
+        <View className="flex-1">
+          <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
+            Share delivery & site details
+          </Text>
+          <Text className="mt-0.5 font-madefor text-[12.5px] leading-[18px]" style={{ color: palette.textMuted }}>
+            Confirm your preferred dispatch date, lift availability, and on-site contact.
+          </Text>
+        </View>
+      </View>
+
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={onPress}
-        className="mt-3.5 items-center rounded-[12px] bg-secondary py-3"
+        className="mt-3.5 flex-row items-center justify-center gap-2 rounded-full bg-secondary py-3"
       >
-        <Text className="font-madefor-semibold text-[14px] text-white">
-          Fill dispatch form
+        <Text className="font-sora-semibold text-[14px] text-white">
+          Fill Dispatch Form
         </Text>
+        <Icon d={trackerIcons.arrow} color="#FFFFFF" size={16} />
       </TouchableOpacity>
-    </Card>
+    </View>
   );
 }
 
@@ -515,7 +589,14 @@ export function PendingProjectActions({
   return (
     <View>
       {needsDesignReview && onOpenDesignReview ? (
-        <DesignApprovalActionCard onPress={onOpenDesignReview} />
+        <DesignApprovalActionCard
+          onPress={onOpenDesignReview}
+          isRevision={Boolean(
+            (data.client_docs?.review?.round ?? 1) > 1 ||
+              data.client_docs?.review?.change_request,
+          )}
+          round={data.client_docs?.review?.round}
+        />
       ) : null}
 
       {needsDispatchPlanning && onOpenDispatchPlanning ? (
