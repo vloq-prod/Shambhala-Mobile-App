@@ -335,7 +335,14 @@ export function DashboardHero({
 
       {/* Actual ready date sits at the top of the dashboard once production is ready. */}
       {data.actual_ready_date ? (
-        <View className="mt-5 flex-row items-center gap-3 rounded-[18px] bg-white/10 px-4 py-3.5">
+        <View
+          className="mt-5 flex-row items-center gap-3 rounded-[18px] px-4 py-3.5"
+          style={{
+            backgroundColor: 'rgba(23,18,16,0.58)',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.16)',
+          }}
+        >
           <View
             className="h-10 w-10 items-center justify-center rounded-full"
             style={{ backgroundColor: colors.secondary }}
@@ -343,19 +350,26 @@ export function DashboardHero({
             <Icon d={dashIcons.truck} color="#FFFFFF" size={19} />
           </View>
           <View className="flex-1">
-            <Text className="font-madefor-medium text-[12px] text-white/85">Actual Dispatch date</Text>
+            <Text className="font-madefor-medium text-[12px] text-white/90">Actual Dispatch date</Text>
             <Text className="mt-0.5 font-sora-semibold text-[16px] text-white">
               {formatDay(data.actual_ready_date)}
             </Text>
           </View>
-          <Text className="font-madefor-medium text-[12px] text-white/85">
+          <Text className="font-madefor-medium text-[12px] text-white/90">
             {inDays(data.actual_ready_date)}
           </Text>
         </View>
       ) : null}
 
       {isPostHandover && nextService ? (
-        <View className="mt-4 flex-row items-center gap-3 rounded-[18px] bg-white/10 px-4 py-3.5">
+        <View
+          className="mt-4 flex-row items-center gap-3 rounded-[18px] px-4 py-3.5"
+          style={{
+            backgroundColor: 'rgba(23,18,16,0.58)',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.16)',
+          }}
+        >
           <View
             className="h-10 w-10 items-center justify-center rounded-full"
             style={{ backgroundColor: colors.secondary }}
@@ -363,7 +377,7 @@ export function DashboardHero({
             <Icon d={dashIcons.calendar} color="#FFFFFF" size={18} />
           </View>
           <View className="flex-1">
-            <Text className="font-madefor text-[12px] text-white/70">
+            <Text className="font-madefor-medium text-[12px] text-white/90">
               {`Next: ${formatServiceOrdinal(nextService.service_no)} Service${
                 nextService.service_type === 'amc' ? ' (AMC)' : ''
               }`}
