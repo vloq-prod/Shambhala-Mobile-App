@@ -436,14 +436,14 @@ function DesignApprovalActionCard({
         borderColor: 'rgba(226,88,39,0.45)',
       }}
     >
-      <View className="flex-row items-center justify-between gap-2">
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
         <View
           className="flex-row items-center gap-1.5 rounded-full px-2.5 py-1"
           style={{ backgroundColor: 'rgba(226,88,39,0.18)' }}
         >
           <View className="h-2 w-2 rounded-full" style={{ backgroundColor: colors.secondary }} />
-          <Text className="font-madefor-semibold text-[10.5px] uppercase tracking-[0.8px] text-secondary">
-            Action Required · Design Approval
+          <Text className="font-madefor-semibold text-[10px] uppercase tracking-[0.7px] text-secondary">
+            Action Required · Design
           </Text>
         </View>
         {isRevision ? (
