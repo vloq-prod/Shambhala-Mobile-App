@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "SHAMBHALA HOMES",
+    "name": "Shambhala Homes",
     "slug": "furnixcrm-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -27,6 +27,7 @@
       },
       "predictiveBackGestureEnabled": true,
       "package": "com.furnixcrm.app",
+      "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
