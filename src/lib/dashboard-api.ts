@@ -75,15 +75,18 @@ export interface MilestoneReceipt {
 
 const PAYMENT_MILESTONES: { key: StageKey; label: string; percent: number }[] = [
   { key: 'BOOKING', label: 'Booking done', percent: 10 },
-  { key: 'CLIENT_APPROVAL', label: 'Client approval done', percent: 60 },
+  { key: 'PRODUCTION', label: 'Production payment', percent: 60 },
   { key: 'READY_TO_DISPATCH', label: 'Ready to dispatch', percent: 30 },
 ];
 
 /**
- * Computes received payment percentages from stage completion:
- * Booking = 10%, Client approval = 60%, Ready to dispatch = 30%.
+ * Computes received payment percentages from stage progression:
+ * Booking (COMPLETED) = 10%, Production (IN_PROGRESS/COMPLETED) = 60%, Ready to dispatch (COMPLETED) = 30%.
  */
-export function computeMilestonePayments(stages?: TrackerStage[]) {
+export function computeMilestonePayments(
+  stages?: TrackerStage[],
+  isProductionStarted?: boolean,
+) {
   if (!stages?.length) return null;
   const byKey = new Map(stages.map((s) => [s.key, s]));
   const received: MilestoneReceipt[] = [];
@@ -91,12 +94,19 @@ export function computeMilestonePayments(stages?: TrackerStage[]) {
 
   for (const m of PAYMENT_MILESTONES) {
     const stage = byKey.get(m.key);
-    if (stage?.status === 'COMPLETED') {
+    const isPaid =
+      m.key === 'PRODUCTION'
+        ? Boolean(isProductionStarted || stage?.status === 'COMPLETED')
+        : stage?.status === 'COMPLETED';
+    if (isPaid && stage) {
       paidPct += m.percent;
       received.push({
         id: m.key,
         label: m.label,
-        date: stage.completed_at ?? stage.started_at,
+        date:
+          m.key === 'PRODUCTION'
+            ? stage.started_at ?? stage.completed_at
+            : stage.completed_at ?? stage.started_at,
         percent: m.percent,
       });
     }
