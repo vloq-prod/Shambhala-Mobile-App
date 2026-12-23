@@ -271,13 +271,14 @@ export function DashboardHero({
       accessibilityLabel={onPress ? `${data.project.name}, open project details` : undefined}
       accessibilityHint={onPress ? 'Opens project details screen' : undefined}
       style={isDark ? { borderWidth: 1, borderColor: 'rgba(245,239,234,0.16)' } : undefined}
-      className={`overflow-hidden rounded-[28px] bg-primary px-5 pb-5 pt-[22px] ${
+      className={`overflow-hidden rounded-[28px] bg-primary ${
         onPress ? 'active:opacity-90' : ''
       }`}
     >
       <PhotoBackdrop source={projectPhoto(data.project.id)} />
 
-      <View className="flex-row items-center justify-between gap-3">
+      <View className="px-5 pb-5 pt-[22px]">
+        <View className="flex-row items-center justify-between gap-3">
         <Text className="font-madefor text-[12px] uppercase tracking-[1px] text-white/70">
           {`Booking · ${data.project.lead_code}`}
         </Text>
@@ -363,7 +364,7 @@ export function DashboardHero({
 
       {isPostHandover && nextService ? (
         <View
-          className="mt-4 flex-row items-center gap-3 rounded-[18px] px-4 py-3.5"
+          className="mt-7 flex-row items-center gap-3 rounded-[18px] px-4 py-3.5"
           style={{
             backgroundColor: 'rgba(23,18,16,0.58)',
             borderWidth: 1,
@@ -391,6 +392,7 @@ export function DashboardHero({
           </View>
         </View>
       ) : null}
+      </View>
     </Pressable>
   );
 }
