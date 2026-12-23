@@ -46,6 +46,7 @@ export interface ApiConversation {
   room_id: number;
   lead: { id: number; lead_code: string | null; client_name: string };
   members: ApiMember[];
+  working_hours?: string | null;
   typing: string[];
   messages: ApiMessage[];
   recent_state: {
@@ -64,6 +65,7 @@ export interface ApiThread {
   lead_code: string | null;
   project_name: string;
   members: ApiMember[];
+  working_hours?: string | null;
   unread: number;
   typing: string[];
   last_message: {

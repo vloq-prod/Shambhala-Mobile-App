@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { apiClient } from '@/lib/apiClient';
 import type { StageKey, StageStatus, TrackerStage } from '@/lib/projects-api';
@@ -74,9 +74,9 @@ export interface MilestoneReceipt {
 }
 
 const PAYMENT_MILESTONES: { key: StageKey; label: string; percent: number }[] = [
-  { key: 'BOOKING', label: 'Booking payment', percent: 10 },
-  { key: 'CLIENT_APPROVAL', label: 'Design approval payment', percent: 60 },
-  { key: 'READY_TO_DISPATCH', label: 'Ready to dispatch payment', percent: 30 },
+  { key: 'BOOKING', label: 'Booking done', percent: 10 },
+  { key: 'CLIENT_APPROVAL', label: 'Client approval done', percent: 60 },
+  { key: 'READY_TO_DISPATCH', label: 'Ready to dispatch', percent: 30 },
 ];
 
 /**
@@ -119,5 +119,6 @@ export function useProjectDashboard(leadId: number | undefined, enabled = true) 
     },
     enabled: enabled && leadId !== undefined,
     staleTime: 60_000,
+    placeholderData: keepPreviousData,
   });
 }

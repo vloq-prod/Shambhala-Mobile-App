@@ -9,18 +9,23 @@ import {
   ClientApprovalDetailsBody,
   ClientDocsDetailsBody,
   DispatchDetailsBody,
+  DispatchPlanningDetailsBody,
   FinalMeasurementDetailsBody,
   HandoverDetailsView,
   InstallationDetailsBody,
   MilestoneRow,
   ProductionDetailsView,
   ProjectTracker,
+  ServicingDetailsView,
+  ReadyToDispatchDetailsView,
   UsableHandoverDetailsView,
   SiteReadinessDetailsBody,
   UpdateBody,
 } from '@/components/project-tracker';
 import { BrandMark, Chip, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
+import { usePullToRefresh } from '@/lib/use-pull-refresh';
+import { useTheme } from '@/providers/theme-provider';
 import {
   type ClientProject,
   projectTitle,
@@ -56,9 +61,10 @@ export function ProjectListScreen<T>({
   emptyText: string;
 }) {
   const padding = useTabScreenPadding();
+  const { palette } = useTheme();
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
       <FlashList
         {...tabScrollProps}
         data={data ?? []}
@@ -72,28 +78,25 @@ export function ProjectListScreen<T>({
               <ActivityIndicator color={colors.secondary} />
             ) : query.isError ? (
               <>
-                <Text className="font-madefor text-[15px] text-primary/70">
+                <Text style={{ color: palette.textMuted }} className="font-madefor text-[15px]">
                   Couldn’t load your projects.
                 </Text>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => void query.refetch()}
-                  className="mt-4 min-h-11 justify-center rounded-full border border-primary/20 px-5 active:opacity-70"
+                  style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+                  className="mt-4 min-h-11 justify-center rounded-full border px-5 active:opacity-70"
                 >
-                  <Text className="font-madefor-medium text-[14px] text-primary">Try again</Text>
+                  <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px]">Try again</Text>
                 </Pressable>
               </>
             ) : (
-              <Text className="font-madefor text-[15px] text-primary/60">{emptyText}</Text>
+              <Text style={{ color: palette.textMuted }} className="font-madefor text-[15px]">{emptyText}</Text>
             )}
           </View>
         }
         refreshControl={
-          <RefreshControl
-            refreshing={query.isRefetching}
-            onRefresh={() => void query.refetch()}
-            tintColor={colors.secondary}
-          />
+          <RefreshControl {...usePullToRefresh(() => query.refetch())} />
         }
         contentContainerStyle={{
           ...padding,
@@ -116,6 +119,7 @@ export function ScreenTitle({
   /** Smaller type for long titles such as product type names. */
   compact?: boolean;
 }) {
+  const { palette } = useTheme();
   return (
     <View className="mb-6">
       {onBack ? (
@@ -126,19 +130,21 @@ export function ScreenTitle({
           hitSlop={8}
           className="-ml-2 mb-3 h-11 w-11 items-center justify-center rounded-full active:opacity-60"
         >
-          <Icon d={icons.chevronLeft} color={colors.primary} size={24} />
+          <Icon d={icons.chevronLeft} color={palette.primary} size={24} />
         </Pressable>
       ) : null}
       <Text
         accessibilityRole="header"
-        className={`font-sora-semibold text-primary ${compact ? 'text-[20px] leading-[26px] tracking-[-0.5px]' : 'text-[28px] leading-[36px] tracking-[-1px]'}`}
+        style={{ color: palette.text }}
+        className={`font-sora-semibold ${compact ? 'text-[20px] leading-[26px] tracking-[-0.5px]' : 'text-[28px] leading-[36px] tracking-[-1px]'}`}
       >
         {title}
         <Text className="text-secondary">.</Text>
       </Text>
       {subtitle ? (
         <Text
-          className={`mt-1 font-madefor text-primary/60 ${compact ? 'text-[12px]' : 'text-[14px]'}`}
+          style={{ color: palette.textMuted }}
+          className={`mt-1 font-madefor ${compact ? 'text-[12px]' : 'text-[14px]'}`}
         >
           {subtitle}
         </Text>
@@ -148,14 +154,19 @@ export function ScreenTitle({
 }
 
 export function SectionLabel({ children }: { children: string }) {
+  const { palette } = useTheme();
   return (
-    <Text className="mb-3 font-madefor-medium text-[12px] uppercase tracking-[1px] text-primary/50">
+    <Text
+      className="mb-3 font-madefor-medium text-[12px] uppercase tracking-[1px]"
+      style={{ color: palette.textMuted }}
+    >
       {children}
     </Text>
   );
 }
 
 export function ProjectCard({ project, onPress }: { project: ClientProject; onPress: () => void }) {
+  const { palette } = useTheme();
   const stage = stageLabel(project.stage);
   const count = project.instance_count;
 
@@ -164,26 +175,28 @@ export function ProjectCard({ project, onPress }: { project: ClientProject; onPr
       accessibilityRole="button"
       accessibilityHint="Opens the project tracker"
       onPress={onPress}
-      className="rounded-[20px] border border-primary/10 bg-primary/5 p-4 active:opacity-70"
+      style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+      className="rounded-[20px] border p-4 active:opacity-70"
     >
       <View className="flex-row items-start gap-3">
         <View className="flex-1">
           <Text className="font-madefor-medium text-[12px] uppercase tracking-[1px] text-secondary">
             {project.lead_code}
           </Text>
-          <Text className="mt-1 font-sora-semibold text-[17px] text-primary">
+          <Text className="mt-1 font-sora-semibold text-[17px]" style={{ color: palette.text }}>
             {projectTitle(project)}
           </Text>
           {project.site_address ? (
             <Text
               numberOfLines={2}
-              className="mt-1 font-madefor text-[13px] leading-5 text-primary/60"
+              style={{ color: palette.textMuted }}
+              className="mt-1 font-madefor text-[13px] leading-5"
             >
               {project.site_address}
             </Text>
           ) : null}
         </View>
-        <Icon d={icons.chevronRight} color="rgba(73,54,48,0.4)" />
+        <Icon d={icons.chevronRight} color={palette.textMuted} />
       </View>
       <View className="mt-3 flex-row flex-wrap items-center gap-2">
         {stage ? <Chip label={stage} tone="accent" /> : null}
@@ -204,6 +217,7 @@ export function ProjectTrackerScreen({
   onBack?: () => void;
 }) {
   const padding = useTabScreenPadding();
+  const { palette } = useTheme();
   const tracker = useProjectTracker(leadId);
   const scrollRef = useRef<any>(null);
   const servicingYRef = useRef<number | null>(null);
@@ -229,17 +243,13 @@ export function ProjectTrackerScreen({
   );
 
   return (
-    <View className="flex-1" style={{ backgroundColor: canvas }}>
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
       <ScrollView
         ref={scrollRef}
         {...tabScrollProps}
         contentContainerStyle={{ ...padding, paddingHorizontal: 16 }}
         refreshControl={
-          <RefreshControl
-            refreshing={tracker.isRefetching}
-            onRefresh={() => void tracker.refetch()}
-            tintColor={colors.secondary}
-          />
+          <RefreshControl {...usePullToRefresh(() => tracker.refetch())} />
         }
       >
         {onBack ? <BackButton label="Back to projects" onPress={onBack} /> : null}
@@ -281,17 +291,23 @@ export function ProjectTrackerScreen({
                     ? '/project/final-measurement/[leadId]'
                     : stageKey === 'SITE_READINESS'
                       ? '/project/site-readiness/[leadId]'
-                      : stageKey === 'DISPATCH'
-                        ? '/project/dispatch/[leadId]'
+                      : stageKey === 'DISPATCH_PLANNING'
+                        ? '/project/dispatch-planning/[leadId]'
+                        : stageKey === 'DISPATCH'
+                          ? '/project/dispatch/[leadId]'
                         : stageKey === 'PRODUCTION'
                           ? '/project/production/[leadId]'
+                          : stageKey === 'READY_TO_DISPATCH'
+                            ? '/project/ready-to-dispatch/[leadId]'
                           : stageKey === 'INSTALLATION'
                             ? '/project/installation/[leadId]'
                             : stageKey === 'USABLE_HANDOVER'
                               ? '/project/usable-handover/[leadId]'
                               : stageKey === 'HANDOVER'
                                 ? '/project/handover/[leadId]'
-                                : '/project/client-approval/[leadId]';
+                                : stageKey === 'SERVICING'
+                                  ? '/project/servicing/[leadId]'
+                                  : '/project/client-approval/[leadId]';
               router.push({ pathname, params: { leadId: String(leadId) } });
             }}
           />
@@ -322,20 +338,17 @@ function StageDetailShell({
   renderBody: (data: NonNullable<ReturnType<typeof useProjectTracker>['data']>) => React.ReactNode;
 }) {
   const padding = useTabScreenPadding();
+  const { palette } = useTheme();
   const tracker = useProjectTracker(leadId);
   const project = tracker.data?.project;
 
   return (
-    <View className="flex-1" style={{ backgroundColor: canvas }}>
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
       <ScrollView
         {...tabScrollProps}
         contentContainerStyle={{ ...padding, paddingHorizontal: 16, flexGrow: 1 }}
         refreshControl={
-          <RefreshControl
-            refreshing={tracker.isRefetching}
-            onRefresh={() => void tracker.refetch()}
-            tintColor={colors.secondary}
-          />
+          <RefreshControl {...usePullToRefresh(() => tracker.refetch())} />
         }
       >
         {navTitle ? (
@@ -345,12 +358,15 @@ function StageDetailShell({
               accessibilityRole="button"
               accessibilityLabel={`Back from ${navTitle}`}
               hitSlop={8}
-              className="h-11 w-11 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-70"
-              style={cardShadow}
+              className="h-11 w-11 items-center justify-center rounded-full border active:opacity-70"
+              style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
             >
-              <Icon d={icons.chevronLeft} color={colors.primary} size={20} />
+              <Icon d={icons.chevronLeft} color={palette.primary} size={20} />
             </Pressable>
-            <Text className="font-sora-semibold text-[18px] tracking-[-0.3px] text-primary">
+            <Text
+              style={{ color: palette.text }}
+              className="font-sora-semibold text-[18px] tracking-[-0.3px]"
+            >
               {navTitle}
             </Text>
           </View>
@@ -359,11 +375,11 @@ function StageDetailShell({
             <BackButton label="Back to project" onPress={onBack} />
             {title ? (
               <>
-                <Text className="mt-3 font-sora-semibold text-[24px] tracking-[-0.8px] text-primary">
+                <Text style={{ color: palette.text }} className="mt-3 font-sora-semibold text-[24px] tracking-[-0.8px]">
                   {title}
                   <Text className="text-secondary">.</Text>
                 </Text>
-                <Text className="mb-4 mt-1 font-madefor text-[14px] text-primary/60">
+                <Text style={{ color: palette.textMuted }} className="mb-4 mt-1 font-madefor text-[14px]">
                   {project ? `${project.name} · ${project.lead_code}` : 'Project details'}
                 </Text>
               </>
@@ -390,6 +406,25 @@ function StageDetailShell({
 }
 
 /** Dedicated Booking confirmation details screen. */
+export function ReadyToDispatchDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      navTitle="RTD Sites"
+      onBack={onBack}
+      renderBody={(data) => (
+        <ReadyToDispatchDetailsView readyToDispatch={data.ready_to_dispatch} />
+      )}
+    />
+  );
+}
+
 export function UsableHandoverDetailsScreen({
   leadId,
   onBack,
@@ -424,7 +459,56 @@ export function HandoverDetailsScreen({
       leadId={leadId}
       navTitle="Handover"
       onBack={onBack}
-      renderBody={(data) => <HandoverDetailsView finalHandover={data.final_handover} />}
+      renderBody={(data) => (
+        <HandoverDetailsView leadId={leadId} finalHandover={data.final_handover} />
+      )}
+    />
+  );
+}
+
+export function DispatchPlanningDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      navTitle="Dispatch planning"
+      onBack={onBack}
+      renderBody={(data) =>
+        data.dispatch_planning ? (
+          <DispatchPlanningDetailsBody
+            leadId={leadId}
+            planning={data.dispatch_planning}
+            project={data.project}
+            canEdit={
+              data.stages.find((s) => s.key === 'DISPATCH_PLANNING')?.status !== 'COMPLETED'
+            }
+          />
+        ) : (
+          <EmptyStageNotice text="Your dispatch planning details will appear here once updated by our team." />
+        )
+      }
+    />
+  );
+}
+
+export function ServicingDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      navTitle="Servicing"
+      onBack={onBack}
+      renderBody={(data) => <ServicingDetailsView servicing={data.servicing} project={data.project} />}
     />
   );
 }
@@ -446,6 +530,20 @@ export function ProductionDetailsScreen({
   );
 }
 
+function EmptyStageNotice({ text }: { text: string }) {
+  const { palette } = useTheme();
+  return (
+    <View
+      style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
+      className="rounded-[22px] p-5"
+    >
+      <Text style={{ color: palette.textMuted }} className="font-madefor text-[14px]">
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 export function BookingDetailsScreen({ leadId, onBack }: { leadId: number | undefined; onBack: () => void }) {
   return (
     <StageDetailShell
@@ -456,11 +554,7 @@ export function BookingDetailsScreen({ leadId, onBack }: { leadId: number | unde
         data.booking ? (
           <BookingDetailsBody booking={data.booking} project={data.project} />
         ) : (
-          <View className="rounded-[20px] bg-white p-[18px]" style={cardShadow}>
-            <Text className="font-madefor text-[14px] text-primary/60">
-              Booking details are not available yet.
-            </Text>
-          </View>
+          <EmptyStageNotice text="Booking details are not available yet." />
         )
       }
     />
@@ -482,13 +576,13 @@ export function FinalMeasurementDetailsScreen({
       onBack={onBack}
       renderBody={(data) =>
         data.final_measurement ? (
-          <FinalMeasurementDetailsBody fm={data.final_measurement} project={data.project} />
+          <FinalMeasurementDetailsBody
+            fm={data.final_measurement}
+            project={data.project}
+            fmChecklist={data.fm_checklist}
+          />
         ) : (
-          <View className="rounded-[22px] border border-primary/10 bg-white p-5">
-            <Text className="font-madefor text-[14px] text-primary/60">
-              Final measurement details are not available yet.
-            </Text>
-          </View>
+          <EmptyStageNotice text="Final measurement details are not available yet." />
         )
       }
     />
@@ -517,11 +611,7 @@ export function ClientApprovalDetailsScreen({
         ) : data.client_approval ? (
           <ClientApprovalDetailsBody approval={data.client_approval} project={data.project} />
         ) : (
-          <View className="rounded-[22px] border border-primary/10 bg-white p-5">
-            <Text className="font-madefor text-[14px] text-primary/60">
-              Client approval documents are not available yet.
-            </Text>
-          </View>
+          <EmptyStageNotice text="Client approval documents are not available yet." />
         )
       }
     />
@@ -545,11 +635,7 @@ export function SiteReadinessDetailsScreen({
         data.site_readiness ? (
           <SiteReadinessDetailsBody readiness={data.site_readiness} project={data.project} />
         ) : (
-          <View className="rounded-[22px] border border-primary/10 bg-white p-5">
-            <Text className="font-madefor text-[14px] text-primary/60">
-              Site readiness checklist is not available yet.
-            </Text>
-          </View>
+          <EmptyStageNotice text="Site readiness checklist is not available yet." />
         )
       }
     />
@@ -573,11 +659,7 @@ export function DispatchDetailsScreen({
         data.dispatch ? (
           <DispatchDetailsBody dispatch={data.dispatch} project={data.project} />
         ) : (
-          <View className="rounded-[22px] border border-primary/10 bg-white p-5">
-            <Text className="font-madefor text-[14px] text-primary/60">
-              Dispatch details are not available yet.
-            </Text>
-          </View>
+          <EmptyStageNotice text="Dispatch details are not available yet." />
         )
       }
     />
@@ -601,11 +683,7 @@ export function InstallationDetailsScreen({
         data.installation ? (
           <InstallationDetailsBody installation={data.installation} project={data.project} />
         ) : (
-          <View className="rounded-[22px] border border-primary/10 bg-white p-5">
-            <Text className="font-madefor text-[14px] text-primary/60">
-              Installation details are not available yet.
-            </Text>
-          </View>
+          <EmptyStageNotice text="Installation details are not available yet." />
         )
       }
     />
@@ -615,6 +693,7 @@ export function InstallationDetailsScreen({
 /** Published project updates, newest first, filterable by stage. */
 export function ProjectUpdatesScreen({ leadId, onBack }: { leadId: number | undefined; onBack: () => void }) {
   const padding = useTabScreenPadding();
+  const { palette } = useTheme();
   const updates = useProjectUpdates(leadId);
   const tracker = useProjectTracker(leadId);
   const [filter, setFilter] = useState<StageKey | 'ALL'>('ALL');
@@ -627,26 +706,26 @@ export function ProjectUpdatesScreen({ leadId, onBack }: { leadId: number | unde
   const project = tracker.data?.project;
 
   return (
-    <View className="flex-1" style={{ backgroundColor: canvas }}>
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
       <ScrollView
         {...tabScrollProps}
         contentContainerStyle={{ ...padding, paddingHorizontal: 16, flexGrow: 1 }}
         refreshControl={
-          <RefreshControl
-            refreshing={updates.isRefetching}
-            onRefresh={() => void updates.refetch()}
-            tintColor={colors.secondary}
-          />
+          <RefreshControl {...usePullToRefresh(() => updates.refetch())} />
         }
       >
         <View className="flex-row items-center gap-3">
           <BackButton label="Back to tracker" onPress={onBack} inline />
           <View className="flex-1">
-            <Text accessibilityRole="header" className="font-sora-semibold text-[20px] tracking-[-0.3px] text-primary">
+            <Text
+              accessibilityRole="header"
+              style={{ color: palette.text }}
+              className="font-sora-semibold text-[20px] tracking-[-0.3px]"
+            >
               Project updates
             </Text>
             {project ? (
-              <Text numberOfLines={1} className="font-madefor text-[12px]" style={{ color: '#7A6862' }}>
+              <Text numberOfLines={1} className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                 {`${project.name} · ${project.lead_code}`}
               </Text>
             ) : null}
@@ -671,7 +750,9 @@ export function ProjectUpdatesScreen({ leadId, onBack }: { leadId: number | unde
         {updates.data ? (
           <View className="mt-[18px] gap-3">
             {shown.length === 0 ? (
-              <Text className="pt-10 text-center font-madefor text-[15px] text-primary/60">No updates yet.</Text>
+              <Text className="pt-10 text-center font-madefor text-[15px]" style={{ color: palette.textMuted }}>
+                No updates yet.
+              </Text>
             ) : (
               shown.map((update) =>
                 update.kind === 'MILESTONE' ? (
@@ -679,8 +760,8 @@ export function ProjectUpdatesScreen({ leadId, onBack }: { leadId: number | unde
                 ) : (
                   <View
                     key={update.id}
-                    style={cardShadow}
-                    className="rounded-[22px] border border-primary/10 bg-white p-4"
+                    style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
+                    className="rounded-[22px] border p-4"
                   >
                     <UpdateBody update={update} />
                   </View>
@@ -703,28 +784,40 @@ export function ProjectUpdatesScreen({ leadId, onBack }: { leadId: number | unde
 }
 
 function BackButton({ label, onPress, inline = false }: { label: string; onPress: () => void; inline?: boolean }) {
+  const { palette } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={6}
-      className={`h-11 w-11 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-60 ${inline ? '' : 'mb-3'}`}
+      style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+      className={`h-11 w-11 items-center justify-center rounded-full border active:opacity-60 ${inline ? '' : 'mb-3'}`}
     >
-      <Icon d={icons.chevronLeft} color={colors.primary} size={20} />
+      <Icon d={icons.chevronLeft} color={palette.primary} size={20} />
     </Pressable>
   );
 }
 
 function FilterChip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const { isDark, palette } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       onPress={onPress}
-      className={`h-9 items-center justify-center rounded-full border px-4 active:opacity-70 ${active ? 'border-primary bg-primary' : 'border-primary/15 bg-white'}`}
+      style={{
+        backgroundColor: active ? colors.secondary : palette.surface,
+        borderColor: active ? colors.secondary : palette.border,
+      }}
+      className="h-9 items-center justify-center rounded-full border px-4 active:opacity-70"
     >
-      <Text className={`font-madefor-semibold text-[13px] ${active ? 'text-white' : 'text-primary'}`}>{label}</Text>
+      <Text
+        className="font-madefor-semibold text-[13px]"
+        style={{ color: active ? '#FFFFFF' : isDark ? palette.text : colors.primary }}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -740,17 +833,19 @@ function LoadState({
   errorText: string;
   onRetry: () => void;
 }) {
+  const { palette } = useTheme();
   if (pending) return <ActivityIndicator style={{ paddingTop: 64 }} color={colors.secondary} />;
   if (!error) return null;
   return (
     <View className="items-center pt-16">
-      <Text className="font-madefor text-[15px] text-primary/70">{errorText}</Text>
+      <Text style={{ color: palette.textMuted }} className="font-madefor text-[15px]">{errorText}</Text>
       <Pressable
         accessibilityRole="button"
         onPress={onRetry}
-        className="mt-4 min-h-11 justify-center rounded-full border border-primary/20 px-5 active:opacity-70"
+        style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+        className="mt-4 min-h-11 justify-center rounded-full border px-5 active:opacity-70"
       >
-        <Text className="font-madefor-medium text-[14px] text-primary">Try again</Text>
+        <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px]">Try again</Text>
       </Pressable>
     </View>
   );

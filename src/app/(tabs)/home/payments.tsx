@@ -10,11 +10,14 @@ import { useProjectDashboard } from '@/lib/dashboard-api';
 import { dashboardMock, mockDashboard, type PreviewScenario } from '@/lib/dashboard-mock';
 import { IS_DEMO } from '@/lib/demo';
 import { useProjectTracker } from '@/lib/projects-api';
+import { usePullToRefresh } from '@/lib/use-pull-refresh';
+import { useTheme } from '@/providers/theme-provider';
 
 // My Payments for one booking: what's been paid against the booking value.
 // Shares the dashboard query, so it opens instantly from Home.
 export default function MyPaymentsScreen() {
   const padding = useTabScreenPadding();
+  const { palette } = useTheme();
   const { scenario, projectId } = useLocalSearchParams<{
     scenario?: PreviewScenario;
     projectId?: string;
@@ -29,7 +32,7 @@ export default function MyPaymentsScreen() {
     : dashboard.data;
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
       <ScrollView
         {...tabScrollProps}
         showsVerticalScrollIndicator={false}
@@ -37,12 +40,9 @@ export default function MyPaymentsScreen() {
         refreshControl={
           IS_DEMO ? undefined : (
             <RefreshControl
-              refreshing={dashboard.isRefetching}
-              onRefresh={() => {
-                void dashboard.refetch();
-                void tracker.refetch();
-              }}
-              tintColor={colors.secondary}
+              {...usePullToRefresh(() =>
+                Promise.all([dashboard.refetch(), tracker.refetch()]),
+              )}
             />
           )
         }
@@ -55,20 +55,22 @@ export default function MyPaymentsScreen() {
               accessibilityRole="button"
               accessibilityLabel="Back to home"
               hitSlop={6}
-              className="h-11 w-11 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-60"
+              style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+              className="h-11 w-11 items-center justify-center rounded-full border active:opacity-60"
             >
-              <Icon d={icons.chevronLeft} color={colors.primary} size={20} />
+              <Icon d={icons.chevronLeft} color={palette.primary} size={20} />
             </Pressable>
             <View className="flex-1">
               <Text
                 accessibilityRole="header"
-                className="font-sora-semibold text-[24px] leading-[30px] tracking-[-0.8px] text-primary"
+                style={{ color: palette.text }}
+                className="font-sora-semibold text-[24px] leading-[30px] tracking-[-0.8px]"
               >
                 My Payments
                 <Text className="text-secondary">.</Text>
               </Text>
               {data ? (
-                <Text numberOfLines={1} className="font-madefor text-[13px] text-primary/60">
+                <Text numberOfLines={1} className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
                   {`${data.project.name} · ${data.project.lead_code}`}
                 </Text>
               ) : null}

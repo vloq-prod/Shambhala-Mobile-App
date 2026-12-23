@@ -11,9 +11,11 @@ import { useComplaints } from '@/lib/complaints';
 import { useProjectDashboard } from '@/lib/dashboard-api';
 import {
   useClientProjects,
+  useConfirmFinalHandover,
   useConfirmUsableHandover,
   useProjectTracker,
 } from '@/lib/projects-api';
+import { useTheme } from '@/providers/theme-provider';
 
 const STAR_PATH =
   'M12 2.8l2.8 5.7 6.3.9-4.55 4.4 1.08 6.25L12 17.1l-5.63 2.95 1.08-6.25L2.9 9.4l6.3-.9z';
@@ -52,11 +54,13 @@ function CircleIcon({
 }
 
 export default function NotificationsScreen() {
+  const { palette, isDark } = useTheme();
   const padding = useTabScreenPadding();
   const projects = useClientProjects();
   const activeId = projects.data?.[0]?.id;
   const tracker = useProjectTracker(activeId);
   const confirmUsableMutation = useConfirmUsableHandover(activeId);
+  const confirmFinalMutation = useConfirmFinalHandover(activeId);
   const dashboard = useProjectDashboard(activeId);
   const { complaints } = useComplaints();
   const chatUnread = useChatUnreadTotal();
@@ -65,7 +69,8 @@ export default function NotificationsScreen() {
   const [dismissedUsableHandover, setDismissedUsableHandover] = useState(false);
 
   const showUsableHandoverConfirm = Boolean(tracker.data?.needs_usable_handover_confirmation);
-  const showPaymentReminder = tracker.data?.current?.key === 'CLIENT_APPROVAL';
+  const showFinalHandoverConfirm = Boolean(tracker.data?.needs_final_handover_confirmation);
+  const showPaymentReminder = Boolean(tracker.data?.is_so_value_received);
   const showSiteReadinessPaymentReminder =
     tracker.data?.current?.key === 'SITE_READINESS' ||
     (tracker.data?.stages?.find((s) => s.key === 'PRODUCTION')?.status === 'COMPLETED' &&
@@ -88,6 +93,7 @@ export default function NotificationsScreen() {
 
   const hasToday =
     showUsableHandoverConfirm ||
+    showFinalHandoverConfirm ||
     showPaymentReminder ||
     showSiteReadinessPaymentReminder ||
     showServicing ||
@@ -99,7 +105,7 @@ export default function NotificationsScreen() {
   const hasAny = hasToday || hasYesterday || hasEarlier;
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ ...padding, paddingHorizontal: 20, flexGrow: 1 }}
@@ -111,17 +117,29 @@ export default function NotificationsScreen() {
               accessibilityRole="button"
               accessibilityLabel="Back"
               hitSlop={8}
-              className="h-10 w-10 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-70"
+              style={{
+                backgroundColor: palette.surface,
+                borderWidth: 1,
+                borderColor: palette.border,
+              }}
+              className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
             >
-              <Icon d={icons.chevronLeft} color={colors.primary} size={20} />
+              <Icon d={icons.chevronLeft} color={palette.primary} size={20} />
             </Pressable>
-            <Text className="font-sora-semibold text-[18px] text-primary">Notifications</Text>
+            <Text style={{ color: palette.text }} className="font-sora-semibold text-[18px]">Notifications</Text>
             <View className="h-10 w-10" />
           </View>
 
           {!hasAny ? (
-            <View className="mt-8 rounded-[20px] border border-primary/10 bg-white p-6">
-              <Text className="text-center font-madefor text-[14px] text-primary/70">
+            <View
+              style={{
+                backgroundColor: palette.surface,
+                borderWidth: 1,
+                borderColor: palette.border,
+              }}
+              className="mt-8 rounded-[20px] p-6"
+            >
+              <Text style={{ color: palette.textMuted }} className="text-center font-madefor text-[14px]">
                 You&apos;re all caught up! No new notifications.
               </Text>
             </View>
@@ -129,8 +147,15 @@ export default function NotificationsScreen() {
 
           {hasToday ? (
             <View className="mt-2">
-              <Text className="mb-2 font-madefor-medium text-[12px] text-primary/60">Today</Text>
-              <View className="overflow-hidden rounded-[20px] border border-primary/10 bg-white">
+              <Text style={{ color: palette.textMuted }} className="mb-2 font-madefor-medium text-[12px]">Today</Text>
+              <View
+                style={{
+                  backgroundColor: palette.surface,
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                }}
+                className="overflow-hidden rounded-[20px]"
+              >
                 {showUsableHandoverConfirm && activeId !== undefined ? (
                   <View className="p-4">
                     <View className="flex-row items-start gap-3">
@@ -148,10 +173,10 @@ export default function NotificationsScreen() {
                             })
                           }
                         >
-                          <Text className="font-sora-semibold text-[15px] text-primary">
+                          <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
                             Confirm Usable Handover
                           </Text>
-                          <Text className="mt-0.5 font-madefor text-[13px] text-primary/70">
+                          <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
                             Usable handover is complete. Please confirm to proceed to Final Handover.
                           </Text>
                         </Pressable>
@@ -172,36 +197,95 @@ export default function NotificationsScreen() {
                 ) : null}
 
                 {showUsableHandoverConfirm &&
+                (showFinalHandoverConfirm ||
+                  showPaymentReminder ||
+                  showSiteReadinessPaymentReminder ||
+                  showUsableHandover ||
+                  showHandover ||
+                  showServicing ||
+                  chatUnread > 0) ? (
+                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
+                ) : null}
+
+                {showFinalHandoverConfirm && activeId !== undefined ? (
+                  <View className="p-4">
+                    <View className="flex-row items-start gap-3">
+                      <CircleIcon
+                        d={CHECK_PATH}
+                        bg="rgba(226, 88, 39, 0.12)"
+                        stroke={colors.secondary}
+                      />
+                      <View className="flex-1">
+                        <Pressable
+                          onPress={() =>
+                            router.navigate({
+                              pathname: '/project/handover/[leadId]',
+                              params: { leadId: String(activeId) },
+                            })
+                          }
+                        >
+                          <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                            Confirm Final Handover
+                          </Text>
+                          <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                            Final handover is complete. Please confirm to share your handover feedback.
+                          </Text>
+                        </Pressable>
+                        <View className="mt-3 flex-row gap-2.5">
+                          <Pressable
+                            disabled={confirmFinalMutation.isPending}
+                            onPress={() => confirmFinalMutation.mutate()}
+                            className="rounded-[12px] bg-secondary px-5 py-2.5 active:opacity-85"
+                          >
+                            <Text className="font-madefor-semibold text-[13px] text-white">
+                              {confirmFinalMutation.isPending ? 'Confirming...' : 'Confirm'}
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                ) : null}
+
+                {showFinalHandoverConfirm &&
                 (showPaymentReminder ||
                   showSiteReadinessPaymentReminder ||
                   showUsableHandover ||
                   showHandover ||
                   showServicing ||
                   chatUnread > 0) ? (
-                  <View className="mx-4 h-[1px] bg-primary/10" />
+                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
                 ) : null}
 
-                {showSiteReadinessPaymentReminder ? (
-                  <View className="flex-row items-center gap-3 p-4">
+                {showSiteReadinessPaymentReminder && activeId !== undefined ? (
+                  <Pressable
+                    onPress={() =>
+                      router.navigate({
+                        pathname: '/project/site-readiness/[leadId]',
+                        params: { leadId: String(activeId) },
+                      })
+                    }
+                    className="flex-row items-center gap-3 p-4 active:opacity-80"
+                  >
                     <CircleIcon
                       d={CARD_PATH}
                       bg="rgba(226, 88, 39, 0.12)"
                       stroke={colors.secondary}
                     />
                     <View className="flex-1">
-                      <Text className="font-sora-semibold text-[15px] text-primary">
+                      <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
                         Payment Reminder · 30% Site Readiness
                       </Text>
-                      <Text className="mt-0.5 font-madefor text-[13px] text-primary/70">
-                        Your project is ready for Site Readiness. Please complete your 30% payment.
+                      <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                        Your project is ready for Site Readiness. Tap to open.
                       </Text>
                     </View>
-                  </View>
+                  </Pressable>
                 ) : null}
 
                 {showSiteReadinessPaymentReminder &&
                 (showPaymentReminder || showUsableHandover || showHandover || showServicing || chatUnread > 0) ? (
-                  <View className="mx-4 h-[1px] bg-primary/10" />
+                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
                 ) : null}
 
                 {showPaymentReminder && activeId !== undefined ? (
@@ -220,10 +304,10 @@ export default function NotificationsScreen() {
                       stroke={colors.secondary}
                     />
                     <View className="flex-1">
-                      <Text className="font-sora-semibold text-[15px] text-primary">
+                      <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
                         Payment Reminder · 60% Client Approval
                       </Text>
-                      <Text className="mt-0.5 font-madefor text-[13px] text-primary/70">
+                      <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
                         Your project is in Client Approval. Tap to open.
                       </Text>
                     </View>
@@ -232,7 +316,7 @@ export default function NotificationsScreen() {
 
                 {showPaymentReminder &&
                 (showUsableHandover || showHandover || showServicing || chatUnread > 0) ? (
-                  <View className="mx-4 h-[1px] bg-primary/10" />
+                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
                 ) : null}
 
                 {showUsableHandover && activeId !== undefined ? (
@@ -244,10 +328,10 @@ export default function NotificationsScreen() {
                         stroke={colors.secondary}
                       />
                       <View className="flex-1">
-                        <Text className="font-sora-semibold text-[15px] text-primary">
+                        <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
                           Share your usable handover feedback
                         </Text>
-                        <Text className="mt-0.5 font-madefor text-[13px] text-primary/70">
+                        <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
                           Tap to rate your usable handover experience.
                         </Text>
                         <View className="mt-3 flex-row gap-2.5">
@@ -279,7 +363,7 @@ export default function NotificationsScreen() {
                 ) : null}
 
                 {showUsableHandover && (showHandover || showServicing || chatUnread > 0) ? (
-                  <View className="mx-4 h-[1px] bg-primary/10" />
+                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
                 ) : null}
 
                 {showHandover && activeId !== undefined ? (
@@ -291,10 +375,10 @@ export default function NotificationsScreen() {
                         stroke={colors.secondary}
                       />
                       <View className="flex-1">
-                        <Text className="font-sora-semibold text-[15px] text-primary">
+                        <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
                           Share your final handover feedback
                         </Text>
-                        <Text className="mt-0.5 font-madefor text-[13px] text-primary/70">
+                        <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
                           Tap to rate your final handover experience.
                         </Text>
                         <View className="mt-3 flex-row gap-2.5">
@@ -326,7 +410,7 @@ export default function NotificationsScreen() {
                 ) : null}
 
                 {showHandover && (showServicing || chatUnread > 0) ? (
-                  <View className="mx-4 h-[1px] bg-primary/10" />
+                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
                 ) : null}
 
                 {showServicing && activeId !== undefined ? (
@@ -338,10 +422,10 @@ export default function NotificationsScreen() {
                         stroke={colors.secondary}
                       />
                       <View className="flex-1">
-                        <Text className="font-sora-semibold text-[15px] text-primary">
+                        <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
                           Share your servicing feedback
                         </Text>
-                        <Text className="mt-0.5 font-madefor text-[13px] text-primary/70">
+                        <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
                           Tap to rate your servicing experience.
                         </Text>
                         <View className="mt-3 flex-row gap-2.5">
@@ -373,7 +457,7 @@ export default function NotificationsScreen() {
                 ) : null}
 
                 {showServicing && chatUnread > 0 ? (
-                  <View className="mx-4 h-[1px] bg-primary/10" />
+                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
                 ) : null}
 
                 {chatUnread > 0 ? (
@@ -387,10 +471,10 @@ export default function NotificationsScreen() {
                       stroke={colors.secondary}
                     />
                     <View className="flex-1">
-                      <Text className="font-sora-semibold text-[15px] text-primary">
+                      <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
                         New messages in Chats
                       </Text>
-                      <Text className="mt-0.5 font-madefor text-[13px] text-primary/70">
+                      <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
                         You have {chatUnread} unread message{chatUnread > 1 ? 's' : ''}.
                       </Text>
                     </View>
@@ -407,21 +491,32 @@ export default function NotificationsScreen() {
 
           {hasYesterday ? (
             <View className="mt-5">
-              <Text className="mb-2 font-madefor-medium text-[12px] text-primary/60">
+              <Text style={{ color: palette.textMuted }} className="mb-2 font-madefor-medium text-[12px]">
                 Project Updates
               </Text>
-              <View className="overflow-hidden rounded-[20px] border border-primary/10 bg-white">
+              <View
+                style={{
+                  backgroundColor: palette.surface,
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                }}
+                className="overflow-hidden rounded-[20px]"
+              >
                 {isHandedOver && activeId !== undefined ? (
                   <Pressable
                     onPress={() => router.push(`/project/${activeId}` as never)}
                     className="flex-row items-center gap-3 p-4 active:opacity-80"
                   >
-                    <CircleIcon d={CHECK_PATH} bg="#DCFCE7" stroke="#15803D" />
+                    <CircleIcon
+                      d={CHECK_PATH}
+                      bg={isDark ? 'rgba(34,197,94,0.18)' : '#DCFCE7'}
+                      stroke={isDark ? '#4ADE80' : '#15803D'}
+                    />
                     <View className="flex-1">
-                      <Text className="font-sora-semibold text-[15px] text-primary">
+                      <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
                         Project handed over
                       </Text>
-                      <Text className="mt-0.5 font-madefor text-[13px] text-primary/70">
+                      <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
                         All {tracker.data?.project.milestones_total ?? 12} milestones completed.
                       </Text>
                     </View>
@@ -429,7 +524,7 @@ export default function NotificationsScreen() {
                 ) : null}
 
                 {isHandedOver && isPaidFull ? (
-                  <View className="mx-4 h-[1px] bg-primary/10" />
+                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
                 ) : null}
 
                 {isPaidFull ? (
@@ -437,12 +532,16 @@ export default function NotificationsScreen() {
                     onPress={() => router.push('/home/payments' as never)}
                     className="flex-row items-center gap-3 p-4 active:opacity-80"
                   >
-                    <CircleIcon d={CARD_PATH} bg="#DCFCE7" stroke="#15803D" />
+                    <CircleIcon
+                      d={CARD_PATH}
+                      bg={isDark ? 'rgba(34,197,94,0.18)' : '#DCFCE7'}
+                      stroke={isDark ? '#4ADE80' : '#15803D'}
+                    />
                     <View className="flex-1">
-                      <Text className="font-sora-semibold text-[15px] text-primary">
+                      <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
                         Payment complete
                       </Text>
-                      <Text className="mt-0.5 font-madefor text-[13px] text-primary/70">
+                      <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
                         100% of total payment received.
                       </Text>
                     </View>
@@ -454,10 +553,17 @@ export default function NotificationsScreen() {
 
           {hasEarlier ? (
             <View className="mt-5">
-              <Text className="mb-2 font-madefor-medium text-[12px] text-primary/60">
+              <Text style={{ color: palette.textMuted }} className="mb-2 font-madefor-medium text-[12px]">
                 Complaints
               </Text>
-              <View className="overflow-hidden rounded-[20px] border border-primary/10 bg-white">
+              <View
+                style={{
+                  backgroundColor: palette.surface,
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                }}
+                className="overflow-hidden rounded-[20px]"
+              >
                 <Pressable
                   onPress={() => router.push('/home/complaints' as never)}
                   className="flex-row items-center gap-3 p-4 active:opacity-80"
@@ -468,10 +574,10 @@ export default function NotificationsScreen() {
                     stroke={colors.secondary}
                   />
                   <View className="flex-1">
-                    <Text className="font-sora-semibold text-[15px] text-primary">
+                    <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
                       Complaint open
                     </Text>
-                    <Text className="mt-0.5 font-madefor text-[13px] text-primary/70">
+                    <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
                       {openComplaintsCount} open complaint{openComplaintsCount > 1 ? 's' : ''}. Tap to
                       view status.
                     </Text>

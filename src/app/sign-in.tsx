@@ -33,6 +33,7 @@ import {
 } from '@/lib/auth-api';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { IS_DEMO } from '@/lib/demo';
+import { useTheme } from '@/providers/theme-provider';
 import {
   type AccountType,
   setArchitectCredentials,
@@ -84,6 +85,7 @@ function formatSeconds(totalSeconds: number) {
 }
 
 export default function SignInScreen() {
+  const { palette, isDark } = useTheme();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const compact = height < 740;
@@ -239,10 +241,17 @@ export default function SignInScreen() {
   }
 
   const emailSummary = (
-    <View className="flex-row items-center justify-between rounded-xl border border-primary/15 bg-primary/5 py-1 pl-4 pr-1">
+    <View
+      style={{
+        backgroundColor: palette.surfaceMuted,
+        borderWidth: 1,
+        borderColor: palette.border,
+      }}
+      className="flex-row items-center justify-between rounded-xl py-1 pl-4 pr-1"
+    >
       <View className="flex-1 flex-row items-center gap-3">
-        <SignInIcon name="mail" color={colors.primary} />
-        <Text numberOfLines={1} className="flex-1 font-madefor-medium text-[14px] text-primary">
+        <SignInIcon name="mail" color={palette.primary} />
+        <Text numberOfLines={1} style={{ color: palette.text }} className="flex-1 font-madefor-medium text-[14px]">
           {email}
         </Text>
       </View>
@@ -274,7 +283,7 @@ export default function SignInScreen() {
 
   return (
     <GestureDetector gesture={swipeDownToDismiss}>
-      <View className="flex-1 overflow-hidden bg-canvas">
+      <View style={{ backgroundColor: palette.background }} className="flex-1 overflow-hidden">
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { height: height * 0.64 }]}>
           <Image
             source={require('@/assets/background-imgs/aranprime-KbytCpI1i5I-unsplash.jpg')}
@@ -294,8 +303,8 @@ export default function SignInScreen() {
               <LinearGradient id="sign-in-photo-shade" x1="0" y1="0" x2="0" y2="1">
                 <Stop offset="0" stopColor="#000000" stopOpacity="0.2" />
                 <Stop offset="0.45" stopColor="#000000" stopOpacity="0.08" />
-                <Stop offset="0.78" stopColor={colors.canvas} stopOpacity="0.72" />
-                <Stop offset="1" stopColor={colors.canvas} stopOpacity="1" />
+                <Stop offset="0.78" stopColor={isDark ? palette.background : colors.canvas} stopOpacity="0.72" />
+                <Stop offset="1" stopColor={isDark ? palette.background : colors.canvas} stopOpacity="1" />
               </LinearGradient>
             </Defs>
             <Rect width="100%" height="100%" fill="url(#sign-in-photo-shade)" />
@@ -329,8 +338,9 @@ export default function SignInScreen() {
         {/* Only the card rises with the keyboard; the hero copy stays put underneath it. */}
         <KeyboardAvoidingView behavior="position" automaticOffset>
           <View
-            className="w-full rounded-t-[30px] bg-white"
+            className="w-full rounded-t-[30px]"
             style={{
+              backgroundColor: palette.surface,
               paddingTop: compact ? 24 : 30,
               paddingBottom: Math.max(insets.bottom, 16) + 8,
               paddingHorizontal: 28,
@@ -348,12 +358,13 @@ export default function SignInScreen() {
                   onPress={() => (multipleAccountTypes ? goTo('choose') : changeEmail())}
                   className="-ml-2 mb-1 h-10 w-10 items-center justify-center active:opacity-70"
                 >
-                  <SignInIcon name="back" color={colors.primary} />
+                  <SignInIcon name="back" color={palette.primary} />
                 </Pressable>
               )}
               <Text
                 accessibilityRole="header"
-                className={`font-sora-semibold tracking-[-1px] text-primary ${compact ? 'text-[28px] leading-[36px]' : 'text-[32px] leading-[40px]'}`}
+                style={{ color: palette.text }}
+                className={`font-sora-semibold tracking-[-1px] ${compact ? 'text-[28px] leading-[36px]' : 'text-[32px] leading-[40px]'}`}
               >
                 {headings[step]}
               </Text>
@@ -362,7 +373,6 @@ export default function SignInScreen() {
                 <View style={{ marginTop: compact ? 22 : 28 }}>
                   <Field
                     label="Email"
-                    icon="mail"
                     error={fieldError}
                     labelIcon="mail"
                     hint="Please enter your email ID."
@@ -394,7 +404,7 @@ export default function SignInScreen() {
               {step === 'choose' && (
                 <View className="gap-3" style={{ marginTop: compact ? 16 : 20 }}>
                   {emailSummary}
-                  <Text className="font-madefor text-[14px] leading-5 text-primary/70">
+                  <Text style={{ color: palette.textMuted }} className="font-madefor text-[14px] leading-5">
                     This email is linked to multiple accounts. Choose how you’d like to sign in.
                   </Text>
                   {availableAccountTypes.includes('system_user') && (
@@ -462,7 +472,7 @@ export default function SignInScreen() {
                         >
                           <SignInIcon
                             name={showPassword ? 'eye-off' : 'eye'}
-                            color={colors.primary}
+                            color={palette.primary}
                           />
                         </Pressable>
                       }
@@ -489,9 +499,9 @@ export default function SignInScreen() {
 
               {step === 'otp' && (
                 <View className="gap-[18px]" style={{ marginTop: compact ? 16 : 20 }}>
-                  <Text className="font-madefor text-[14px] leading-5 text-primary/70">
+                  <Text style={{ color: palette.textMuted }} className="font-madefor text-[14px] leading-5">
                     We sent a 6-digit code to{' '}
-                    <Text className="font-madefor-semibold text-primary">{email}</Text>.
+                    <Text style={{ color: palette.text }} className="font-madefor-semibold">{email}</Text>.
                   </Text>
                   <View>
                     <Field
@@ -519,19 +529,9 @@ export default function SignInScreen() {
                         fontSize: 18,
                       }}
                     />
-                    <View className="mt-2 flex-row items-center justify-between">
-                      <Text
-                        accessibilityLiveRegion="polite"
-                        className={`font-madefor text-[13px] ${otpExpired ? 'text-secondary' : 'text-primary/70'}`}
-                      >
-                        {otpExpiresAt === null
-                          ? ' '
-                          : otpExpired
-                            ? 'Code expired'
-                            : `Expires in ${formatSeconds(otpExpiresIn)}`}
-                      </Text>
+                    <View className="mt-2 flex-row items-center justify-end">
                       {resendIn > 0 ? (
-                        <Text className="min-h-11 py-3 font-madefor-medium text-[13px] text-primary/50">
+                        <Text style={{ color: palette.textMuted }} className="min-h-11 py-3 font-madefor-medium text-[13px]">
                           Resend code in {formatSeconds(resendIn)}
                         </Text>
                       ) : (
@@ -560,7 +560,7 @@ export default function SignInScreen() {
               )}
 
               <View className="mt-auto flex-row items-center justify-center pt-3">
-                <Text className="font-madefor-medium text-[13px] text-primary">Need help? </Text>
+                <Text style={{ color: palette.text }} className="font-madefor-medium text-[13px]">Need help? </Text>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setHelp('support')}
@@ -628,30 +628,40 @@ function Field({
   ref?: Ref<TextInputHandle>;
   label: string;
   labelIcon?: keyof typeof iconPaths;
-  icon: keyof typeof iconPaths;
+  icon?: keyof typeof iconPaths;
   error: string | null;
   hint?: string;
   accessory?: ReactNode;
   inputStyle?: TextInputProps['style'];
 }) {
+  const { palette } = useTheme();
   const [focused, setFocused] = useState(false);
   return (
     <View className="gap-2">
       <View className="flex-row items-center gap-1.5">
-        {labelIcon && <SignInIcon name={labelIcon} color={colors.primary} size={15} />}
-        <Text className="font-madefor-semibold text-[13px] leading-[18px] text-primary">
+        {labelIcon && <SignInIcon name={labelIcon} color={palette.primary} size={15} />}
+        <Text style={{ color: palette.text }} className="font-madefor-semibold text-[13px] leading-[18px]">
           {label}
         </Text>
       </View>
       <View
         // Keep `style` present and only vary opacity: toggling it on/off makes NativeWind
         // remount the subtree, which blurs the input and closes the keyboard.
-        style={[styles.fieldFocus, { shadowOpacity: focused ? 0.14 : 0 }]}
-        className={`flex-row items-center rounded-xl border bg-primary/5 ${error || focused ? 'border-secondary' : 'border-primary/20'}`}
+        style={[
+          styles.fieldFocus,
+          {
+            shadowOpacity: focused ? 0.14 : 0,
+            backgroundColor: palette.surfaceMuted,
+            borderColor: error || focused ? colors.secondary : palette.border,
+          },
+        ]}
+        className="flex-row items-center rounded-xl border"
       >
-        <View className="pl-4">
-          <SignInIcon name={icon} color={focused ? colors.secondary : colors.primary} />
-        </View>
+        {icon ? (
+          <View className="pl-4">
+            <SignInIcon name={icon} color={focused ? colors.secondary : palette.primary} />
+          </View>
+        ) : null}
         <TextInput
           ref={ref}
           accessibilityLabel={label}
@@ -664,33 +674,35 @@ function Field({
             setFocused(false);
             onBlur?.(event);
           }}
-          placeholderTextColor="#8C7C75"
+          placeholderTextColor={palette.textMuted}
           selectionColor={colors.secondary}
-          className="min-h-[48px] flex-1 px-3 py-3 text-[14px] text-primary"
-          style={[{ fontFamily: fonts.madefor.regular }, inputStyle]}
+          className={`min-h-[48px] flex-1 ${icon ? 'px-3' : 'px-4'} py-3 text-[14px]`}
+          style={[{ fontFamily: fonts.madefor.regular, color: palette.text }, inputStyle]}
           {...inputProps}
         />
         {accessory}
       </View>
       {error ? (
-        <Text accessibilityRole="alert" className="font-madefor text-xs leading-4 text-primary/80">
+        <Text accessibilityRole="alert" style={{ color: palette.text }} className="font-madefor text-xs leading-4">
           {error}
         </Text>
       ) : (
-        hint && <Text className="font-madefor text-xs leading-4 text-primary/60">{hint}</Text>
+        hint && <Text style={{ color: palette.textMuted }} className="font-madefor text-xs leading-4">{hint}</Text>
       )}
     </View>
   );
 }
 
 function ErrorBanner({ message }: { message: string | null }) {
+  const { palette } = useTheme();
   if (!message) return null;
   return (
     <View className="mt-3 flex-row gap-2 rounded-xl border border-secondary/40 bg-secondary/5 p-3">
       <SignInIcon name="info" color={colors.secondary} />
       <Text
         accessibilityRole="alert"
-        className="flex-1 font-madefor text-[13px] leading-[18px] text-primary"
+        style={{ color: palette.text }}
+        className="flex-1 font-madefor text-[13px] leading-[18px]"
       >
         {message}
       </Text>
@@ -750,6 +762,7 @@ function AccountOption({
   busy?: boolean;
   onPress: () => void;
 }) {
+  const { palette } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -757,19 +770,23 @@ function AccountOption({
       accessibilityState={{ disabled, busy }}
       disabled={disabled}
       onPress={onPress}
-      className="min-h-[64px] flex-row items-center gap-4 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 active:border-secondary disabled:opacity-60"
+      style={{
+        backgroundColor: palette.surfaceMuted,
+        borderColor: palette.border,
+      }}
+      className="min-h-[64px] flex-row items-center gap-4 rounded-xl border px-4 py-3 active:border-secondary disabled:opacity-60"
     >
       <View className="h-10 w-10 items-center justify-center rounded-full bg-secondary/15">
         <SignInIcon name={icon} color={colors.secondary} />
       </View>
       <View className="flex-1">
-        <Text className="font-sora-semibold text-[15px] text-primary">{title}</Text>
-        <Text className="mt-0.5 font-madefor text-[13px] text-primary/70">{description}</Text>
+        <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">{title}</Text>
+        <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">{description}</Text>
       </View>
       {busy ? (
         <ActivityIndicator color={colors.secondary} />
       ) : (
-        <SignInIcon name="arrow" color={colors.primary} />
+        <SignInIcon name="arrow" color={palette.primary} />
       )}
     </Pressable>
   );

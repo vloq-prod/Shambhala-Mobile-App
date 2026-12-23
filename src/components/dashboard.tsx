@@ -4,10 +4,16 @@ import type { PropsWithChildren, ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { formatDay, StatusChip } from '@/components/project-tracker';
+import {
+  formatDay,
+  formatMonthYear,
+  formatServiceOrdinal,
+  StatusChip,
+} from '@/components/project-tracker';
 import { cardShadow, Icon, icons } from '@/components/project-ui';
 import { dashboardImages, projectPhoto } from '@/constants/dashboard-images';
 import { colors } from '@/constants/theme';
+import { useTheme } from '@/providers/theme-provider';
 import {
   computeMilestonePayments,
   type DashboardData,
@@ -16,7 +22,7 @@ import {
   type TeamMember,
 } from '@/lib/dashboard-api';
 import type { ClientBooking } from '@/lib/dashboard-mock';
-import type { TrackerStage } from '@/lib/projects-api';
+import type { ProjectTrackerData, TrackerStage } from '@/lib/projects-api';
 
 // Home dashboard building blocks. Read-only for the client.
 
@@ -43,10 +49,11 @@ export const dashIcons = {
 } as const;
 
 export function Card({ children, className = '' }: PropsWithChildren<{ className?: string }>) {
+  const { palette } = useTheme();
   return (
     <View
-      style={cardShadow}
-      className={`rounded-[24px] border border-primary/10 bg-white p-5 ${className}`}
+      style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
+      className={`rounded-[24px] border p-5 ${className}`}
     >
       {children}
     </View>
@@ -54,12 +61,13 @@ export function Card({ children, className = '' }: PropsWithChildren<{ className
 }
 
 export function SectionTitle({ children, action }: { children: string; action?: ReactNode }) {
+  const { palette } = useTheme();
   return (
     <View className="mb-3 mt-7 flex-row items-center justify-between px-1">
       <Text
         accessibilityRole="header"
         className="font-madefor-medium text-[12px] uppercase tracking-[1px]"
-        style={{ color: muted }}
+        style={{ color: palette.textMuted }}
       >
         {children}
       </Text>
@@ -80,6 +88,7 @@ export function ProjectTabs({
   selectedId: number;
   onSelect: (id: number) => void;
 }) {
+  const { palette, isDark } = useTheme();
   if (bookings.length < 2) return null;
   const fill = bookings.length === 2;
   return (
@@ -92,6 +101,8 @@ export function ProjectTabs({
     >
       {bookings.map((b) => {
         const active = b.id === selectedId;
+        const activeBg = isDark ? '#352720' : colors.primary;
+        const activeBorder = isDark ? colors.secondary : colors.primary;
         return (
           <Pressable
             key={b.id}
@@ -99,10 +110,14 @@ export function ProjectTabs({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             accessibilityLabel={`${b.name}, booking ${b.lead_code}`}
-            style={active ? cardShadow : undefined}
-            className={`min-w-[170px] flex-row items-center gap-2.5 rounded-[18px] border py-2.5 pl-2.5 pr-4 active:opacity-80 ${fill ? 'flex-1' : ''} ${
-              active ? 'border-primary bg-primary' : 'border-primary/10 bg-white'
-            }`}
+            style={[
+              active ? cardShadow : undefined,
+              {
+                backgroundColor: active ? activeBg : palette.surface,
+                borderColor: active ? activeBorder : palette.border,
+              },
+            ]}
+            className={`min-w-[170px] flex-row items-center gap-2.5 rounded-[18px] border py-2.5 pl-2.5 pr-4 active:opacity-80 ${fill ? 'flex-1' : ''}`}
           >
             <Image
               source={projectPhoto(b.id)}
@@ -118,17 +133,19 @@ export function ProjectTabs({
             <View className="flex-1">
               <Text
                 numberOfLines={1}
-                className={`font-sora-semibold text-[14px] ${active ? 'text-white' : 'text-primary'}`}
+                style={{ color: active ? '#FFFFFF' : palette.text }}
+                className="font-sora-semibold text-[14px]"
               >
                 {b.name}
               </Text>
               <View className="mt-0.5 flex-row items-center gap-1.5">
                 <View
                   className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: active ? colors.secondary : '#C9C2BC' }}
+                  style={{ backgroundColor: active ? colors.secondary : isDark ? 'rgba(245,239,234,0.35)' : '#C9C2BC' }}
                 />
                 <Text
-                  className={`font-madefor text-[12px] ${active ? 'text-white/70' : 'text-primary/60'}`}
+                  style={{ color: active ? 'rgba(255,255,255,0.72)' : palette.textMuted }}
+                  className="font-madefor text-[12px]"
                 >
                   {b.lead_code}
                 </Text>
@@ -226,12 +243,25 @@ export function ProgressRing({
 
 /* --------------------------------- Hero ---------------------------------- */
 
-export function DashboardHero({ data, onPress }: { data: DashboardData; onPress?: () => void }) {
+export function DashboardHero({
+  data,
+  servicing,
+  onPress,
+}: {
+  data: DashboardData;
+  servicing?: ProjectTrackerData['servicing'];
+  onPress?: () => void;
+}) {
+  const { isDark } = useTheme();
   const isPostHandover = data.completed || data.current?.key === 'SERVICING';
   const percent = isPostHandover
     ? 100
     : Math.round((data.milestones_completed / data.milestones_total) * 100);
   const stageNo = isPostHandover ? data.milestones_total : data.milestones_completed + 1;
+  const nextService = servicing?.services?.find(
+    (s) => s.status !== 'completed' && s.status !== 'rejected',
+  );
+  const nextServiceMonth = nextService ? formatMonthYear(nextService.scheduled_for) : null;
 
   return (
     <Pressable
@@ -240,6 +270,7 @@ export function DashboardHero({ data, onPress }: { data: DashboardData; onPress?
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={onPress ? `${data.project.name}, open project details` : undefined}
       accessibilityHint={onPress ? 'Opens project details screen' : undefined}
+      style={isDark ? { borderWidth: 1, borderColor: 'rgba(245,239,234,0.16)' } : undefined}
       className={`overflow-hidden rounded-[28px] bg-primary px-5 pb-5 pt-[22px] ${
         onPress ? 'active:opacity-90' : ''
       }`}
@@ -312,14 +343,38 @@ export function DashboardHero({ data, onPress }: { data: DashboardData; onPress?
             <Icon d={dashIcons.truck} color="#FFFFFF" size={19} />
           </View>
           <View className="flex-1">
-            <Text className="font-madefor text-[12px] text-white/70">Actual ready date</Text>
+            <Text className="font-madefor-medium text-[12px] text-white/85">Actual Dispatch date</Text>
             <Text className="mt-0.5 font-sora-semibold text-[16px] text-white">
               {formatDay(data.actual_ready_date)}
             </Text>
           </View>
-          <Text className="font-madefor-medium text-[12px] text-white/70">
+          <Text className="font-madefor-medium text-[12px] text-white/85">
             {inDays(data.actual_ready_date)}
           </Text>
+        </View>
+      ) : null}
+
+      {isPostHandover && nextService ? (
+        <View className="mt-4 flex-row items-center gap-3 rounded-[18px] bg-white/10 px-4 py-3.5">
+          <View
+            className="h-10 w-10 items-center justify-center rounded-full"
+            style={{ backgroundColor: colors.secondary }}
+          >
+            <Icon d={dashIcons.calendar} color="#FFFFFF" size={18} />
+          </View>
+          <View className="flex-1">
+            <Text className="font-madefor text-[12px] text-white/70">
+              {`Next: ${formatServiceOrdinal(nextService.service_no)} Service${
+                nextService.service_type === 'amc' ? ' (AMC)' : ''
+              }`}
+            </Text>
+            <Text className="mt-0.5 font-sora-semibold text-[16px] text-white">
+              {nextServiceMonth ?? 'To be confirmed'}
+            </Text>
+          </View>
+          <View className="rounded-full bg-white/15 px-2.5 py-1">
+            <Text className="font-madefor-medium text-[11px] text-white">Upcoming</Text>
+          </View>
         </View>
       ) : null}
     </Pressable>
@@ -373,6 +428,7 @@ function TimelineRow({
   now?: boolean;
   last?: boolean;
 }) {
+  const { palette } = useTheme();
   const description = 'description' in stage ? stage.description : null;
   const started = 'started_at' in stage ? stage.started_at : null;
   return (
@@ -380,25 +436,29 @@ function TimelineRow({
       <View className="items-center" style={{ width: 22 }}>
         <View
           className="mt-0.5 h-[22px] w-[22px] items-center justify-center rounded-full"
-          style={{ backgroundColor: now ? 'rgba(226,88,39,0.15)' : '#F1EFEC' }}
+          style={{ backgroundColor: now ? 'rgba(226,88,39,0.15)' : palette.surfaceMuted }}
         >
           <View
             className="h-2.5 w-2.5 rounded-full"
             style={{ backgroundColor: now ? colors.secondary : '#C9C2BC' }}
           />
         </View>
-        {last ? null : <View className="my-1 w-0.5 flex-1 rounded-full bg-primary/10" />}
+        {last ? null : (
+          <View className="my-1 w-0.5 flex-1 rounded-full" style={{ backgroundColor: palette.border }} />
+        )}
       </View>
 
       <View className={`flex-1 ${last ? '' : 'pb-5'}`}>
         <Text
           className="font-madefor-medium text-[11px] uppercase tracking-[1px]"
-          style={{ color: now ? colors.secondary : muted }}
+          style={{ color: now ? colors.secondary : palette.textMuted }}
         >
           {now ? 'Happening now' : 'Up next'}
         </Text>
         <View className="mt-1 flex-row flex-wrap items-center gap-2">
-          <Text className="font-sora-semibold text-[16px] text-primary">{stage.name}</Text>
+          <Text className="font-sora-semibold text-[16px]" style={{ color: palette.text }}>
+            {stage.name}
+          </Text>
           {now ? <StatusChip status={stage.status} /> : null}
         </View>
         {now && 'sub_step' in stage && stage.sub_step ? (
@@ -407,11 +467,11 @@ function TimelineRow({
           </Text>
         ) : null}
         {now && description ? (
-          <Text className="mt-1.5 font-madefor text-[13px] leading-[19px]" style={{ color: body }}>
+          <Text className="mt-1.5 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
             {description}
           </Text>
         ) : null}
-        <Text className="mt-1.5 font-madefor text-[12px]" style={{ color: muted }}>
+        <Text className="mt-1.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           {now
             ? [
                 started ? `Started ${formatDay(started)}` : null,
@@ -460,6 +520,7 @@ export function PaymentsCard({
   stages?: TrackerStage[];
   onViewAll: () => void;
 }) {
+  const { palette } = useTheme();
   const milestone = computeMilestonePayments(stages);
   const latestMilestone = milestone?.receipts[0];
   const latestFallback = payments.receipts[0];
@@ -491,14 +552,14 @@ export function PaymentsCard({
     <Card className="p-[18px]">
       <View className="flex-row items-start justify-between gap-3">
         <View className="flex-1">
-          <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+          <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
             Paid so far
           </Text>
-          <Text className="mt-1 font-sora-semibold text-[26px] tracking-[-0.5px] text-primary">
+          <Text className="mt-1 font-sora-semibold text-[26px] tracking-[-0.5px]" style={{ color: palette.text }}>
             {hasValue ? `${paidPct}%` : '—'}
           </Text>
           {hasValue ? (
-            <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+            <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
               of total payment
             </Text>
           ) : null}
@@ -519,7 +580,7 @@ export function PaymentsCard({
         <View className="mt-4">
           <PaidBar paid={paidPct} total={100} />
           {settled ? null : (
-            <Text className="mt-2 font-madefor text-[12px]" style={{ color: muted }}>
+            <Text className="mt-2 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
               {`${remainingPct}% remaining`}
             </Text>
           )}
@@ -527,7 +588,10 @@ export function PaymentsCard({
       ) : null}
 
       {latest ? (
-        <View className="mt-4 flex-row items-center gap-3 rounded-[16px] bg-primary/[0.04] px-3.5 py-3">
+        <View
+          className="mt-4 flex-row items-center gap-3 rounded-[16px] px-3.5 py-3"
+          style={{ backgroundColor: palette.surfaceMuted }}
+        >
           <View
             className="h-9 w-9 items-center justify-center rounded-full"
             style={{ backgroundColor: '#DCFCE7' }}
@@ -535,10 +599,10 @@ export function PaymentsCard({
             <Icon d={dashIcons.check} color="#15803D" size={16} />
           </View>
           <View className="flex-1">
-            <Text className="font-madefor text-[12px]" style={{ color: muted }}>
+            <Text className="font-madefor text-[12px]" style={{ color: palette.textMuted }}>
               Latest payment
             </Text>
-            <Text numberOfLines={1} className="mt-0.5 font-sora-semibold text-[14px] text-primary">
+            <Text numberOfLines={1} className="mt-0.5 font-sora-semibold text-[14px]" style={{ color: palette.text }}>
               {latest.date ? `${latest.label} · ${formatDay(latest.date)}` : latest.label}
             </Text>
           </View>
@@ -553,10 +617,13 @@ export function PaymentsCard({
       <Pressable
         onPress={onViewAll}
         accessibilityRole="button"
-        className="mt-4 flex-row items-center justify-center gap-1.5 rounded-full border border-primary/15 py-3 active:opacity-70"
+        style={{ borderColor: palette.border }}
+        className="mt-4 flex-row items-center justify-center gap-1.5 rounded-full border py-3 active:opacity-70"
       >
-        <Text className="font-sora-medium text-[14px] text-primary">View all payments</Text>
-        <Icon d={dashIcons.arrow} color={colors.primary} size={16} />
+        <Text className="font-sora-medium text-[14px]" style={{ color: palette.text }}>
+          View all payments
+        </Text>
+        <Icon d={dashIcons.arrow} color={palette.primary} size={16} />
       </Pressable>
     </Card>
   );
@@ -565,10 +632,14 @@ export function PaymentsCard({
 /* ------------------------------- Prepare --------------------------------- */
 
 export function PrepareCard({ prepare }: { prepare: NonNullable<DashboardData['prepare']> }) {
+  const { palette, isDark } = useTheme();
   return (
     <View
-      className="overflow-hidden rounded-[24px] border border-secondary/20"
-      style={{ backgroundColor: '#FDF1EA' }}
+      className="overflow-hidden rounded-[24px] border"
+      style={{
+        backgroundColor: isDark ? palette.surface : '#FDF1EA',
+        borderColor: isDark ? palette.border : 'rgba(226, 88, 39, 0.2)',
+      }}
     >
       <Image
         source={dashboardImages.livingBright}
@@ -589,7 +660,7 @@ export function PrepareCard({ prepare }: { prepare: NonNullable<DashboardData['p
             <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
               Before the next stage
             </Text>
-            <Text className="mt-0.5 font-sora-semibold text-[15px] text-primary">
+            <Text style={{ color: palette.text }} className="mt-0.5 font-sora-semibold text-[15px]">
               {prepare.title}
             </Text>
           </View>
@@ -597,10 +668,13 @@ export function PrepareCard({ prepare }: { prepare: NonNullable<DashboardData['p
         <View className="mt-3.5 gap-2.5">
           {prepare.points.map((point) => (
             <View key={point} className="flex-row items-center gap-2.5">
-              <View className="h-5 w-5 items-center justify-center rounded-full bg-white">
+              <View
+                style={{ backgroundColor: isDark ? palette.surfaceMuted : '#FFFFFF' }}
+                className="h-5 w-5 items-center justify-center rounded-full"
+              >
                 <Icon d={dashIcons.check} color={colors.secondary} size={12} />
               </View>
-              <Text className="flex-1 font-madefor text-[14px]" style={{ color: body }}>
+              <Text className="flex-1 font-madefor text-[14px]" style={{ color: palette.textMuted }}>
                 {point}
               </Text>
             </View>
@@ -621,16 +695,23 @@ const initials = (name: string) =>
     .join('');
 
 export function TeamRow({ member, last = false }: { member: TeamMember; last?: boolean }) {
+  const { isDark, palette } = useTheme();
   return (
     <View
-      className={`flex-row items-center gap-3.5 py-3 ${last ? '' : 'border-b border-primary/10'}`}
+      className="flex-row items-center gap-3.5 py-3"
+      style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: palette.border }}
     >
-      <View className="h-12 w-12 items-center justify-center rounded-full bg-primary">
+      <View
+        className="h-12 w-12 items-center justify-center rounded-full"
+        style={{ backgroundColor: isDark ? palette.surfaceMuted : colors.primary }}
+      >
         <Text className="font-sora-semibold text-[15px] text-white">{initials(member.name)}</Text>
       </View>
       <View className="flex-1">
-        <Text className="font-sora-semibold text-[15px] text-primary">{member.name}</Text>
-        <Text className="mt-0.5 font-madefor text-[13px]" style={{ color: muted }}>
+        <Text className="font-sora-semibold text-[15px]" style={{ color: palette.text }}>
+          {member.name}
+        </Text>
+        <Text className="mt-0.5 font-madefor text-[13px]" style={{ color: palette.textMuted }}>
           {`Your ${member.role}`}
         </Text>
       </View>

@@ -416,7 +416,12 @@ export function journeyOf(c: ClientComplaint) {
 
   push('registered', 'Complaint registered', true, c.raised_at);
   const reviewDone = !!c.review && c.review.outcome !== 'more_info';
-  push('reviewed', 'Reviewed by our team', reviewDone, c.review?.at ?? null);
+  push(
+    'reviewed',
+    reviewDone ? 'Reviewed by our team' : 'Under review',
+    reviewDone,
+    c.review?.at ?? null,
+  );
 
   if (
     c.review?.outcome === 'not_approved' ||
@@ -435,6 +440,17 @@ export function journeyOf(c: ClientComplaint) {
     if (c.quotation)
       push('quotation', 'Quotation', c.quotation.status === 'accepted', c.quotation.shared_at);
     push('work', 'Work completed', !!c.completion, c.completion?.at ?? null);
+    const confirmed =
+      c.status === 'closing' ||
+      c.status === 'closed' ||
+      !!c.feedback ||
+      !!c.detailed_feedback;
+    push(
+      'confirmation',
+      'Client confirmation',
+      confirmed,
+      c.feedback?.at ?? c.detailed_feedback?.submitted_at ?? null,
+    );
     push('closed', 'Complaint closed', c.status === 'closed', c.closed_at);
   }
 

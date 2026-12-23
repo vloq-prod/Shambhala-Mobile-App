@@ -20,6 +20,7 @@ const CHANNEL_ID = 'chat';
 type ChatPushData = {
   type?: string;
   lead_id?: number | string;
+  leadId?: number | string;
   complaint_id?: number | string;
 };
 
@@ -45,6 +46,36 @@ const leadOf = (data: unknown) => {
 const complaintOf = (data: unknown) => {
   const d = (data ?? {}) as ChatPushData;
   return d.type === 'client_complaint' ? positive(d.complaint_id) : null;
+};
+
+const servicingLeadOf = (data: unknown) => {
+  const d = (data ?? {}) as ChatPushData;
+  return d.type === 'SERVICING_COMPLETED' ? positive(d.lead_id) : null;
+};
+
+const servicingDueLeadOf = (data: unknown) => {
+  const d = (data ?? {}) as ChatPushData;
+  return d.type === 'SERVICING_DUE' ? positive(d.lead_id) : null;
+};
+
+const erdUpdatedLeadOf = (data: unknown) => {
+  const d = (data ?? {}) as ChatPushData;
+  return d.type === 'ERD_UPDATED' ? positive(d.lead_id) : null;
+};
+
+const usableHandoverConfirmLeadOf = (data: unknown) => {
+  const d = (data ?? {}) as ChatPushData;
+  return d.type === 'USABLE_HANDOVER_CONFIRM' ? positive(d.lead_id ?? d.leadId) : null;
+};
+
+const finalHandoverConfirmLeadOf = (data: unknown) => {
+  const d = (data ?? {}) as ChatPushData;
+  return d.type === 'FINAL_HANDOVER_CONFIRM' ? positive(d.lead_id ?? d.leadId) : null;
+};
+
+const dispatchPlanningFormLeadOf = (data: unknown) => {
+  const d = (data ?? {}) as ChatPushData;
+  return d.type === 'DISPATCH_PLANNING_FORM' ? positive(d.lead_id ?? d.leadId) : null;
 };
 
 const pushAvailable = () => Platform.OS !== 'web' && !IS_DEMO && Device.isDevice;
@@ -110,6 +141,51 @@ export async function unregisterClientPush() {
 }
 
 function openFromPush(data: unknown) {
+  const servicingLead = servicingLeadOf(data);
+  if (servicingLead) {
+    router.push({ pathname: '/project/servicing/[leadId]', params: { leadId: String(servicingLead) } });
+    return;
+  }
+  const servicingDueLead = servicingDueLeadOf(data);
+  if (servicingDueLead) {
+    router.push({
+      pathname: '/project/[leadId]',
+      params: { leadId: String(servicingDueLead), focus: 'servicing' },
+    });
+    return;
+  }
+  const erdLead = erdUpdatedLeadOf(data);
+  if (erdLead) {
+    router.push({
+      pathname: '/project/production/[leadId]',
+      params: { leadId: String(erdLead) },
+    });
+    return;
+  }
+  const usableLead = usableHandoverConfirmLeadOf(data);
+  if (usableLead) {
+    router.push({
+      pathname: '/project/usable-handover/[leadId]',
+      params: { leadId: String(usableLead) },
+    });
+    return;
+  }
+  const finalLead = finalHandoverConfirmLeadOf(data);
+  if (finalLead) {
+    router.push({
+      pathname: '/project/handover/[leadId]',
+      params: { leadId: String(finalLead) },
+    });
+    return;
+  }
+  const dispatchPlanningLead = dispatchPlanningFormLeadOf(data);
+  if (dispatchPlanningLead) {
+    router.push({
+      pathname: '/project/dispatch-planning/[leadId]',
+      params: { leadId: String(dispatchPlanningLead) },
+    });
+    return;
+  }
   const complaint = complaintOf(data);
   if (complaint) {
     router.push({ pathname: '/home/complaints/[id]', params: { id: String(complaint) } });
@@ -151,6 +227,18 @@ export function useClientPush() {
       if (leadOf(data)) void queryClient.invalidateQueries({ queryKey: ['client-chat-threads'] });
       const complaint = complaintOf(data);
       if (complaint) refreshComplaints(queryClient, complaint);
+      const trackerLead =
+        servicingLeadOf(data) ??
+        servicingDueLeadOf(data) ??
+        erdUpdatedLeadOf(data) ??
+        usableHandoverConfirmLeadOf(data) ??
+        finalHandoverConfirmLeadOf(data) ??
+        dispatchPlanningFormLeadOf(data);
+      if (trackerLead) {
+        void queryClient.invalidateQueries({ queryKey: ['client-project-tracker', trackerLead] });
+        void queryClient.invalidateQueries({ queryKey: ['project-tracker', trackerLead] });
+        void queryClient.invalidateQueries({ queryKey: ['project-updates', trackerLead] });
+      }
     });
     return () => received.remove();
   }, [queryClient]);

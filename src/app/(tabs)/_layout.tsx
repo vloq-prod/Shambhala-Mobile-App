@@ -1,4 +1,4 @@
-import { NavigationBar } from 'expo-navigation-bar';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { NativeTabs } from 'expo-router/native-tabs';
@@ -12,7 +12,13 @@ import { colors } from '@/constants/theme';
 import { useChatUnreadTotal } from '@/lib/chat-api';
 import { chatUnreadTotal } from '@/lib/chat-mock';
 import { IS_DEMO } from '@/lib/demo';
+import { useTheme } from '@/providers/theme-provider';
 import { useAppSelector } from '@/store';
+
+const NavigationBarComponent =
+  Platform.OS === 'android' && requireOptionalNativeModule('ExpoNavigationBar')
+    ? (require('expo-navigation-bar') as typeof import('expo-navigation-bar')).NavigationBar
+    : null;
 
 /** Unread chat messages for the Chats tab badge (sample count in the demo build). */
 function useChatBadge() {
@@ -24,20 +30,20 @@ function useChatBadge() {
 // Android gets the floating pill bar.
 export default function TabsLayout() {
   const signedIn = useAppSelector((state) => Boolean(state.auth.token));
+  const { isDark, palette } = useTheme();
 
   useEffect(() => {
     if (Platform.OS === 'android') {
-      void SystemUI.setBackgroundColorAsync(colors.background);
+      void SystemUI.setBackgroundColorAsync(palette.background);
     }
-  }, []);
+  }, [palette.background]);
 
   if (!signedIn && !IS_DEMO) return <Redirect href="/sign-in" />;
 
   return (
     <>
-      {/* Dark status/navigation bar text on the cream tab screens. */}
-      <StatusBar style="dark" />
-      {Platform.OS === 'android' ? <NavigationBar style="dark" /> : null}
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      {NavigationBarComponent ? <NavigationBarComponent style={isDark ? 'light' : 'dark'} /> : null}
       {Platform.OS === 'ios' ? <IosTabs /> : <AndroidTabs />}
     </>
   );
@@ -79,13 +85,14 @@ function IosTabs() {
 
 function AndroidTabs() {
   const chatUnread = useChatBadge();
+  const { palette } = useTheme();
   return (
     <Tabs
       tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         animation: 'shift',
-        sceneStyle: { backgroundColor: colors.background },
+        sceneStyle: { backgroundColor: palette.background },
       }}
     >
       <Tabs.Screen

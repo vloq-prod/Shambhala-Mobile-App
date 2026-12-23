@@ -21,6 +21,7 @@ import {
   type DesignReviewItemType,
   type DesignReviewSummary,
 } from '@/lib/projects-api';
+import { useTheme } from '@/providers/theme-provider';
 
 // Client design review for the merged "Client Docs & Approval" stage:
 // approve the designs, or ask for changes on specific items with a remark.
@@ -122,24 +123,31 @@ export function reviewHeadline(review: DesignReviewSummary | null | undefined, f
 export function ChangeRequestCard({ review }: { review: DesignReviewSummary }) {
   const request = review.change_request;
   if (!request || review.status === 'APPROVED' || review.status === 'NOT_READY') return null;
+  const { palette } = useTheme();
   const done = request.items.filter((i) => i.revised).length;
 
   return (
-    <View className="mt-6 overflow-hidden rounded-[22px] border border-primary/10 bg-white" style={cardShadow}>
-      <View className="flex-row items-center justify-between gap-3 border-b border-primary/5 px-4 py-3.5">
-        <Text className="font-sora-semibold text-[15px] text-primary">Your requested changes</Text>
-        <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: canvas }}>
-          <Text className="font-madefor-semibold text-[11px] text-primary">
+    <View
+      className="mt-6 overflow-hidden rounded-[22px]"
+      style={[cardShadow, { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }]}
+    >
+      <View
+        style={{ borderBottomWidth: 1, borderBottomColor: palette.border }}
+        className="flex-row items-center justify-between gap-3 px-4 py-3.5"
+      >
+        <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">Your requested changes</Text>
+        <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: palette.surfaceMuted }}>
+          <Text style={{ color: palette.text }} className="font-madefor-semibold text-[11px]">
             {`${done}/${request.items.length} updated`}
           </Text>
         </View>
       </View>
       {request.remark ? (
-        <View className="mx-4 mt-3.5 flex-row gap-2 rounded-xl px-3 py-2.5" style={{ backgroundColor: '#FBF8F5' }}>
+        <View className="mx-4 mt-3.5 flex-row gap-2 rounded-xl px-3 py-2.5" style={{ backgroundColor: palette.surfaceMuted }}>
           <View className="pt-0.5">
-            <Icon d={REVIEW_ICONS.quote} color={muted} size={13} />
+            <Icon d={REVIEW_ICONS.quote} color={palette.textMuted} size={13} />
           </View>
-          <Text className="flex-1 font-madefor text-[13px] leading-[19px]" style={{ color: body }}>
+          <Text className="flex-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.text }}>
             {request.remark}
           </Text>
         </View>
@@ -150,13 +158,13 @@ export function ChangeRequestCard({ review }: { review: DesignReviewSummary }) {
             key={`${item.type}:${item.instance_id ?? 'lead'}`}
             className="flex-row items-center justify-between gap-3 py-2.5"
           >
-            <Text numberOfLines={1} className="flex-1 font-madefor-medium text-[13px] text-primary">
+            <Text numberOfLines={1} style={{ color: palette.text }} className="flex-1 font-madefor-medium text-[13px]">
               {item.instance_title ? `${item.instance_title} · ${item.label}` : item.label}
             </Text>
             {item.revised ? (
               <ReviewTag tone="revised" />
             ) : (
-              <Text className="font-madefor text-[11.5px]" style={{ color: muted }}>
+              <Text className="font-madefor text-[11.5px]" style={{ color: palette.textMuted }}>
                 In progress
               </Text>
             )}
@@ -169,24 +177,25 @@ export function ChangeRequestCard({ review }: { review: DesignReviewSummary }) {
 
 /** "Changes required | Approve" buttons and their sheets. */
 export function ReviewActions({ leadId, docs }: { leadId: number; docs: ClientDocsSummary }) {
+  const { palette } = useTheme();
   const [sheet, setSheet] = useState<'approve' | 'changes' | null>(null);
   if (!docs.review?.can_decide) return null;
 
   return (
     <>
       <View
-        className="mt-5 overflow-hidden rounded-[24px] border border-primary/10 bg-white p-4"
-        style={cardShadow}
+        className="mt-5 overflow-hidden rounded-[24px] p-4"
+        style={[cardShadow, { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }]}
       >
         <View className="mb-4 flex-row items-center gap-3">
-          <View className="h-11 w-11 items-center justify-center rounded-2xl" style={{ backgroundColor: '#FCE9DF' }}>
+          <View className="h-11 w-11 items-center justify-center rounded-2xl" style={{ backgroundColor: 'rgba(226,88,39,0.14)' }}>
             <Icon d={REVIEW_ICONS.sparkle} color={colors.secondary} size={20} />
           </View>
           <View className="flex-1">
-            <Text className="font-sora-semibold text-[16px] tracking-[-0.2px] text-primary">
+            <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px] tracking-[-0.2px]">
               {docs.review?.change_request ? 'Happy with the revisions?' : 'Happy with your designs?'}
             </Text>
-            <Text className="mt-0.5 font-madefor text-[12.5px] leading-[17px]" style={{ color: muted }}>
+            <Text className="mt-0.5 font-madefor text-[12.5px] leading-[17px]" style={{ color: palette.textMuted }}>
               Approve to move to technical checks, or tell us what to change.
             </Text>
           </View>
@@ -284,6 +293,7 @@ function ChangesSheet({
   visible: boolean;
   onClose: () => void;
 }) {
+  const { palette } = useTheme();
   const [selected, setSelected] = useState<Record<string, Choice>>({});
   const [remark, setRemark] = useState('');
   const [touched, setTouched] = useState(false);
@@ -334,7 +344,10 @@ function ChangesSheet({
       subtitle="Select everything you would like changed and tell us what to update."
     >
       <FieldLabel>What needs changes?</FieldLabel>
-      <View className="overflow-hidden rounded-[20px] border border-primary/10 bg-white">
+      <View
+        style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
+        className="overflow-hidden rounded-[20px]"
+      >
         <CheckRow
           label="Presentation file"
           checked={!!selected['PRESENTATION:lead']}
@@ -345,7 +358,7 @@ function ChangesSheet({
           <View key={instance.id ?? `lead-${index}`}>
             <Text
               className="px-4 pb-1 pt-3.5 font-madefor-medium text-[11px] uppercase tracking-[0.8px]"
-              style={{ color: muted, backgroundColor: '#FBF8F5' }}
+              style={{ color: palette.textMuted, backgroundColor: palette.surfaceMuted }}
             >
               {instance.title}
             </Text>
@@ -399,13 +412,15 @@ function CheckRow({
   onPress: () => void;
   last: boolean;
 }) {
+  const { palette } = useTheme();
   return (
     <Pressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       accessibilityLabel={label}
       onPress={onPress}
-      className={`flex-row items-center gap-3 px-4 py-3.5 active:opacity-70 ${last ? '' : 'border-b border-primary/5'}`}
+      style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: palette.border }}
+      className="flex-row items-center gap-3 px-4 py-3.5 active:opacity-70"
     >
       <View
         className="h-6 w-6 items-center justify-center rounded-lg border-2"
@@ -417,9 +432,9 @@ function CheckRow({
         {checked ? <Icon d={REVIEW_ICONS.check} color="#FFFFFF" size={13} /> : null}
       </View>
       <View className="flex-1">
-        <Text className="font-madefor-semibold text-[14px] text-primary">{label}</Text>
+        <Text style={{ color: palette.text }} className="font-madefor-semibold text-[14px]">{label}</Text>
         {hint ? (
-          <Text numberOfLines={1} className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+          <Text numberOfLines={1} className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
             {hint}
           </Text>
         ) : null}
@@ -429,8 +444,9 @@ function CheckRow({
 }
 
 function FieldLabel({ children, optional }: { children: string; optional?: boolean }) {
+  const { palette } = useTheme();
   return (
-    <Text className="mb-2.5 mt-5 px-1 font-madefor-medium text-[12px] uppercase tracking-[1px]" style={{ color: muted }}>
+    <Text className="mb-2.5 mt-5 px-1 font-madefor-medium text-[12px] uppercase tracking-[1px]" style={{ color: palette.textMuted }}>
       {children}
       {optional ? <Text className="normal-case tracking-normal">{'  (optional)'}</Text> : null}
     </Text>
@@ -446,20 +462,24 @@ function RemarkInput({
   onChange: (text: string) => void;
   placeholder: string;
 }) {
+  const { palette } = useTheme();
   return (
-    <View className="rounded-[20px] border border-primary/10 bg-white px-4 pb-2 pt-3">
+    <View
+      style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
+      className="rounded-[20px] px-4 pb-2 pt-3"
+    >
       <TextInput
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
-        placeholderTextColor="rgba(73,54,48,0.4)"
+        placeholderTextColor={palette.textMuted}
         multiline
         maxLength={2000}
-        className="min-h-[96px] font-madefor text-[15px] leading-[22px] text-primary"
-        style={{ textAlignVertical: 'top' }}
+        className="min-h-[96px] font-madefor text-[15px] leading-[22px]"
+        style={{ textAlignVertical: 'top', color: palette.text }}
         accessibilityLabel="Remark"
       />
-      <Text className="self-end font-madefor text-[11px]" style={{ color: muted }}>
+      <Text className="self-end font-madefor text-[11px]" style={{ color: palette.textMuted }}>
         {`${value.length}/2000`}
       </Text>
     </View>
@@ -511,6 +531,7 @@ function Sheet({
   subtitle,
   children,
 }: PropsWithChildren<{ visible: boolean; onClose: () => void; title: string; subtitle?: string }>) {
+  const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
@@ -524,16 +545,16 @@ function Sheet({
           />
           <View
             className="max-h-[90%] rounded-t-[32px] px-5 pt-3"
-            style={{ backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 16) + 8 }}
+            style={{ backgroundColor: palette.background, paddingBottom: Math.max(insets.bottom, 16) + 8 }}
           >
-            <View className="mb-4 h-1.5 w-11 self-center rounded-full bg-primary/15" />
+            <View style={{ backgroundColor: palette.border }} className="mb-4 h-1.5 w-11 self-center rounded-full" />
             <View className="mb-1 flex-row items-start justify-between gap-3">
               <View className="flex-1">
-                <Text accessibilityRole="header" className="font-sora-semibold text-[22px] tracking-[-0.5px] text-primary">
+                <Text accessibilityRole="header" style={{ color: palette.text }} className="font-sora-semibold text-[22px] tracking-[-0.5px]">
                   {title}
                 </Text>
                 {subtitle ? (
-                  <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: muted }}>
+                  <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
                     {subtitle}
                   </Text>
                 ) : null}
@@ -543,9 +564,10 @@ function Sheet({
                 accessibilityRole="button"
                 accessibilityLabel="Close"
                 hitSlop={8}
-                className="h-10 w-10 items-center justify-center rounded-full bg-white active:opacity-70"
+                style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
+                className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
               >
-                <Icon d={REVIEW_ICONS.close} color={colors.primary} size={18} />
+                <Icon d={REVIEW_ICONS.close} color={palette.primary} size={18} />
               </Pressable>
             </View>
             <ScrollView

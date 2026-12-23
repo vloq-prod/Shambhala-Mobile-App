@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { usePullToRefresh } from '@/lib/use-pull-refresh';
 
 import {
   chatIcons,
@@ -25,6 +26,7 @@ import { colors } from '@/constants/theme';
 import { useChatThreads } from '@/lib/chat-api';
 import { type ChatMember, chatThreads, type Delivery, memberById } from '@/lib/chat-mock';
 import { IS_DEMO } from '@/lib/demo';
+import { useTheme } from '@/providers/theme-provider';
 
 // Chats tab: one group chat per booking, WhatsApp-style list. Signed-in
 // clients see their chats from the API; the demo build shows sample chats.
@@ -67,6 +69,7 @@ function demoRows(): ListRow[] {
 
 export default function ChatsScreen() {
   const padding = useTabScreenPadding();
+  const { isDark, palette } = useTheme();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const live = useChatThreads();
@@ -106,18 +109,14 @@ export default function ChatsScreen() {
     );
 
   return (
-    <View className="flex-1 bg-white">
+    <View className="flex-1" style={{ backgroundColor: isDark ? palette.background : '#FFFFFF' }}>
       <ScrollView
         {...tabScrollProps}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ ...padding, flexGrow: 1 }}
         refreshControl={
           IS_DEMO ? undefined : (
-            <RefreshControl
-              refreshing={live.isRefetching}
-              onRefresh={() => void live.refetch()}
-              tintColor={colors.secondary}
-            />
+            <RefreshControl {...usePullToRefresh(() => live.refetch())} />
           )
         }
       >
@@ -125,21 +124,26 @@ export default function ChatsScreen() {
           <View className="px-5">
             <Text
               accessibilityRole="header"
-              className="font-sora-semibold text-[30px] leading-[38px] tracking-[-1px] text-primary"
+              style={{ color: palette.text }}
+              className="font-sora-semibold text-[30px] leading-[38px] tracking-[-1px]"
             >
               Chats
               <Text className="text-secondary">.</Text>
             </Text>
 
             {/* Search */}
-            <View className="mt-4 h-11 flex-row items-center gap-2.5 rounded-full bg-[#F3EEEA] px-4">
-              <Icon d={searchIcon} color={chatMuted} size={18} />
+            <View
+              className="mt-4 h-11 flex-row items-center gap-2.5 rounded-full px-4"
+              style={{ backgroundColor: palette.surfaceMuted }}
+            >
+              <Icon d={searchIcon} color={palette.textMuted} size={18} />
               <TextInput
                 value={query}
                 onChangeText={setQuery}
                 placeholder="Search"
-                placeholderTextColor="rgba(73,54,48,0.45)"
-                className="flex-1 font-madefor text-[15px] text-primary"
+                placeholderTextColor={palette.textMuted}
+                style={{ color: palette.text }}
+                className="flex-1 font-madefor text-[15px]"
                 accessibilityLabel="Search chats"
                 returnKeyType="search"
               />
@@ -155,10 +159,14 @@ export default function ChatsScreen() {
                     onPress={() => setFilter(f)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
-                    className={`rounded-full px-4 py-1.5 ${active ? 'bg-secondary/15' : 'bg-[#F3EEEA]'}`}
+                    className="rounded-full px-4 py-1.5"
+                    style={{
+                      backgroundColor: active ? 'rgba(226,88,39,0.16)' : palette.surfaceMuted,
+                    }}
                   >
                     <Text
-                      className={`font-madefor-semibold text-[13px] ${active ? 'text-secondary' : 'text-primary/70'}`}
+                      className="font-madefor-semibold text-[13px]"
+                      style={{ color: active ? colors.secondary : palette.textMuted }}
                     >
                       {f === 'all' ? 'All' : `Unread${unreadChats ? ` ${unreadChats}` : ''}`}
                     </Text>
@@ -219,6 +227,7 @@ export default function ChatsScreen() {
 }
 
 function ChatRow({ row, last }: { row: ListRow; last: boolean }) {
+  const { palette } = useTheme();
   const unread = row.unread > 0;
   return (
     <Pressable
@@ -227,18 +236,25 @@ function ChatRow({ row, last }: { row: ListRow; last: boolean }) {
       }
       accessibilityRole="button"
       accessibilityLabel={`${row.projectName} chat${unread ? `, ${row.unread} unread` : ''}`}
-      className="flex-row items-center gap-3.5 pl-5 active:bg-[#F6F2EE]"
+      className="flex-row items-center gap-3.5 pl-5 active:opacity-80"
     >
       <ProjectAvatar projectId={row.projectId} size={54} />
-      <View className={`flex-1 py-3.5 pr-5 ${last ? '' : 'border-b border-primary/[0.08]'}`}>
+      <View
+        className="flex-1 py-3.5 pr-5"
+        style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: palette.border }}
+      >
         <View className="flex-row items-center justify-between gap-3">
-          <Text numberOfLines={1} className="flex-1 font-sora-semibold text-[16px] text-primary">
+          <Text
+            numberOfLines={1}
+            style={{ color: palette.text }}
+            className="flex-1 font-sora-semibold text-[16px]"
+          >
             {row.projectName}
           </Text>
           {row.last ? (
             <Text
               className={`font-madefor text-[12px] ${unread ? 'font-madefor-semibold' : ''}`}
-              style={{ color: unread ? colors.secondary : chatMuted }}
+              style={{ color: unread ? colors.secondary : palette.textMuted }}
             >
               {listTime(row.last.at)}
             </Text>
@@ -258,7 +274,7 @@ function ChatRow({ row, last }: { row: ListRow; last: boolean }) {
               <Text
                 numberOfLines={1}
                 className="flex-1 font-madefor text-[14px]"
-                style={{ color: chatMuted }}
+                style={{ color: palette.textMuted }}
               >
                 {row.last ? row.last.text : 'Say hello to your project team 👋'}
               </Text>
@@ -275,7 +291,11 @@ function ChatRow({ row, last }: { row: ListRow; last: boolean }) {
         </View>
         <View className="mt-1.5 flex-row items-center gap-2">
           <FacePile members={row.members} />
-          <Text numberOfLines={1} className="flex-1 font-madefor text-[11px] text-primary/45">
+          <Text
+            numberOfLines={1}
+            className="flex-1 font-madefor text-[11px]"
+            style={{ color: palette.textMuted }}
+          >
             {`${row.leadCode}${row.members.length ? ` · ${row.members.map((m) => m.name.split(' ')[0]).join(', ')} & you` : ''}`}
           </Text>
         </View>

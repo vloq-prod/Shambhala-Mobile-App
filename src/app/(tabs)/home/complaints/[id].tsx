@@ -3,6 +3,7 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   Pressable,
   RefreshControl,
   Text,
@@ -44,16 +45,23 @@ import { formatDay } from '@/components/project-tracker';
 import { BrandMark, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import { payableNow, payeeOf, useComplaint, useComplaintActions } from '@/lib/complaints';
+import { useTheme } from '@/providers/theme-provider';
 
 // One complaint, from registration to closure. Action cards appear at the top
 // when the client needs to do something; the rest is read-only.
 export default function ComplaintScreen() {
+  const { palette } = useTheme();
   const padding = useTabScreenPadding();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { complaint, loading, error, refresh } = useComplaint(Number(id));
   const actions = useComplaintActions();
   const [payFor, setPayFor] = useState<string | null>(null);
+  const [visitPayPopup, setVisitPayPopup] = useState<{
+    label: string;
+    amount: number;
+    repair: boolean;
+  } | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawReason, setWithdrawReason] = useState('');
   const [withdrawBusy, runWithdraw] = useAction();
@@ -65,14 +73,14 @@ export default function ComplaintScreen() {
     return (
       <View
         className="flex-1 px-5"
-        style={{ paddingTop: insets.top + 14, backgroundColor: colors.background }}
+        style={{ paddingTop: insets.top + 14, backgroundColor: palette.background }}
       >
         <ScreenHeader title="Complaint" onBack={back} />
         {loading ? (
           <ActivityIndicator className="mt-10" color={colors.secondary} />
         ) : (
           <>
-            <Text className="mt-10 text-center font-madefor text-[15px]" style={{ color: body }}>
+            <Text className="mt-10 text-center font-madefor text-[15px]" style={{ color: palette.textMuted }}>
               {error ?? 'We couldn’t find this complaint.'}
             </Text>
             {error ? (
@@ -104,7 +112,7 @@ export default function ComplaintScreen() {
   const done = (message: string) => Alert.alert('Done', message);
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
       <KeyboardAwareScrollView
         {...tabScrollProps}
         bottomOffset={24}
@@ -115,6 +123,8 @@ export default function ComplaintScreen() {
           <RefreshControl
             refreshing={refreshing}
             tintColor={colors.secondary}
+            colors={[colors.secondary]}
+            progressBackgroundColor={palette.surface}
             onRefresh={() => {
               setRefreshing(true);
               refresh();
@@ -149,12 +159,32 @@ export default function ComplaintScreen() {
                 onApprove={async (pref) => {
                   await actions.approveCharges(c.id, chargeToApprove.id, pref);
                   if (pref === 'pay_now') setPayFor(chargeToApprove.id);
-                  else done('Charges approved. Please pay the team during the visit.');
+                  else
+                    setVisitPayPopup({
+                      label: chargeToApprove.label,
+                      amount: chargeToApprove.amount,
+                      repair: chargeToApprove.kind === 'repair',
+                    });
                 }}
               />
             ) : null}
             {chargeToPay ? (
-              <PaymentDueCard charge={chargeToPay} onPay={() => setPayFor(chargeToPay.id)} />
+              <PaymentDueCard
+                charge={chargeToPay}
+                onPay={() => setPayFor(chargeToPay.id)}
+                onSwitchToVisit={
+                  chargeToPay.kind === 'visit'
+                    ? async () => {
+                        await actions.approveCharges(c.id, chargeToPay.id, 'pay_at_visit');
+                        setVisitPayPopup({
+                          label: chargeToPay.label,
+                          amount: chargeToPay.amount,
+                          repair: false,
+                        });
+                      }
+                    : undefined
+                }
+              />
             ) : null}
             {c.status === 'quotation_shared' ? (
               <QuotationCard
@@ -173,7 +203,7 @@ export default function ComplaintScreen() {
                 }}
               />
             ) : null}
-            {c.can_give_feedback ? (
+            {(c.can_give_feedback || c.status === 'feedback_due') && !c.feedback && !c.detailed_feedback ? (
               <FeedbackCard
                 complaint={c}
                 onSubmit={async (payload) => {
@@ -207,7 +237,7 @@ export default function ComplaintScreen() {
 
           <SectionTitle>Your complaint</SectionTitle>
           <InfoCard icon={cIcons.alert} title={c.category}>
-            <Text className="mb-3 font-madefor text-[14px] leading-[21px] text-primary">
+            <Text style={{ color: palette.text }} className="mb-3 font-madefor text-[14px] leading-[21px]">
               {c.description}
             </Text>
             <Field label="Product" value={[c.product, c.component].filter(Boolean).join(' · ')} />
@@ -226,18 +256,23 @@ export default function ComplaintScreen() {
               })
             }
             accessibilityRole="button"
-            className="mt-6 flex-row items-center gap-3 rounded-[20px] border border-primary/10 bg-white p-4 active:opacity-80"
+            style={{
+              backgroundColor: palette.surface,
+              borderWidth: 1,
+              borderColor: palette.border,
+            }}
+            className="mt-6 flex-row items-center gap-3 rounded-[20px] p-4 active:opacity-80"
           >
             <View className="h-10 w-10 items-center justify-center rounded-full bg-secondary/10">
               <Icon d={cIcons.user} color={colors.secondary} size={18} />
             </View>
             <View className="flex-1">
-              <Text className="font-sora-semibold text-[14px] text-primary">Have a question?</Text>
-              <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+              <Text style={{ color: palette.text }} className="font-sora-semibold text-[14px]">Have a question?</Text>
+              <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                 Message your project team in Chat
               </Text>
             </View>
-            <Icon d={icons.chevronRight} color={muted} size={18} />
+            <Icon d={icons.chevronRight} color={palette.textMuted} size={18} />
           </Pressable>
 
           {canWithdraw ? (
@@ -276,18 +311,24 @@ export default function ComplaintScreen() {
         title="Withdraw complaint?"
         subtitle={c.code}
       >
-        <Text className="mb-3 font-madefor text-[14px] leading-[21px]" style={{ color: body }}>
+        <Text className="mb-3 font-madefor text-[14px] leading-[21px]" style={{ color: palette.textMuted }}>
           Let us know why you’d like to withdraw it. You can always raise a new complaint later.
         </Text>
         <TextInput
           value={withdrawReason}
           onChangeText={setWithdrawReason}
           placeholder="Reason (required)"
-          placeholderTextColor="rgba(73,54,48,0.4)"
+          placeholderTextColor={palette.textMuted}
           multiline
           maxLength={500}
-          className="min-h-[96px] rounded-[16px] border border-primary/15 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
-          style={{ textAlignVertical: 'top' }}
+          className="min-h-[96px] rounded-[16px] px-4 py-3 font-madefor text-[15px]"
+          style={{
+            textAlignVertical: 'top',
+            backgroundColor: palette.surfaceMuted,
+            borderWidth: 1,
+            borderColor: palette.border,
+            color: palette.text,
+          }}
           accessibilityLabel="Reason for withdrawing"
         />
         <View className="mt-4 flex-row gap-2.5">
@@ -308,6 +349,77 @@ export default function ComplaintScreen() {
           />
         </View>
       </Sheet>
+      <Modal
+        visible={visitPayPopup !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setVisitPayPopup(null)}
+        statusBarTranslucent
+      >
+        <View className="flex-1 items-center justify-center bg-black/55 px-6">
+          <View
+            accessibilityViewIsModal
+            style={{
+              backgroundColor: palette.surface,
+              borderWidth: 1,
+              borderColor: palette.border,
+            }}
+            className="w-full max-w-[380px] items-center rounded-[28px] p-6"
+          >
+            <View
+              className="h-14 w-14 items-center justify-center rounded-full"
+              style={{ backgroundColor: 'rgba(34,197,94,0.16)' }}
+            >
+              <Icon d={cIcons.check} color="#22C55E" size={26} />
+            </View>
+
+            <View className="mt-4 rounded-full bg-secondary/12 px-3 py-1">
+              <Text className="font-madefor-semibold text-[11px] uppercase tracking-[0.8px] text-secondary">
+                {visitPayPopup?.repair ? 'Pay at completion' : 'Pay during visit'}
+              </Text>
+            </View>
+
+            <Text
+              accessibilityRole="header"
+              style={{ color: palette.text }}
+              className="mt-3 text-center font-sora-semibold text-[21px] tracking-[-0.4px]"
+            >
+              Charges Approved
+            </Text>
+
+            <Text
+              style={{ color: palette.textMuted }}
+              className="mt-2 text-center font-madefor text-[14px] leading-[20px]"
+            >
+              {visitPayPopup?.repair
+                ? 'Please pay the team directly once the repair work is completed.'
+                : 'Please pay the team directly during the scheduled site visit.'}
+            </Text>
+
+            {visitPayPopup ? (
+              <View
+                style={{
+                  backgroundColor: palette.surfaceMuted,
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                }}
+                className="mt-4 w-full flex-row items-center justify-between rounded-[18px] px-4 py-3.5"
+              >
+                <Text style={{ color: palette.textMuted }} className="flex-1 font-madefor-medium text-[13px]">
+                  {visitPayPopup.label}
+                </Text>
+                <Text style={{ color: palette.text }} className="font-sora-semibold text-[17px]">
+                  ₹{visitPayPopup.amount.toLocaleString('en-IN')}
+                </Text>
+              </View>
+            ) : null}
+
+            <View className="mt-5 w-full flex-row">
+              <PrimaryButton label="Got it" flex onPress={() => setVisitPayPopup(null)} />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

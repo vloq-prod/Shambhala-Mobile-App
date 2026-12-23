@@ -20,6 +20,7 @@ import {
   type TeamMember,
 } from '@/lib/dashboard-api';
 import type { TrackerStage } from '@/lib/projects-api';
+import { useTheme } from '@/providers/theme-provider';
 
 // Building blocks of the My Payments screen. Read-only for the client. The
 // CRM records payments as they are received, so this shows what's paid.
@@ -92,7 +93,7 @@ export function PaymentsSummary({
             value={remainingPct === 0 ? 'Fully paid' : `${remainingPct}%`}
           />
         ) : null}
-        <Stat label="Payments" value={`${count} received`} />
+        <Stat label="Payments" value={`${count} paid`} />
       </View>
     </View>
   );
@@ -120,9 +121,11 @@ function ReceiptRow({
   pct: number | null;
   last: boolean;
 }) {
+  const { palette } = useTheme();
   return (
     <View
-      className={`flex-row items-center gap-3 py-3.5 ${last ? '' : 'border-b border-primary/10'}`}
+      className="flex-row items-center gap-3 py-3.5"
+      style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: palette.border }}
     >
       <View
         className="h-10 w-10 items-center justify-center rounded-full"
@@ -131,9 +134,11 @@ function ReceiptRow({
         <Icon d={dashIcons.check} color="#15803D" size={18} />
       </View>
       <View className="flex-1">
-        <Text className="font-sora-semibold text-[14px] text-primary">{label}</Text>
-        <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
-          {date ? `Received ${formatDay(date)}` : 'Payment received'}
+        <Text className="font-sora-semibold text-[14px]" style={{ color: palette.text }}>
+          {label}
+        </Text>
+        <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+          {date ? `Paid ${formatDay(date)}` : 'Paid'}
         </Text>
       </View>
       {pct !== null ? (
@@ -154,6 +159,7 @@ export function PaymentHistory({
   bookingValue?: number;
   stages?: TrackerStage[];
 }) {
+  const { palette } = useTheme();
   const milestone = computeMilestonePayments(stages);
   const items = milestone
     ? milestone.receipts.map((m) => ({
@@ -172,8 +178,8 @@ export function PaymentHistory({
   if (!items.length) {
     return (
       <Card className="items-center p-6">
-        <Icon d={payIcons.receipt} color={muted} size={26} />
-        <Text className="mt-2 text-center font-madefor text-[13px]" style={{ color: body }}>
+        <Icon d={payIcons.receipt} color={palette.textMuted} size={26} />
+        <Text className="mt-2 text-center font-madefor text-[13px]" style={{ color: palette.textMuted }}>
           Payments you make will appear here.
         </Text>
       </Card>
@@ -197,16 +203,23 @@ export function PaymentHistory({
 /* ---------------------------------- Help --------------------------------- */
 
 export function PaymentHelpCard({ contact }: { contact: TeamMember | undefined }) {
+  const { palette } = useTheme();
   return (
-    <View className="flex-row items-center gap-3.5 rounded-[24px] border border-primary/10 bg-primary/[0.04] p-4">
-      <View className="h-11 w-11 items-center justify-center rounded-full bg-white">
-        <Icon d={payIcons.info} color={colors.primary} size={20} />
+    <View
+      className="flex-row items-center gap-3.5 rounded-[24px] border p-4"
+      style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+    >
+      <View
+        className="h-11 w-11 items-center justify-center rounded-full"
+        style={{ backgroundColor: palette.surfaceMuted }}
+      >
+        <Icon d={payIcons.info} color={palette.primary} size={20} />
       </View>
       <View className="flex-1">
-        <Text className="font-sora-semibold text-[14px] text-primary">
+        <Text className="font-sora-semibold text-[14px]" style={{ color: palette.text }}>
           Questions about a payment?
         </Text>
-        <Text className="mt-0.5 font-madefor text-[12px] leading-[17px]" style={{ color: body }}>
+        <Text className="mt-0.5 font-madefor text-[12px] leading-[17px]" style={{ color: palette.textMuted }}>
           {contact
             ? `Talk to ${contact.name}, your ${contact.role.toLowerCase()}.`
             : 'Talk to your project team.'}

@@ -55,6 +55,7 @@ export interface BookingConfirmation {
 export interface FinalMeasurementSummary {
   completed_at: string | null;
   notes: string | null;
+  required_documents?: TrackerDocument[];
   measurement_documents: TrackerDocument[];
   site_photos: TrackerDocument[];
 }
@@ -176,6 +177,31 @@ export interface SiteReadinessItem {
 export interface SiteReadinessSummary {
   completed: boolean;
   items: SiteReadinessItem[];
+  documents?: TrackerDocument[];
+}
+
+export interface DispatchPlanningSummary {
+  required_date_for_dispatch: string | null;
+  material_lift_availability: boolean | null;
+  material_lift_size?: string | null;
+  vehicle_approachability_for_dispatch?: boolean | null;
+  onsite_contact_person_name: string | null;
+  onsite_contact_person_number: string | null;
+  alt_onsite_contact_person_name: string | null;
+  alt_onsite_contact_person_number: string | null;
+  dispatch_planning_remark: string | null;
+}
+
+export interface DispatchPlanningPayload {
+  required_date_for_dispatch?: string | null;
+  material_lift_availability: boolean | null;
+  material_lift_size?: string | null;
+  vehicle_approachability_for_dispatch?: boolean | null;
+  onsite_contact_person_name: string;
+  onsite_contact_person_number: string;
+  alt_onsite_contact_person_name?: string | null;
+  alt_onsite_contact_person_number?: string | null;
+  dispatch_planning_remark?: string | null;
 }
 
 export interface PendingMaterialItem {
@@ -303,21 +329,38 @@ export interface ProjectTrackerData {
   };
   expected_completion: { original: string | null; latest: string | null };
   current: CurrentStage | null;
+  is_pre_production?: boolean;
   stages: TrackerStage[];
   booking: BookingConfirmation | null;
   final_measurement?: FinalMeasurementSummary | null;
+  fm_checklist?: {
+    product_type: string;
+    sections: {
+      title: string;
+      fields: { label: string; value: string; group_path?: string[]; docs?: TrackerDocument[] }[];
+    }[];
+  }[];
   client_approval?: ClientApprovalSummary | null;
   /** Present only for vendors running Client Docs & Approval as one stage. */
   client_docs?: ClientDocsSummary | null;
   site_readiness?: SiteReadinessSummary | null;
+  dispatch_planning?: DispatchPlanningSummary | null;
   dispatch?: DispatchSummary | null;
   production?: ProductionSummary | null;
   installation?: InstallationSummary | null;
   latest_update: TrackerUpdate | null;
+  pending_servicing_feedback?: {
+    service_schedule_id: number;
+    service_no: number;
+    service_type: 'free' | 'amc';
+  } | null;
   servicing_feedback?: ServicingFeedback | null;
   can_give_servicing_feedback?: boolean;
   handover_feedback?: HandoverFeedback | null;
   can_give_handover_feedback?: boolean;
+  ready_to_dispatch?: {
+    files: TrackerDocument[];
+  } | null;
   usable_handover?: {
     completed?: boolean;
     completed_at: string | null;
@@ -329,6 +372,9 @@ export interface ProjectTrackerData {
   final_handover?: FinalHandoverSummary | null;
   servicing?: ServicingSummary | null;
   needs_usable_handover_confirmation?: boolean;
+  needs_final_handover_confirmation?: boolean;
+  needs_dispatch_planning_details?: boolean;
+  is_so_value_received?: boolean;
   usable_handover_feedback?: UsableHandoverFeedback | null;
   can_give_usable_handover_feedback?: boolean;
 }
@@ -341,6 +387,10 @@ export interface ServiceVisitItem {
   status: 'open' | 'completed' | 'rejected';
   completed_at: string | null;
   completion_remark: string | null;
+  document?: TrackerDocument | null;
+  documents?: TrackerDocument[];
+  feedback?: ServicingFeedback | null;
+  can_give_feedback?: boolean;
 }
 
 export interface ServicingSummary {
@@ -349,6 +399,11 @@ export interface ServicingSummary {
 }
 
 export interface FinalHandoverSummary {
+  completed?: boolean;
+  completed_at?: string | null;
+  docs_complete?: boolean;
+  client_confirmed?: boolean;
+  client_confirmed_at?: string | null;
   final_site_photos?: TrackerDocument[];
   warranty_card_photos?: TrackerDocument[];
   booklet_photos?: TrackerDocument[];
@@ -366,6 +421,7 @@ export interface ServicingFeedback {
 
 export interface ProductionSummary {
   no_of_boxes: number | null;
+  erd_date?: string | null;
   woodwork_remark: string | null;
   hardware_remark: string | null;
   woodwork_files: TrackerDocument[];
@@ -410,20 +466,35 @@ export function useProjectUpdates(leadId: number | undefined) {
 export function useSubmitServicingFeedback(leadId: number | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { rating: number; remarks: string | null }) => {
+    mutationFn: async (payload: {
+      rating: number;
+      remarks: string | null;
+      service_schedule_id?: number;
+    }) => {
       const { data } = await apiClient.post<{ servicing_feedback: ServicingFeedback }>(
         `${PROJECTS_PATH}/${leadId}/servicing-feedback`,
         payload,
       );
       return data.servicing_feedback;
     },
-    onSuccess: (res) => {
+    onSuccess: (res, variables) => {
       queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) =>
         old
           ? {
               ...old,
               servicing_feedback: res,
               can_give_servicing_feedback: false,
+              pending_servicing_feedback: null,
+              servicing: old.servicing
+                ? {
+                    ...old.servicing,
+                    services: old.servicing.services.map((s) =>
+                      variables.service_schedule_id && s.id === variables.service_schedule_id
+                        ? { ...s, feedback: res, can_give_feedback: false }
+                        : s,
+                    ),
+                  }
+                : old.servicing,
             }
           : old,
       );
@@ -516,6 +587,65 @@ export function useConfirmUsableHandover(leadId: number | undefined) {
     },
     onError: (err) => {
       console.log('[useConfirmUsableHandover] error:', err);
+    },
+  });
+}
+
+export function useConfirmFinalHandover(leadId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.post<{
+        final_handover_client_confirmed: boolean;
+        final_handover_client_confirmed_at: string;
+      }>(`${PROJECTS_PATH}/${leadId}/final-handover-confirm`);
+      return data;
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          needs_final_handover_confirmation: false,
+          can_give_handover_feedback:
+            !old.handover_feedback &&
+            Boolean(old.final_handover?.docs_complete || old.final_handover?.completed),
+          final_handover: old.final_handover
+            ? {
+                ...old.final_handover,
+                client_confirmed: true,
+                client_confirmed_at:
+                  res.final_handover_client_confirmed_at ?? new Date().toISOString(),
+              }
+            : old.final_handover,
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
+    },
+  });
+}
+
+export function useSubmitDispatchPlanning(leadId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: DispatchPlanningPayload) => {
+      const { data } = await apiClient.post<{ dispatch_planning: DispatchPlanningSummary }>(
+        `${PROJECTS_PATH}/${leadId}/dispatch-planning`,
+        payload,
+      );
+      return data.dispatch_planning;
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) =>
+        old
+          ? {
+              ...old,
+              dispatch_planning: res,
+              needs_dispatch_planning_details: false,
+            }
+          : old,
+      );
+      void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
     },
   });
 }

@@ -24,13 +24,22 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import { WebView } from 'react-native-webview';
 
 export interface ViewerImage {
   uri: string;
   name?: string;
   caption?: string;
   headers?: Record<string, string>;
+  kind?: 'image' | 'video';
 }
+
+const escapeHtml = (value: string) =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 
 export interface UniversalImageViewerProps {
   visible: boolean;
@@ -331,25 +340,45 @@ export function UniversalImageViewer({
 
   const onMomentumScrollEnd = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const next = Math.round(e.nativeEvent.contentOffset.y / height);
+      const next = Math.round(e.nativeEvent.contentOffset.x / width);
       if (next >= 0 && next < normalized.length) {
         setCurrentIndex(next);
         setScrollEnabled(true);
       }
     },
-    [height, normalized.length],
+    [width, normalized.length],
   );
 
   const renderItem = useCallback(
-    ({ item, index }: ListRenderItemInfo<ViewerImage>) => (
-      <ZoomableSlide
-        item={item}
-        width={width}
-        height={height}
-        isActive={index === currentIndex}
-        onZoomChange={(zoomed) => setScrollEnabled(!zoomed)}
-      />
-    ),
+    ({ item, index }: ListRenderItemInfo<ViewerImage>) =>
+      item.kind === 'video' ? (
+        <View style={{ width, height, backgroundColor: '#000000', justifyContent: 'center' }}>
+          {index === currentIndex ? (
+            <WebView
+              originWhitelist={['*']}
+              source={{
+                html: `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" /><style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;display:flex;align-items:center;justify-content:center;}video{width:100%;max-height:100%;object-fit:contain;outline:none;}</style></head><body><video controls autoplay playsinline src="${escapeHtml(item.uri)}"></video></body></html>`,
+              }}
+              allowsInlineMediaPlayback
+              allowsFullscreenVideo
+              mediaPlaybackRequiresUserAction={false}
+              style={{ flex: 1, backgroundColor: '#000000' }}
+            />
+          ) : (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+              <ActivityIndicator color="#FFFFFF" />
+            </View>
+          )}
+        </View>
+      ) : (
+        <ZoomableSlide
+          item={item}
+          width={width}
+          height={height}
+          isActive={index === currentIndex}
+          onZoomChange={(zoomed) => setScrollEnabled(!zoomed)}
+        />
+      ),
     [width, height, currentIndex],
   );
 
@@ -366,14 +395,15 @@ export function UniversalImageViewer({
         <FlatList
           ref={listRef}
           data={normalized}
+          horizontal
           pagingEnabled
           initialScrollIndex={safeInitial}
           scrollEnabled={scrollEnabled && normalized.length > 1}
-          showsVerticalScrollIndicator={false}
+          showsHorizontalScrollIndicator={false}
           keyExtractor={(item, idx) => `${item.uri}-${idx}`}
           renderItem={renderItem}
           onMomentumScrollEnd={onMomentumScrollEnd}
-          getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
+          getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
           initialNumToRender={1}
           maxToRenderPerBatch={2}
           windowSize={3}

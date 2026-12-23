@@ -12,6 +12,7 @@ import { Platform } from 'react-native';
 import { fontAssets } from '@/constants/fonts';
 import { colors } from '@/constants/theme';
 import { AppProviders } from '@/providers/app-providers';
+import { useTheme } from '@/providers/theme-provider';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -33,10 +34,19 @@ export default function RootLayout() {
 
   return (
     <AppProviders>
-      <StatusBar style="light" />
-      <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}
-      />
+      <ThemedStack />
     </AppProviders>
+  );
+}
+
+function ThemedStack() {
+  const { isDark, palette } = useTheme();
+  return (
+    <>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.background } }}
+      />
+    </>
   );
 }

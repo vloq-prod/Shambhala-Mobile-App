@@ -26,6 +26,7 @@ import {
 import { ComplaintsHomeCard } from '@/components/complaints';
 import { DashboardSheets, type SheetKey } from '@/components/dashboard-sheets';
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
+import { PendingProjectActions } from '@/components/project-tracker';
 import { BrandMark, cardShadow, Chip, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import { useComplaintProjects, useComplaints } from '@/lib/complaints';
@@ -48,6 +49,7 @@ import {
   useProjectTracker,
 } from '@/lib/projects-api';
 import { useAppSelector } from '@/store';
+import { useTheme } from '@/providers/theme-provider';
 
 // Client Home dashboard. Signed-in clients see their bookings from the CRM;
 // the demo build (EXPO_PUBLIC_DEMO_MODE) shows sample data instead.
@@ -59,6 +61,7 @@ function greeting() {
 
 export default function HomeScreen() {
   const auth = useAppSelector((state) => state.auth);
+  const { palette } = useTheme();
   const padding = useTabScreenPadding();
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const [selectedId, setSelectedId] = useState<number | undefined>();
@@ -116,18 +119,24 @@ export default function HomeScreen() {
   const openTracker = () =>
     activeId === undefined
       ? router.navigate('/project')
-      : router.navigate({ pathname: '/project/[leadId]', params: { leadId: String(activeId) } });
+      : router.navigate({
+          pathname: '/project/[leadId]',
+          params: { leadId: String(activeId), from: 'home' },
+        });
   const openPayments = () =>
     router.push({
       pathname: '/home/payments',
       params: { projectId: String(activeId), ...(IS_DEMO ? { scenario } : {}) },
     });
 
-  const refreshing = projects.isRefetching || dashboard.isRefetching;
+  const [pulling, setPulling] = useState(false);
   const refresh = () => {
-    void projects.refetch();
-    void dashboard.refetch();
-    void tracker.refetch();
+    setPulling(true);
+    void Promise.all([
+      projects.refetch(),
+      dashboard.refetch(),
+      tracker.refetch(),
+    ]).finally(() => setPulling(false));
   };
 
   // What to show below the greeting while there is no dashboard yet.
@@ -163,7 +172,7 @@ export default function HomeScreen() {
   }
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
       <ScrollView
         {...tabScrollProps}
         showsVerticalScrollIndicator={false}
@@ -171,9 +180,11 @@ export default function HomeScreen() {
         refreshControl={
           live ? (
             <RefreshControl
-              refreshing={refreshing}
+              refreshing={pulling}
               onRefresh={refresh}
               tintColor={colors.secondary}
+              colors={[colors.secondary]}
+              progressBackgroundColor={palette.surface}
             />
           ) : undefined
         }
@@ -182,11 +193,14 @@ export default function HomeScreen() {
           {/* Greeting + notifications */}
           <View className="mb-5 flex-row items-center justify-between gap-3 px-1">
             <View className="flex-1">
-              <Text className="font-madefor text-[15px] text-primary/70">{greeting()}</Text>
+              <Text className="font-madefor text-[15px]" style={{ color: palette.textMuted }}>
+                Welcome,
+              </Text>
               <Text
                 accessibilityRole="header"
                 numberOfLines={1}
-                className="mt-0.5 font-sora-semibold text-[28px] leading-[36px] tracking-[-1px] text-primary"
+                style={{ color: palette.text }}
+                className="mt-0.5 font-sora-semibold text-[28px] leading-[36px] tracking-[-1px]"
               >
                 {displayName}
                 <Text className="text-secondary">.</Text>
@@ -197,11 +211,14 @@ export default function HomeScreen() {
               accessibilityLabel="Notifications, new updates"
               hitSlop={8}
               onPress={() => router.push('/home/notifications' as never)}
-              className="h-12 w-12 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-70"
+              style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+              className="h-12 w-12 items-center justify-center rounded-full border active:opacity-70"
             >
-              <Icon d={dashIcons.bell} color={colors.primary} size={22} />
+              <Icon d={dashIcons.bell} color={palette.primary} size={22} />
               {tracker.data?.needs_usable_handover_confirmation ||
-              tracker.data?.current?.key === 'CLIENT_APPROVAL' ||
+              tracker.data?.needs_final_handover_confirmation ||
+              tracker.data?.needs_dispatch_planning_details ||
+              tracker.data?.is_so_value_received ||
               tracker.data?.current?.key === 'SITE_READINESS' ||
               (tracker.data?.stages?.find((s) => s.key === 'PRODUCTION')?.status === 'COMPLETED' &&
                 tracker.data?.stages?.find((s) => s.key === 'SITE_READINESS')?.status !==
@@ -223,17 +240,33 @@ export default function HomeScreen() {
 
           {data ? (
             <>
-              <DashboardHero data={data} onPress={openTracker} />
+              <DashboardHero
+                data={data}
+                servicing={tracker.data?.servicing}
+                onPress={openTracker}
+              />
 
-              {complaintsEnabled ? (
-                <View className="mt-4">
-                  <ComplaintsHomeCard
-                    complaints={complaints}
-                    onOpen={() => router.push('/home/complaints')}
-                    onRaise={() => router.push('/home/complaints/new')}
-                  />
-                </View>
-              ) : null}
+              <PendingProjectActions
+                data={tracker.data}
+                onOpenDesignReview={
+                  activeId !== undefined
+                    ? () =>
+                        router.push({
+                          pathname: '/project/client-approval/[leadId]',
+                          params: { leadId: String(activeId) },
+                        })
+                    : undefined
+                }
+                onOpenDispatchPlanning={
+                  activeId !== undefined
+                    ? () =>
+                        router.push({
+                          pathname: '/project/dispatch-planning/[leadId]',
+                          params: { leadId: String(activeId) },
+                        })
+                    : undefined
+                }
+              />
 
               {data.current ? (
                 <>
@@ -248,9 +281,10 @@ export default function HomeScreen() {
                 <Pressable
                   onPress={openTracker}
                   accessibilityRole="button"
-                  className="mt-4 items-center rounded-full border border-primary/15 bg-white py-3.5 active:opacity-70"
+                  style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+                  className="mt-4 items-center rounded-full border py-3.5 active:opacity-70"
                 >
-                  <Text className="font-sora-medium text-[14px] text-primary">
+                  <Text style={{ color: palette.text }} className="font-sora-medium text-[14px]">
                     View your project journey
                   </Text>
                 </Pressable>
@@ -289,6 +323,16 @@ export default function HomeScreen() {
                   <TeamCard team={data.team} />
                 </>
               ) : null}
+
+              {complaintsEnabled ? (
+                <View className="mt-5">
+                  <ComplaintsHomeCard
+                    complaints={complaints}
+                    onOpen={() => router.push('/home/complaints')}
+                    onRaise={() => router.push('/home/complaints/new')}
+                  />
+                </View>
+              ) : null}
             </>
           ) : (
             placeholder
@@ -321,18 +365,20 @@ function Notice({
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  const { palette } = useTheme();
   return (
     <View className="items-center px-6 py-16">
-      <Text className="text-center font-madefor text-[15px] leading-[22px]" style={{ color: body }}>
+      <Text className="text-center font-madefor text-[15px] leading-[22px]" style={{ color: palette.textMuted }}>
         {text}
       </Text>
       {actionLabel && onAction ? (
         <Pressable
           accessibilityRole="button"
           onPress={onAction}
-          className="mt-4 min-h-11 justify-center rounded-full border border-primary/20 px-5 active:opacity-70"
+          style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+          className="mt-4 min-h-11 justify-center rounded-full border px-5 active:opacity-70"
         >
-          <Text className="font-madefor-medium text-[14px] text-primary">{actionLabel}</Text>
+          <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px]">{actionLabel}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -505,6 +551,7 @@ function ArchitectHome({
   complaints: ReturnType<typeof useComplaints>['complaints'];
 }) {
   const padding = useTabScreenPadding();
+  const { palette } = useTheme();
   const [query, setQuery] = useState('');
   const [selectedBucket, setSelectedBucket] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<ArchitectSort>('newest');
@@ -538,7 +585,7 @@ function ArchitectHome({
     : undefined;
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
       <ScrollView
         {...tabScrollProps}
         showsVerticalScrollIndicator={false}
@@ -548,6 +595,8 @@ function ArchitectHome({
             refreshing={isRefetching}
             onRefresh={onRefresh}
             tintColor={colors.secondary}
+            colors={[colors.secondary]}
+            progressBackgroundColor={palette.surface}
           />
         }
       >
@@ -555,20 +604,28 @@ function ArchitectHome({
           {/* Architect header */}
           <View className="mb-5 flex-row items-start justify-between gap-3 px-1">
             <View className="flex-1">
-              <View className="mb-2.5 flex-row items-center gap-1.5 self-start rounded-full bg-[#EFE8E2] px-3 py-1">
-                <Icon d={rulerIconPath} color={colors.primary} size={13} />
-                <Text className="font-madefor-medium text-[12px] text-primary">
+              <View
+                style={{ backgroundColor: palette.chipBg }}
+                className="mb-2.5 flex-row items-center gap-1.5 self-start rounded-full px-3 py-1"
+              >
+                <Icon d={rulerIconPath} color={palette.primary} size={13} />
+                <Text className="font-madefor-medium text-[12px]" style={{ color: palette.text }}>
                   Architect partner
                 </Text>
               </View>
+              <Text className="font-madefor text-[15px]" style={{ color: palette.textMuted }}>
+                Welcome,
+              </Text>
               <Text
                 accessibilityRole="header"
-                numberOfLines={2}
-                className="font-sora-semibold text-[25px] leading-[32px] tracking-[-0.6px] text-primary"
+                numberOfLines={1}
+                style={{ color: palette.text }}
+                className="mt-0.5 font-sora-semibold text-[28px] leading-[36px] tracking-[-1px]"
               >
-                {`${greeting()} ${displayName}`}
+                {displayName}
+                <Text className="text-secondary">.</Text>
               </Text>
-              <Text className="mt-1 font-madefor text-[14px] text-primary/65">
+              <Text className="mt-1 font-madefor text-[14px]" style={{ color: palette.textMuted }}>
                 {"Here's how your clients' homes are coming along."}
               </Text>
             </View>
@@ -577,26 +634,27 @@ function ArchitectHome({
               accessibilityLabel="Notifications, new updates"
               hitSlop={8}
               onPress={() => router.push('/home/notifications' as never)}
-              className="mt-1 h-11 w-11 items-center justify-center rounded-full border border-primary/10 bg-white active:opacity-70"
+              style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+              className="mt-1 h-11 w-11 items-center justify-center rounded-full border active:opacity-70"
             >
-              <Icon d={dashIcons.bell} color={colors.primary} size={20} />
+              <Icon d={dashIcons.bell} color={palette.primary} size={20} />
               <View
-                className="absolute right-[10px] top-[9px] h-[9px] w-[9px] rounded-full border-2 border-white"
-                style={{ backgroundColor: '#EF4444' }}
+                className="absolute right-[10px] top-[9px] h-[9px] w-[9px] rounded-full border-2"
+                style={{ backgroundColor: '#EF4444', borderColor: palette.surface }}
               />
             </Pressable>
           </View>
 
           {allLeads.length > 0 ? (
             <View
-              style={cardShadow}
-              className="mb-4 rounded-[24px] border border-primary/10 bg-white p-4"
+              style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
+              className="mb-4 rounded-[24px] border p-4"
             >
               <View className="flex-row items-center justify-between gap-2">
-                <Text className="font-sora-semibold text-[16px] text-primary">
+                <Text className="font-sora-semibold text-[16px]" style={{ color: palette.text }}>
                   Projects by stage
                 </Text>
-                <Text className="font-madefor text-[13px]" style={{ color: muted }}>
+                <Text className="font-madefor text-[13px]" style={{ color: palette.textMuted }}>
                   {`${allLeads.length} total`}
                 </Text>
               </View>
@@ -655,11 +713,12 @@ function ArchitectHome({
                             }`}
                           >
                             <View
-                              className={`flex-row items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 ${
-                                active
-                                  ? 'border border-primary/20 bg-[#FAF5F1]'
-                                  : 'border border-transparent'
-                              }`}
+                              className="flex-row items-center justify-between gap-2 rounded-xl px-2.5 py-1.5"
+                              style={{
+                                backgroundColor: active ? palette.surfaceMuted : 'transparent',
+                                borderWidth: 1,
+                                borderColor: active ? palette.border : 'transparent',
+                              }}
                             >
                               <View className="min-w-0 flex-1 flex-row items-center gap-2">
                                 <View
@@ -668,16 +727,18 @@ function ArchitectHome({
                                 />
                                 <Text
                                   numberOfLines={1}
+                                  style={{ color: active ? palette.text : palette.textMuted }}
                                   className={`flex-1 text-[12px] ${
-                                    active
-                                      ? 'font-madefor-semibold text-primary'
-                                      : 'font-madefor text-primary/80'
+                                    active ? 'font-madefor-semibold' : 'font-madefor'
                                   }`}
                                 >
                                   {b.label}
                                 </Text>
                               </View>
-                              <Text className="shrink-0 font-sora-semibold text-[13px] text-primary">
+                              <Text
+                                className="shrink-0 font-sora-semibold text-[13px]"
+                                style={{ color: palette.text }}
+                              >
                                 {b.count}
                               </Text>
                             </View>
@@ -716,14 +777,18 @@ function ArchitectHome({
 
           {allLeads.length >= 2 ? (
             <View className="mb-3 flex-row items-center gap-2">
-              <View className="flex-1 flex-row items-center gap-2 rounded-2xl border border-primary/10 bg-white px-3.5">
-                <Icon d={searchIconPath} color="rgba(73,54,48,0.45)" size={18} />
+              <View
+                style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+                className="flex-1 flex-row items-center gap-2 rounded-2xl border px-3.5"
+              >
+                <Icon d={searchIconPath} color={palette.textMuted} size={18} />
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
                   placeholder="Search client, code, site…"
-                  placeholderTextColor="rgba(73,54,48,0.45)"
-                  className="min-h-11 flex-1 font-madefor text-[14px] text-primary"
+                  placeholderTextColor={palette.textMuted}
+                  style={{ color: palette.text }}
+                  className="min-h-11 flex-1 font-madefor text-[14px]"
                   returnKeyType="search"
                 />
                 {query ? (
@@ -741,9 +806,10 @@ function ArchitectHome({
                 accessibilityRole="button"
                 accessibilityLabel={`Sort by ${SORT_LABELS[sortBy]}. Tap to change.`}
                 onPress={() => setSortBy((prev) => NEXT_SORT[prev])}
-                className="min-h-11 justify-center rounded-2xl border border-primary/10 bg-white px-3.5 active:opacity-75"
+                style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+                className="min-h-11 justify-center rounded-2xl border px-3.5 active:opacity-75"
               >
-                <Text className="font-madefor-medium text-[12px] text-primary/80">
+                <Text className="font-madefor-medium text-[12px]" style={{ color: palette.text }}>
                   {SORT_LABELS[sortBy]}
                 </Text>
               </Pressable>
@@ -755,20 +821,20 @@ function ArchitectHome({
               {[0, 1, 2].map((i) => (
                 <View
                   key={i}
-                  style={cardShadow}
-                  className="rounded-[24px] border border-primary/10 bg-white p-4"
+                  style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
+                  className="rounded-[24px] border p-4"
                 >
                   <View className="flex-row items-center justify-between gap-4">
                     <View className="flex-1 gap-2.5">
-                      <View className="h-5 w-24 rounded-full bg-primary/10" />
-                      <View className="h-6 w-44 rounded-lg bg-primary/10" />
-                      <View className="h-4 w-32 rounded-lg bg-primary/5" />
+                      <View style={{ backgroundColor: palette.surfaceMuted }} className="h-5 w-24 rounded-full" />
+                      <View style={{ backgroundColor: palette.surfaceMuted }} className="h-6 w-44 rounded-lg" />
+                      <View style={{ backgroundColor: palette.surfaceMuted }} className="h-4 w-32 rounded-lg" />
                     </View>
-                    <View className="h-[62px] w-[62px] rounded-full bg-primary/10" />
+                    <View style={{ backgroundColor: palette.surfaceMuted }} className="h-[62px] w-[62px] rounded-full" />
                   </View>
-                  <View className="mt-4 flex-row gap-2 border-t border-primary/10 pt-3">
-                    <View className="h-6 w-24 rounded-full bg-primary/10" />
-                    <View className="h-6 w-16 rounded-full bg-primary/5" />
+                  <View style={{ borderTopWidth: 1, borderTopColor: palette.border }} className="mt-4 flex-row gap-2 pt-3">
+                    <View style={{ backgroundColor: palette.surfaceMuted }} className="h-6 w-24 rounded-full" />
+                    <View style={{ backgroundColor: palette.surfaceMuted }} className="h-6 w-16 rounded-full" />
                   </View>
                 </View>
               ))}
@@ -809,37 +875,45 @@ function ArchitectHome({
                     accessibilityRole="button"
                     accessibilityHint="Opens lead tracker"
                     onPress={() =>
-                      router.push({
+                      router.navigate({
                         pathname: '/project/[leadId]',
-                        params: { leadId: String(lead.id) },
+                        params: { leadId: String(lead.id), from: 'home' },
                       })
                     }
-                    style={cardShadow}
-                    className="rounded-[24px] border border-primary/10 bg-white p-4 active:opacity-80"
+                    style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
+                    className="rounded-[24px] border p-4 active:opacity-80"
                   >
                     <View className="flex-row items-center gap-3.5">
                       <View className="flex-1">
                         <View className="flex-row items-center gap-2">
-                          <View className="flex-row items-center gap-1.5 rounded-full bg-[#FAF5F1] px-2.5 py-1">
+                          <View
+                            style={{ backgroundColor: palette.surfaceMuted }}
+                            className="flex-row items-center gap-1.5 rounded-full px-2.5 py-1"
+                          >
                             <View
                               className="h-2 w-2 rounded-full"
                               style={{ backgroundColor: bucketColor }}
                             />
-                            <Text className="font-madefor-semibold text-[11px] uppercase tracking-[0.8px] text-primary/80">
+                            <Text
+                              className="font-madefor-semibold text-[11px] uppercase tracking-[0.8px]"
+                              style={{ color: palette.text }}
+                            >
                               {lead.lead_code}
                             </Text>
                           </View>
                         </View>
                         <Text
                           numberOfLines={1}
-                          className="mt-2 font-sora-semibold text-[18px] leading-[24px] text-primary"
+                          style={{ color: palette.text }}
+                          className="mt-2 font-sora-semibold text-[18px] leading-[24px]"
                         >
                           {lead.name || projectTitle(lead)}
                         </Text>
                         {lead.name ? (
                           <Text
                             numberOfLines={1}
-                            className="mt-0.5 font-madefor-medium text-[13px] text-primary/70"
+                            style={{ color: palette.textMuted }}
+                            className="mt-0.5 font-madefor-medium text-[13px]"
                           >
                             {projectTitle(lead)}
                           </Text>
@@ -847,11 +921,12 @@ function ArchitectHome({
                         {lead.site_address ? (
                           <View className="mt-2 flex-row items-start gap-1.5">
                             <View className="mt-0.5">
-                              <Icon d={pinIconPath} color="rgba(73,54,48,0.45)" size={14} />
+                              <Icon d={pinIconPath} color={palette.textMuted} size={14} />
                             </View>
                             <Text
                               numberOfLines={2}
-                              className="flex-1 font-madefor text-[12px] leading-[17px] text-primary/60"
+                              style={{ color: palette.textMuted }}
+                              className="flex-1 font-madefor text-[12px] leading-[17px]"
                             >
                               {lead.site_address}
                             </Text>
@@ -863,19 +938,22 @@ function ArchitectHome({
                         size={60}
                         stroke={5.5}
                         color={bucketColor}
-                        track="rgba(73,54,48,0.09)"
+                        track={palette.border}
                       >
-                        <Text className="font-sora-semibold text-[13px] text-primary">
+                        <Text className="font-sora-semibold text-[13px]" style={{ color: palette.text }}>
                           {progress}%
                         </Text>
                       </ProgressRing>
                     </View>
-                    <View className="mt-3.5 flex-row items-center justify-between gap-2 border-t border-primary/10 pt-3">
+                    <View
+                      className="mt-3.5 flex-row items-center justify-between gap-2 pt-3"
+                      style={{ borderTopWidth: 1, borderTopColor: palette.border }}
+                    >
                       <View className="flex-1 flex-row flex-wrap items-center gap-2">
                         {stage ? <Chip label={stage} tone="accent" /> : null}
                         <Chip label={`${count} ${count === 1 ? 'item' : 'items'}`} />
                       </View>
-                      <Icon d={icons.chevronRight} color={muted} size={18} />
+                      <Icon d={icons.chevronRight} color={palette.textMuted} size={18} />
                     </View>
                   </Pressable>
                 );

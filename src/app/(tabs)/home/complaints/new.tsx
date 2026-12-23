@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { type ReactNode, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import {
   KeyboardAwareScrollView,
   type KeyboardAwareScrollViewRef,
@@ -31,6 +31,7 @@ import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-b
 import { formatDay } from '@/components/project-tracker';
 import { BrandMark, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
+import { useTheme } from '@/providers/theme-provider';
 import { useComplaint, useComplaintActions, useComplaintProjects } from '@/lib/complaints';
 import type { ComplaintMedia, ComplaintProject, Component } from '@/lib/complaints-mock';
 
@@ -62,14 +63,25 @@ function categoryLook(name: string) {
   const n = name.toLowerCase();
   if (n.includes('shutter') || n.includes('gap'))
     return { icon: gi.door, hint: 'Alignment, gaps, sagging' };
-  if (n.includes('hinge') || n.includes('channel'))
-    return { icon: cIcons.wrench, hint: 'Hinges, drawers, runners' };
-  if (n.includes('water') || n.includes('swell'))
+  if (n.includes('carcass'))
+    return { icon: 'M4 4h16v16H4zM8 8h8v8H8z', hint: 'Something else' };
+  if (n.includes('install'))
+    return { icon: 'M3 7l4-4 14 14-4 4zM14 4l6 6M4 14l6 6', hint: 'Something else' };
+  if (n.includes('align') || n.includes('adjust'))
+    return { icon: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6', hint: 'Something else' };
+  if (n.includes('hardware') || n.includes('hinge') || n.includes('channel'))
+    return {
+      icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+      hint: 'Something else',
+    };
+  if (n.includes('civil') || n.includes('site'))
+    return { icon: 'M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M2 21h20', hint: 'Something else' };
+  if (n.includes('water') || n.includes('moisture') || n.includes('swell'))
     return { icon: gi.drop, hint: 'Swelling, moisture marks' };
   if (n.includes('handle') || n.includes('accessor'))
-    return { icon: gi.handle, hint: 'Handles, baskets, fittings' };
-  if (n.includes('surface') || n.includes('laminate'))
-    return { icon: gi.layers, hint: 'Peeling, scratches, chips' };
+    return { icon: gi.basket, hint: 'Handles, baskets, fittings' };
+  if (n.includes('finish') || n.includes('surface') || n.includes('laminate'))
+    return { icon: 'M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7', hint: 'Peeling, scratches, chips' };
   if (n.includes('light') || n.includes('profile'))
     return { icon: cIcons.lightbulb, hint: 'LED, profiles, wiring' };
   return { icon: gi.dots, hint: 'Something else' };
@@ -91,6 +103,7 @@ export default function NewComplaintScreen() {
   const { projects, loading: projectsLoading, error: projectsError } = useComplaintProjects();
   const actions = useComplaintActions();
   const [submitting, runSubmit] = useAction();
+  const { isDark, palette } = useTheme();
   const scroll = useRef<KeyboardAwareScrollViewRef>(null);
 
   const [step, setStep] = useState(0);
@@ -100,7 +113,7 @@ export default function NewComplaintScreen() {
   const [leadId, setLeadId] = useState<number | undefined>(undefined);
   // The first eligible booking until the client picks another.
   const project = projects.find((p) => p.lead_id === leadId) ?? projects[0];
-  const [category, setCategory] = useState<{ id: number; name: string } | null>(null);
+  const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
   const [product, setProduct] = useState<{ id: number; name: string } | null>(null);
   const [component, setComponent] = useState<Component | null>(null);
   const [description, setDescription] = useState('');
@@ -112,7 +125,7 @@ export default function NewComplaintScreen() {
   const hasPhoto = media.some((m) => m.kind === 'photo');
   const altInvalid = altMobile.trim() !== '' && altMobile.replace(/\D/g, '').length < 10;
   const canContinue = [
-    !!category,
+    categories.length > 0,
     hasPhoto && description.trim().length >= MIN_DESCRIPTION,
     !altInvalid,
   ][step];
@@ -130,12 +143,12 @@ export default function NewComplaintScreen() {
   };
 
   const submit = () => {
-    if (!project || !category) return;
+    if (!project || categories.length === 0) return;
     void runSubmit(async () => {
       const created = await actions.create({
         lead_id: project.lead_id,
-        category_id: category.id,
-        category: category.name,
+        category_id: categories[0].id,
+        category: categories.map((c) => c.name).join(', '),
         instance_id: product?.id ?? null,
         product: product?.name ?? null,
         component,
@@ -156,7 +169,7 @@ export default function NewComplaintScreen() {
     return (
       <View
         className="flex-1 px-5"
-        style={{ paddingTop: insets.top + 14, backgroundColor: colors.background }}
+        style={{ paddingTop: insets.top + 14, backgroundColor: palette.background }}
       >
         <ScreenHeader title="Raise a complaint" onBack={back} />
         <ActivityIndicator className="mt-10" color={colors.secondary} />
@@ -168,10 +181,10 @@ export default function NewComplaintScreen() {
     return (
       <View
         className="flex-1 px-5"
-        style={{ paddingTop: insets.top + 14, backgroundColor: colors.background }}
+        style={{ paddingTop: insets.top + 14, backgroundColor: palette.background }}
       >
         <ScreenHeader title="Raise a complaint" onBack={back} />
-        <Text className="mt-10 text-center font-madefor text-[15px]" style={{ color: body }}>
+        <Text className="mt-10 text-center font-madefor text-[15px]" style={{ color: palette.textMuted }}>
           {projectsError ?? 'You can raise a complaint once your project has been delivered.'}
         </Text>
       </View>
@@ -181,7 +194,7 @@ export default function NewComplaintScreen() {
   const entering = (direction === 1 ? FadeInRight : FadeInLeft).duration(260);
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
+    <View className="flex-1" style={{ backgroundColor: palette.background }}>
       <KeyboardAwareScrollView
         {...tabScrollProps}
         ref={scroll}
@@ -201,7 +214,10 @@ export default function NewComplaintScreen() {
           <Reanimated.View key={step} entering={entering}>
             {step === 0 ? (
               <>
-                <Heading title="What’s wrong?" subtitle="Pick the option closest to your issue." />
+                <Heading
+                  title="What’s wrong?"
+                  subtitle="Pick one or more options closest to your issue."
+                />
                 {projects.length > 1 ? (
                   <ProjectPicker
                     projects={projects}
@@ -209,7 +225,7 @@ export default function NewComplaintScreen() {
                     onChange={(id) => {
                       setLeadId(id);
                       setProduct(null);
-                      setCategory(null);
+                      setCategories([]);
                     }}
                   />
                 ) : null}
@@ -222,8 +238,14 @@ export default function NewComplaintScreen() {
                         title={c.name}
                         hint={look.hint}
                         icon={look.icon}
-                        selected={category?.id === c.id}
-                        onPress={() => setCategory(c)}
+                        selected={categories.some((x) => x.id === c.id)}
+                        onPress={() =>
+                          setCategories((prev) =>
+                            prev.some((x) => x.id === c.id)
+                              ? prev.filter((x) => x.id !== c.id)
+                              : [...prev, c],
+                          )
+                        }
                       />
                     );
                   })}
@@ -245,25 +267,30 @@ export default function NewComplaintScreen() {
                         accessibilityState={{ selected: active }}
                         className="w-[132px] rounded-[20px] border-[1.5px] p-3.5"
                         style={{
-                          borderColor: active ? colors.secondary : 'rgba(73,54,48,0.1)',
-                          backgroundColor: active ? '#FFF4EE' : '#FFFFFF',
+                          borderColor: active ? colors.secondary : palette.border,
+                          backgroundColor: active
+                            ? isDark
+                              ? 'rgba(226,88,39,0.16)'
+                              : '#FFF4EE'
+                            : palette.surface,
                         }}
                       >
                         <View
                           className="h-10 w-10 items-center justify-center rounded-[12px]"
                           style={{
-                            backgroundColor: active ? colors.secondary : 'rgba(73,54,48,0.06)',
+                            backgroundColor: active ? colors.secondary : palette.surfaceMuted,
                           }}
                         >
                           <Icon
                             d={productIcon(`${p.type} ${p.name}`)}
-                            color={active ? '#FFFFFF' : colors.primary}
+                            color={active ? '#FFFFFF' : palette.primary}
                             size={20}
                           />
                         </View>
                         <Text
                           numberOfLines={2}
-                          className="mt-3 font-sora-semibold text-[13px] leading-[17px] text-primary"
+                          style={{ color: palette.text }}
+                          className="mt-3 font-sora-semibold text-[13px] leading-[17px]"
                         >
                           {p.name}
                         </Text>
@@ -285,16 +312,20 @@ export default function NewComplaintScreen() {
                         accessibilityLabel={`${p.key}, ${p.hint}`}
                         className="flex-1 items-center rounded-[18px] border-[1.5px] px-1 py-3"
                         style={{
-                          borderColor: active ? colors.secondary : 'rgba(73,54,48,0.1)',
-                          backgroundColor: active ? '#FFF4EE' : '#FFFFFF',
+                          borderColor: active ? colors.secondary : palette.border,
+                          backgroundColor: active
+                            ? isDark
+                              ? 'rgba(226,88,39,0.16)'
+                              : '#FFF4EE'
+                            : palette.surface,
                         }}
                       >
                         <Icon
                           d={p.icon}
-                          color={active ? colors.secondary : colors.primary}
+                          color={active ? colors.secondary : palette.primary}
                           size={22}
                         />
-                        <Text className="mt-1.5 font-madefor-semibold text-[12px] text-primary">
+                        <Text className="mt-1.5 font-madefor-semibold text-[12px]" style={{ color: palette.text }}>
                           {p.key}
                         </Text>
                       </Pressable>
@@ -314,11 +345,14 @@ export default function NewComplaintScreen() {
                   subtitle="Photos help us understand the problem without asking you again."
                 />
                 <PhotoArea media={media} onChange={setMedia} />
-                <View className="mt-3 flex-row items-start gap-2.5 rounded-[16px] bg-[#FFF8E6] px-3.5 py-3">
-                  <Icon d={cIcons.lightbulb} color="#B45309" size={16} />
+                <View
+                  className="mt-3 flex-row items-start gap-2.5 rounded-[16px] px-3.5 py-3"
+                  style={{ backgroundColor: isDark ? 'rgba(245,158,11,0.14)' : '#FFF8E6' }}
+                >
+                  <Icon d={cIcons.lightbulb} color={isDark ? '#FBBF24' : '#B45309'} size={16} />
                   <Text
                     className="flex-1 font-madefor text-[12px] leading-[17px]"
-                    style={{ color: '#92400E' }}
+                    style={{ color: isDark ? '#FDE68A' : '#92400E' }}
                   >
                     Add one wide photo showing where it is, and one close-up of the issue. Short
                     videos work too.
@@ -327,21 +361,21 @@ export default function NewComplaintScreen() {
 
                 <SubHeading>Describe the issue</SubHeading>
                 <View
-                  className="rounded-[20px] border border-primary/10 bg-white px-4 pb-2 pt-3"
-                  style={cardShadow}
+                  className="rounded-[20px] border px-4 pb-2 pt-3"
+                  style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
                 >
                   <TextInput
                     value={description}
                     onChangeText={setDescription}
                     placeholder="What’s wrong, where exactly, and since when?"
-                    placeholderTextColor="rgba(73,54,48,0.4)"
+                    placeholderTextColor={palette.textMuted}
                     multiline
                     maxLength={2000}
-                    className="min-h-[120px] font-madefor text-[15px] leading-[22px] text-primary"
-                    style={{ textAlignVertical: 'top' }}
+                    className="min-h-[120px] font-madefor text-[15px] leading-[22px]"
+                    style={{ textAlignVertical: 'top', color: palette.text }}
                     accessibilityLabel="Describe the issue"
                   />
-                  <Text className="self-end font-madefor text-[11px]" style={{ color: muted }}>
+                  <Text className="self-end font-madefor text-[11px]" style={{ color: palette.textMuted }}>
                     {description.trim().length < MIN_DESCRIPTION
                       ? `${MIN_DESCRIPTION - description.trim().length} more characters`
                       : `${description.length}/2000`}
@@ -373,17 +407,22 @@ export default function NewComplaintScreen() {
                   value={remarks}
                   onChangeText={setRemarks}
                   placeholder="Best time to visit, gate pass, parking…"
-                  placeholderTextColor="rgba(73,54,48,0.4)"
+                  placeholderTextColor={palette.textMuted}
                   multiline
                   maxLength={1000}
-                  className="min-h-[80px] rounded-[18px] border border-primary/10 bg-white px-4 py-3 font-madefor text-[15px] text-primary"
-                  style={{ textAlignVertical: 'top' }}
+                  className="min-h-[80px] rounded-[18px] border px-4 py-3 font-madefor text-[15px]"
+                  style={{
+                    textAlignVertical: 'top',
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                    color: palette.text,
+                  }}
                   accessibilityLabel="Additional remarks"
                 />
 
                 <SubHeading>Summary</SubHeading>
                 <Summary
-                  category={category?.name ?? null}
+                  category={categories.map((c) => c.name).join(', ') || null}
                   product={product?.name ?? null}
                   component={component}
                   description={description}
@@ -401,9 +440,10 @@ export default function NewComplaintScreen() {
                 onPress={back}
                 accessibilityRole="button"
                 accessibilityLabel="Previous step"
-                className="h-[52px] w-[52px] items-center justify-center rounded-full border border-primary/15 bg-white active:opacity-70"
+                style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+                className="h-[52px] w-[52px] items-center justify-center rounded-full border active:opacity-70"
               >
-                <Icon d={icons.chevronLeft} color={colors.primary} size={20} />
+                <Icon d={icons.chevronLeft} color={palette.primary} size={20} />
               </Pressable>
             ) : null}
             <PrimaryButton
@@ -460,10 +500,13 @@ function Segment({ filled }: { filled: boolean }) {
 }
 
 function Heading({ title, subtitle }: { title: string; subtitle: string }) {
+  const { palette } = useTheme();
   return (
     <View className="mb-5 px-1">
-      <Text className="font-sora-semibold text-[22px] tracking-[-0.5px] text-primary">{title}</Text>
-      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+      <Text className="font-sora-semibold text-[22px] tracking-[-0.5px]" style={{ color: palette.text }}>
+        {title}
+      </Text>
+      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
         {subtitle}
       </Text>
     </View>
@@ -471,8 +514,11 @@ function Heading({ title, subtitle }: { title: string; subtitle: string }) {
 }
 
 function SubHeading({ children }: { children: string }) {
+  const { palette } = useTheme();
   return (
-    <Text className="mb-3 mt-7 px-1 font-sora-semibold text-[15px] text-primary">{children}</Text>
+    <Text className="mb-3 mt-7 px-1 font-sora-semibold text-[15px]" style={{ color: palette.text }}>
+      {children}
+    </Text>
   );
 }
 
@@ -489,6 +535,7 @@ function Tile({
   selected: boolean;
   onPress: () => void;
 }) {
+  const { isDark, palette } = useTheme();
   return (
     <Pressable
       onPress={() => {
@@ -502,8 +549,12 @@ function Tile({
       style={[
         selected ? undefined : cardShadow,
         {
-          borderColor: selected ? colors.secondary : 'rgba(73,54,48,0.08)',
-          backgroundColor: selected ? '#FFF4EE' : '#FFFFFF',
+          borderColor: selected ? colors.secondary : palette.border,
+          backgroundColor: selected
+            ? isDark
+              ? 'rgba(226,88,39,0.16)'
+              : '#FFF4EE'
+            : palette.surface,
         },
       ]}
     >
@@ -532,11 +583,12 @@ function Tile({
       </View>
       <Text
         numberOfLines={2}
-        className="mt-3 font-sora-semibold text-[14px] leading-[18px] text-primary"
+        style={{ color: palette.text }}
+        className="mt-3 font-sora-semibold text-[14px] leading-[18px]"
       >
         {title}
       </Text>
-      <Text numberOfLines={1} className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+      <Text numberOfLines={1} className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
         {hint}
       </Text>
     </Pressable>
@@ -552,6 +604,7 @@ function ProjectPicker({
   value: number | undefined;
   onChange: (id: number) => void;
 }) {
+  const { palette, isDark } = useTheme();
   return (
     <ScrollView
       horizontal
@@ -567,10 +620,16 @@ function ProjectPicker({
             onPress={() => onChange(p.lead_id)}
             accessibilityRole="radio"
             accessibilityState={{ selected: active }}
-            className={`rounded-full px-4 py-2.5 ${active ? 'bg-primary' : 'border border-primary/15 bg-white'}`}
+            style={{
+              backgroundColor: active ? palette.primary : palette.surface,
+              borderWidth: active ? 0 : 1,
+              borderColor: palette.border,
+            }}
+            className="rounded-full px-4 py-2.5"
           >
             <Text
-              className={`font-madefor-semibold text-[13px] ${active ? 'text-white' : 'text-primary'}`}
+              style={{ color: active ? (isDark ? '#171210' : '#FFFFFF') : palette.text }}
+              className="font-madefor-semibold text-[13px]"
             >
               {p.project_name}
             </Text>
@@ -589,6 +648,7 @@ function PhotoArea({
   media: ComplaintMedia[];
   onChange: (m: ComplaintMedia[]) => void;
 }) {
+  const { palette, isDark } = useTheme();
   const add = async (camera: boolean) => {
     if (camera) {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -611,15 +671,18 @@ function PhotoArea({
 
   if (!media.length) {
     return (
-      <View className="rounded-[26px] border-[1.5px] border-dashed border-secondary/40 bg-[#FFF8F4] p-5">
+      <View
+        className="rounded-[26px] border-[1.5px] border-dashed border-secondary/40 p-5"
+        style={{ backgroundColor: isDark ? palette.surfaceMuted : '#FFF8F4' }}
+      >
         <View className="items-center">
           <View className="h-16 w-16 items-center justify-center rounded-full bg-secondary/15">
             <Icon d={cIcons.camera} color={colors.secondary} size={28} />
           </View>
-          <Text className="mt-3 font-sora-semibold text-[16px] text-primary">
+          <Text style={{ color: palette.text }} className="mt-3 font-sora-semibold text-[16px]">
             Add photos or videos
           </Text>
-          <Text className="mt-1 text-center font-madefor text-[13px]" style={{ color: muted }}>
+          <Text className="mt-1 text-center font-madefor text-[13px]" style={{ color: palette.textMuted }}>
             {`At least 1 photo · up to ${MAX_MEDIA} files`}
           </Text>
         </View>
@@ -687,14 +750,20 @@ function PhotoArea({
               onPress={() => void add(false)}
               accessibilityRole="button"
               accessibilityLabel="Choose from gallery"
-              className="flex-1 items-center justify-center rounded-[16px] border-[1.5px] border-dashed border-primary/25 bg-white"
+              style={{
+                backgroundColor: palette.surface,
+                borderWidth: 1.5,
+                borderStyle: 'dashed',
+                borderColor: palette.border,
+              }}
+              className="flex-1 items-center justify-center rounded-[16px]"
             >
-              <Icon d={cIcons.image} color={colors.primary} size={20} />
+              <Icon d={cIcons.image} color={palette.primary} size={20} />
             </Pressable>
           </View>
         ) : null}
       </View>
-      <Text className="mt-2 px-1 font-madefor text-[12px]" style={{ color: muted }}>
+      <Text className="mt-2 px-1 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
         {`${media.length} of ${MAX_MEDIA} added`}
       </Text>
     </View>
@@ -712,16 +781,25 @@ function BigButton({
   onPress: () => void;
   primary?: boolean;
 }) {
+  const { palette } = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      style={
+        primary
+          ? undefined
+          : { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }
+      }
       className={`min-h-[52px] flex-1 flex-row items-center justify-center gap-2 rounded-full active:opacity-85 ${
-        primary ? 'bg-secondary' : 'border border-primary/15 bg-white'
+        primary ? 'bg-secondary' : ''
       }`}
     >
-      <Icon d={icon} color={primary ? '#FFFFFF' : colors.primary} size={18} />
-      <Text className={`font-sora-semibold text-[14px] ${primary ? 'text-white' : 'text-primary'}`}>
+      <Icon d={icon} color={primary ? '#FFFFFF' : palette.primary} size={18} />
+      <Text
+        className="font-sora-semibold text-[14px]"
+        style={{ color: primary ? '#FFFFFF' : palette.text }}
+      >
         {label}
       </Text>
     </Pressable>
@@ -736,9 +814,44 @@ function DateStrip({
   value: string | null;
   onChange: (v: string | null) => void;
 }) {
-  const days = Array.from({ length: 14 }, (_, i) => addDays(new Date(), i + 1));
+  const { palette } = useTheme();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [viewMonth, setViewMonth] = useState(() => {
+    const base = value ? parseISO(value) : new Date();
+    return new Date(base.getFullYear(), base.getMonth(), 1);
+  });
+  const days = Array.from({ length: 31 }, (_, i) => addDays(new Date(), i + 1));
+  const inStrip = value ? days.some((d) => format(d, 'yyyy-MM-dd') === value) : true;
+  const customSelected = Boolean(value && !inStrip);
+
+  const today = new Date();
+  const todayKey = format(today, 'yyyy-MM-dd');
+  const minMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+  const maxMonth = new Date(today.getFullYear(), today.getMonth() + 6, 1);
+  const year = viewMonth.getFullYear();
+  const month = viewMonth.getMonth();
+  const canPrev = year > minMonth.getFullYear() || month > minMonth.getMonth();
+  const canNext =
+    year < maxMonth.getFullYear() ||
+    (year === maxMonth.getFullYear() && month < maxMonth.getMonth());
+  const firstDow = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const calendarCells: (Date | null)[] = [
+    ...Array.from({ length: firstDow }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, i) => new Date(year, month, i + 1)),
+  ];
   return (
-    <ScrollView
+    <>
+      <View className="mb-2 flex-row justify-end">
+        <Pressable onPress={() => setPickerOpen(true)} hitSlop={8} className="active:opacity-70">
+          <Text className="font-sora-semibold text-[12px] text-secondary">
+            {customSelected && value
+              ? `Select date (${format(parseISO(value), 'd MMM')})`
+              : 'Select date'}
+          </Text>
+        </Pressable>
+      </View>
+      <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ gap: 8 }}
@@ -749,12 +862,13 @@ function DateStrip({
         accessibilityState={{ selected: value === null }}
         className="h-[78px] w-[78px] items-center justify-center rounded-[20px] border-[1.5px] px-2"
         style={{
-          borderColor: value === null ? colors.primary : 'rgba(73,54,48,0.1)',
-          backgroundColor: value === null ? colors.primary : '#FFFFFF',
+          borderColor: value === null ? colors.secondary : palette.border,
+          backgroundColor: value === null ? colors.secondary : palette.surface,
         }}
       >
         <Text
-          className={`text-center font-madefor-semibold text-[12px] leading-[16px] ${value === null ? 'text-white' : 'text-primary'}`}
+          className="text-center font-madefor-semibold text-[12px] leading-[16px]"
+          style={{ color: value === null ? '#FFFFFF' : palette.text }}
         >
           No preference
         </Text>
@@ -766,29 +880,33 @@ function DateStrip({
         return (
           <Pressable
             key={key}
+            disabled={sunday}
             onPress={() => onChange(active ? null : key)}
             accessibilityRole="radio"
             accessibilityState={{ selected: active }}
             accessibilityLabel={format(d, 'EEEE d MMMM')}
             className="h-[78px] w-[60px] items-center justify-center rounded-[20px] border-[1.5px]"
             style={{
-              borderColor: active ? colors.secondary : 'rgba(73,54,48,0.1)',
-              backgroundColor: active ? colors.secondary : '#FFFFFF',
+              borderColor: active ? colors.secondary : palette.border,
+              backgroundColor: active ? colors.secondary : palette.surface,
               opacity: sunday && !active ? 0.5 : 1,
             }}
           >
             <Text
-              className={`font-madefor-medium text-[11px] uppercase ${active ? 'text-white/80' : 'text-primary/55'}`}
+              className="font-madefor-medium text-[11px] uppercase"
+              style={{ color: active ? 'rgba(255,255,255,0.8)' : palette.textMuted }}
             >
               {format(d, 'EEE')}
             </Text>
             <Text
-              className={`font-sora-semibold text-[21px] ${active ? 'text-white' : 'text-primary'}`}
+              className="font-sora-semibold text-[21px]"
+              style={{ color: active ? '#FFFFFF' : palette.text }}
             >
               {format(d, 'd')}
             </Text>
             <Text
-              className={`font-madefor text-[10px] ${active ? 'text-white/80' : 'text-primary/55'}`}
+              className="font-madefor text-[10px]"
+              style={{ color: active ? 'rgba(255,255,255,0.8)' : palette.textMuted }}
             >
               {format(d, 'MMM')}
             </Text>
@@ -796,6 +914,113 @@ function DateStrip({
         );
       })}
     </ScrollView>
+    <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
+      <Pressable
+        onPress={() => setPickerOpen(false)}
+        className="flex-1 items-center justify-center bg-black/40 px-5"
+      >
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          className="w-full max-w-[340px] rounded-[24px] bg-white p-5"
+        >
+          <View className="mb-4 flex-row items-center justify-between">
+            <Pressable
+              disabled={!canPrev}
+              onPress={() => setViewMonth(new Date(year, month - 1, 1))}
+              hitSlop={10}
+              className="h-8 w-8 items-center justify-center rounded-full active:bg-primary/5"
+              style={{ opacity: canPrev ? 1 : 0.25 }}
+            >
+              <Text className="font-sora-semibold text-[16px] text-primary">‹</Text>
+            </Pressable>
+            <Text className="font-sora-semibold text-[15px] text-primary">
+              {format(viewMonth, 'MMMM yyyy')}
+            </Text>
+            <Pressable
+              disabled={!canNext}
+              onPress={() => setViewMonth(new Date(year, month + 1, 1))}
+              hitSlop={10}
+              className="h-8 w-8 items-center justify-center rounded-full active:bg-primary/5"
+              style={{ opacity: canNext ? 1 : 0.25 }}
+            >
+              <Text className="font-sora-semibold text-[16px] text-primary">›</Text>
+            </Pressable>
+          </View>
+
+          <View className="mb-2 flex-row border-b border-primary/10 pb-2">
+            {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((w) => (
+              <Text
+                key={w}
+                className="w-[14.28%] text-center font-madefor-medium text-[12px] text-primary/55"
+              >
+                {w}
+              </Text>
+            ))}
+          </View>
+
+          <View className="flex-row flex-wrap">
+            {calendarCells.map((cell, idx) => {
+              if (!cell) {
+                return <View key={`empty-${idx}`} className="h-10 w-[14.28%]" />;
+              }
+              const key = format(cell, 'yyyy-MM-dd');
+              const isDisabled = key <= todayKey || cell.getDay() === 0;
+              const isToday = key === todayKey;
+              const isSelected = key === value;
+              return (
+                <View key={key} className="h-10 w-[14.28%] items-center justify-center">
+                  <Pressable
+                    disabled={isDisabled}
+                    onPress={() => {
+                      onChange(key);
+                      setPickerOpen(false);
+                    }}
+                    className="h-9 w-9 items-center justify-center rounded-[10px]"
+                    style={{
+                      backgroundColor: isSelected ? colors.primary : 'transparent',
+                      borderWidth: isToday && !isSelected ? 1 : 0,
+                      borderColor: colors.primary,
+                    }}
+                  >
+                    <Text
+                      className="font-madefor-medium text-[13px]"
+                      style={{
+                        color: isSelected
+                          ? '#FFFFFF'
+                          : isDisabled
+                            ? 'rgba(73,54,48,0.28)'
+                            : colors.primary,
+                      }}
+                    >
+                      {cell.getDate()}
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+
+          <View className="mt-3 flex-row items-center justify-between border-t border-primary/10 pt-3">
+            <Pressable
+              onPress={() => {
+                onChange(null);
+                setPickerOpen(false);
+              }}
+              hitSlop={8}
+            >
+              <Text className="font-madefor-medium text-[13px] text-primary/60">Clear</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setViewMonth(new Date(today.getFullYear(), today.getMonth(), 1))}
+              hitSlop={8}
+            >
+              <Text className="font-sora-semibold text-[13px] text-primary">Today</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+    </>
   );
 }
 
@@ -811,11 +1036,12 @@ function DetailsCard({
   onAltMobile: (v: string) => void;
   altInvalid: boolean;
 }) {
+  const { palette } = useTheme();
   const [open, setOpen] = useState(false);
   return (
     <View
-      className="overflow-hidden rounded-[22px] border border-primary/10 bg-white"
-      style={cardShadow}
+      className="overflow-hidden rounded-[22px] border"
+      style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
     >
       <View className="p-4">
         <Row
@@ -844,19 +1070,30 @@ function DetailsCard({
           </View>
         </Pressable>
       </View>
-      <View className="border-t border-primary/10 bg-[#FCFAF8] p-4">
-        <Text className="mb-2 font-madefor-medium text-[12px]" style={{ color: muted }}>
+      <View
+        className="p-4"
+        style={{
+          borderTopWidth: 1,
+          borderTopColor: palette.border,
+          backgroundColor: palette.surfaceMuted,
+        }}
+      >
+        <Text className="mb-2 font-madefor-medium text-[12px]" style={{ color: palette.textMuted }}>
           Alternate mobile for the visit (optional)
         </Text>
         <TextInput
           value={altMobile}
           onChangeText={onAltMobile}
           placeholder="e.g. 98200 12345"
-          placeholderTextColor="rgba(73,54,48,0.4)"
+          placeholderTextColor={palette.textMuted}
           keyboardType="phone-pad"
           maxLength={16}
-          className="min-h-12 rounded-[14px] border bg-white px-4 font-madefor text-[15px] text-primary"
-          style={{ borderColor: altInvalid ? '#DC2626' : 'rgba(73,54,48,0.15)' }}
+          className="min-h-12 rounded-[14px] border px-4 font-madefor text-[15px]"
+          style={{
+            backgroundColor: palette.surface,
+            color: palette.text,
+            borderColor: altInvalid ? '#DC2626' : palette.border,
+          }}
           accessibilityLabel="Alternate mobile"
         />
         {altInvalid ? (
@@ -870,17 +1107,21 @@ function DetailsCard({
 }
 
 function Row({ icon, title, sub }: { icon: string; title: string; sub?: string }) {
+  const { palette } = useTheme();
   return (
     <View className="mb-3 flex-row items-start gap-3">
-      <View className="mt-0.5 h-8 w-8 items-center justify-center rounded-full bg-primary/[0.06]">
-        <Icon d={icon} color={colors.primary} size={15} />
+      <View
+        className="mt-0.5 h-8 w-8 items-center justify-center rounded-full"
+        style={{ backgroundColor: palette.surfaceMuted }}
+      >
+        <Icon d={icon} color={palette.primary} size={15} />
       </View>
       <View className="flex-1">
-        <Text className="font-madefor-semibold text-[14px] leading-[19px] text-primary">
+        <Text className="font-madefor-semibold text-[14px] leading-[19px]" style={{ color: palette.text }}>
           {title}
         </Text>
         {sub ? (
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
             {sub}
           </Text>
         ) : null}
@@ -890,12 +1131,15 @@ function Row({ icon, title, sub }: { icon: string; title: string; sub?: string }
 }
 
 function Mini({ label, value }: { label: string; value: string | null }) {
+  const { palette } = useTheme();
   return (
     <View className="flex-1">
-      <Text className="font-madefor text-[11px]" style={{ color: muted }}>
+      <Text className="font-madefor text-[11px]" style={{ color: palette.textMuted }}>
         {label}
       </Text>
-      <Text className="mt-0.5 font-madefor-semibold text-[13px] text-primary">{value ?? '—'}</Text>
+      <Text className="mt-0.5 font-madefor-semibold text-[13px]" style={{ color: palette.text }}>
+        {value ?? '—'}
+      </Text>
     </View>
   );
 }
@@ -917,8 +1161,12 @@ function Summary({
   visitDate: string | null;
   onEdit: (step: number) => void;
 }) {
+  const { palette } = useTheme();
   return (
-    <View className="rounded-[22px] border border-primary/10 bg-white p-4" style={cardShadow}>
+    <View
+      className="rounded-[22px] border p-4"
+      style={[cardShadow, { backgroundColor: palette.surface, borderColor: palette.border }]}
+    >
       <SummaryRow
         label="Issue"
         value={[category, [product, component].filter(Boolean).join(' · ')]
@@ -957,12 +1205,16 @@ function SummaryRow({
   last?: boolean;
   children?: ReactNode;
 }) {
+  const { palette } = useTheme();
   return (
-    <View className={last ? '' : 'mb-3.5 border-b border-primary/[0.07] pb-3.5'}>
+    <View
+      className={last ? '' : 'mb-3.5 pb-3.5'}
+      style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: palette.border }}
+    >
       <View className="flex-row items-center justify-between">
         <Text
           className="font-madefor-medium text-[11px] uppercase tracking-[1px]"
-          style={{ color: muted }}
+          style={{ color: palette.textMuted }}
         >
           {label}
         </Text>
@@ -981,7 +1233,8 @@ function SummaryRow({
       </View>
       <Text
         numberOfLines={4}
-        className="mt-1 font-madefor-medium text-[14px] leading-[20px] text-primary"
+        style={{ color: palette.text }}
+        className="mt-1 font-madefor-medium text-[14px] leading-[20px]"
       >
         {value}
       </Text>
@@ -1004,13 +1257,14 @@ const NEXT_STEPS = [
 
 function Submitted({ id }: { id: number }) {
   const insets = useSafeAreaInsets();
+  const { palette, isDark } = useTheme();
   const { complaint } = useComplaint(id);
 
   return (
     <View
       className="flex-1 px-6"
       style={{
-        backgroundColor: colors.background,
+        backgroundColor: palette.background,
         paddingTop: insets.top + 40,
         paddingBottom: insets.bottom + 24,
       }}
@@ -1025,26 +1279,26 @@ function Submitted({ id }: { id: number }) {
               borderRadius: 48,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: '#DCFCE7',
+              backgroundColor: isDark ? 'rgba(34,197,94,0.18)' : '#DCFCE7',
             }}
           >
             <View className="h-16 w-16 items-center justify-center rounded-full bg-[#22C55E]">
               <Icon d={cIcons.check} color="#FFFFFF" size={32} />
             </View>
           </Reanimated.View>
-          <Text className="mt-6 text-center font-sora-semibold text-[24px] tracking-[-0.6px] text-primary">
+          <Text style={{ color: palette.text }} className="mt-6 text-center font-sora-semibold text-[24px] tracking-[-0.6px]">
             Complaint registered
           </Text>
           {complaint ? (
-            <View className="mt-3 rounded-full bg-primary/[0.07] px-4 py-1.5">
-              <Text className="font-sora-semibold text-[14px] tracking-[0.5px] text-primary">
+            <View style={{ backgroundColor: palette.chipBg }} className="mt-3 rounded-full px-4 py-1.5">
+              <Text style={{ color: palette.text }} className="font-sora-semibold text-[14px] tracking-[0.5px]">
                 {complaint.code}
               </Text>
             </View>
           ) : null}
           <Text
             className="mt-3 text-center font-madefor text-[14px] leading-[21px]"
-            style={{ color: body }}
+            style={{ color: palette.textMuted }}
           >
             We’ve received your complaint and will notify you at every update.
           </Text>
@@ -1058,15 +1312,15 @@ function Submitted({ id }: { id: number }) {
               marginTop: 32,
               borderRadius: 24,
               borderWidth: 1,
-              borderColor: 'rgba(73,54,48,0.1)',
-              backgroundColor: '#FFFFFF',
+              borderColor: palette.border,
+              backgroundColor: palette.surface,
               padding: 20,
             },
           ]}
         >
           <Text
             className="mb-4 font-madefor-medium text-[12px] uppercase tracking-[1px]"
-            style={{ color: muted }}
+            style={{ color: palette.textMuted }}
           >
             What happens next
           </Text>
@@ -1079,8 +1333,8 @@ function Submitted({ id }: { id: number }) {
                 <Icon d={n.icon} color={colors.secondary} size={17} />
               </View>
               <View className="flex-1">
-                <Text className="font-sora-semibold text-[14px] text-primary">{n.title}</Text>
-                <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: muted }}>
+                <Text style={{ color: palette.text }} className="font-sora-semibold text-[14px]">{n.title}</Text>
+                <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
                   {n.sub}
                 </Text>
               </View>
@@ -1101,9 +1355,10 @@ function Submitted({ id }: { id: number }) {
           <Pressable
             onPress={() => router.dismissTo('/home')}
             accessibilityRole="button"
-            className="min-h-[52px] items-center justify-center rounded-full border border-primary/15 active:opacity-70"
+            style={{ borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface }}
+            className="min-h-[52px] items-center justify-center rounded-full active:opacity-70"
           >
-            <Text className="font-sora-semibold text-[15px] text-primary">Back to home</Text>
+            <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">Back to home</Text>
           </Pressable>
         </View>
       </View>

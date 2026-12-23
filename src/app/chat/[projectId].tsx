@@ -1,5 +1,7 @@
 import { Image } from 'expo-image';
+import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
+import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -42,6 +44,7 @@ import { Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import type { ChatMember, ChatMessage } from '@/lib/chat-mock';
 import { IS_DEMO } from '@/lib/demo';
+import { useTheme } from '@/providers/theme-provider';
 import { type ChatController, useDemoChat, useLiveChat } from '@/lib/use-chat';
 import { useAppSelector } from '@/store';
 
@@ -313,7 +316,7 @@ function ChatView({ chat }: { chat: ChatController }) {
   // divider and the working-hours note at the very top.
   const rows = useMemo<Row[]>(() => {
     if (!thread) return [];
-    const out: Row[] = [{ type: 'hours', key: 'hours' }];
+    const out: Row[] = thread.workingHours ? [{ type: 'hours', key: 'hours' }] : [];
     let lastDay = '';
     let lastSender: number | null | undefined;
     const isGroupableMedia = (m: ChatMessage): m is PhotoMsg =>
@@ -367,14 +370,58 @@ function ChatView({ chat }: { chat: ChatController }) {
     return out.reverse();
   }, [thread, typing, unreadFrom]);
 
-  const openTracker = () =>
-    IS_DEMO || !thread
-      ? router.navigate('/project')
-      : router.navigate({
-          pathname: '/project/[leadId]',
-          params: { leadId: String(thread.projectId) },
-        });
+  const openTracker = (message?: ChatMessage) => {
+    if (IS_DEMO || !thread) {
+      router.navigate('/project');
+      return;
+    }
+    const leadId = String(thread.projectId);
+    const kind = message?.kind === 'auto' ? message.auto.toUpperCase() : undefined;
+    const title = (message?.kind === 'auto' ? message.title : '').toLowerCase();
 
+    let pathname:
+      | '/project/[leadId]'
+      | '/project/booking/[leadId]'
+      | '/project/final-measurement/[leadId]'
+      | '/project/client-approval/[leadId]'
+      | '/project/site-readiness/[leadId]'
+      | '/project/dispatch-planning/[leadId]'
+      | '/project/dispatch/[leadId]'
+      | '/project/production/[leadId]'
+      | '/project/installation/[leadId]'
+      | '/project/usable-handover/[leadId]'
+      | '/project/handover/[leadId]'
+      | '/project/servicing/[leadId]' = '/project/[leadId]';
+
+    if (kind === 'DISPATCH') {
+      pathname = '/project/dispatch/[leadId]';
+    } else if (kind === 'PAYMENT') {
+      router.push({ pathname: '/home/payments', params: { projectId: leadId } });
+      return;
+    } else if (kind === 'COMPLAINT') {
+      router.push('/home/complaints');
+      return;
+    } else if (kind === 'VISIT') {
+      if (title.includes('final measurement')) pathname = '/project/final-measurement/[leadId]';
+      else if (title.includes('site readiness')) pathname = '/project/site-readiness/[leadId]';
+    } else if (kind === 'STAGE') {
+      if (title.includes('usable handover')) pathname = '/project/usable-handover/[leadId]';
+      else if (title.includes('final handover')) pathname = '/project/handover/[leadId]';
+      else if (title.includes('booking')) pathname = '/project/booking/[leadId]';
+      else if (title.includes('final measurement')) pathname = '/project/final-measurement/[leadId]';
+      else if (title.includes('client') || title.includes('design'))
+        pathname = '/project/client-approval/[leadId]';
+      else if (title.includes('site readiness')) pathname = '/project/site-readiness/[leadId]';
+      else if (title.includes('dispatch planning')) pathname = '/project/dispatch-planning/[leadId]';
+      else if (title.includes('production')) pathname = '/project/production/[leadId]';
+      else if (title.includes('installation')) pathname = '/project/installation/[leadId]';
+      else if (title.includes('servicing')) pathname = '/project/servicing/[leadId]';
+    }
+
+    router.push({ pathname, params: { leadId } });
+  };
+
+  const { isDark, palette } = useTheme();
   const headerHeight = insets.top + HEADER_HEIGHT;
   const memberNames = thread
     ? `${thread.members.map((m) => m.name.split(' ')[0]).join(', ')}${thread.members.length ? ', ' : ''}You`
@@ -387,8 +434,8 @@ function ChatView({ chat }: { chat: ChatController }) {
     !actionsFor.id.startsWith('pending-');
 
   return (
-    <View className="flex-1" style={{ backgroundColor: chatCanvas }}>
-      <StatusBar style="dark" />
+    <View className="flex-1" style={{ backgroundColor: isDark ? palette.background : chatCanvas }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <ChatWallpaper />
 
       {thread ? (
@@ -438,7 +485,7 @@ function ChatView({ chat }: { chat: ChatController }) {
                 const m = item.message;
                 const row =
                   m.kind === 'auto' ? (
-                    <AutoUpdateCard message={m} onOpenTracker={openTracker} />
+                    <AutoUpdateCard message={m} onOpenTracker={() => openTracker(m)} />
                   ) : (
                     <MessageBubble
                       message={m}
@@ -506,7 +553,7 @@ function ChatView({ chat }: { chat: ChatController }) {
       {/* Header: Liquid Glass on iOS 26+, messages scroll underneath it. */}
       <Glass
         style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top }}
-        fallback="rgba(250,246,242,0.97)"
+        fallback={isDark ? 'rgba(23,18,16,0.96)' : 'rgba(250,246,242,0.97)'}
       >
         <View className="flex-row items-center gap-2 px-2" style={{ height: HEADER_HEIGHT }}>
           <Pressable
@@ -516,7 +563,7 @@ function ChatView({ chat }: { chat: ChatController }) {
             hitSlop={6}
             className="h-11 w-9 items-center justify-center"
           >
-            <Icon d={icons.chevronLeft} color={colors.primary} size={24} />
+            <Icon d={icons.chevronLeft} color={palette.primary} size={24} />
           </Pressable>
           {thread ? (
             <>
@@ -528,13 +575,17 @@ function ChatView({ chat }: { chat: ChatController }) {
               >
                 <ProjectAvatar projectId={thread.projectId} size={40} />
                 <View className="flex-1">
-                  <Text numberOfLines={1} className="font-sora-semibold text-[16px] text-primary">
+                  <Text
+                    numberOfLines={1}
+                    style={{ color: palette.text }}
+                    className="font-sora-semibold text-[16px]"
+                  >
                     {thread.projectName}
                   </Text>
                   <Text
                     numberOfLines={1}
                     className="font-madefor text-[12px]"
-                    style={{ color: typing ? colors.secondary : chatMuted }}
+                    style={{ color: typing ? colors.secondary : palette.textMuted }}
                   >
                     {typing ? `${typing.name.split(' ')[0]} is typing…` : memberNames}
                   </Text>
@@ -547,7 +598,7 @@ function ChatView({ chat }: { chat: ChatController }) {
                 hitSlop={6}
                 className="h-11 w-11 items-center justify-center"
               >
-                <Icon d={chatIcons.phone} color={colors.primary} size={21} />
+                <Icon d={chatIcons.phone} color={palette.primary} size={21} />
               </Pressable>
             </>
           ) : (
@@ -716,6 +767,31 @@ function ChatView({ chat }: { chat: ChatController }) {
             setActionsFor(null);
           }}
         />
+        {(() => {
+          if (!actionsFor || actionsFor.deleted) return null;
+          const copyText =
+            actionsFor.kind === 'text'
+              ? actionsFor.text
+              : actionsFor.kind === 'photo'
+                ? actionsFor.caption ?? null
+                : actionsFor.kind === 'document'
+                  ? actionsFor.name
+                  : actionsFor.kind === 'auto'
+                    ? [actionsFor.title, actionsFor.body].filter(Boolean).join('\n')
+                    : null;
+          if (!copyText) return null;
+          return (
+            <SheetAction
+              icon={chatIcons.copy}
+              label="Copy"
+              onPress={() => {
+                void Clipboard.setStringAsync(copyText);
+                void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+                setActionsFor(null);
+              }}
+            />
+          );
+        })()}
         {canDelete ? (
           <SheetAction
             icon={chatIcons.trash}
