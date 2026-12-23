@@ -288,16 +288,8 @@ export default function NotificationsScreen() {
                   <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
                 ) : null}
 
-                {showPaymentReminder && activeId !== undefined ? (
-                  <Pressable
-                    onPress={() =>
-                      router.navigate({
-                        pathname: '/project/client-approval/[leadId]',
-                        params: { leadId: String(activeId) },
-                      })
-                    }
-                    className="flex-row items-center gap-3 p-4 active:opacity-80"
-                  >
+                {showPaymentReminder ? (
+                  <View className="flex-row items-center gap-3 p-4">
                     <CircleIcon
                       d={CARD_PATH}
                       bg="rgba(226, 88, 39, 0.12)"
@@ -305,13 +297,13 @@ export default function NotificationsScreen() {
                     />
                     <View className="flex-1">
                       <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
-                        Payment Reminder · 60% Client Approval
+                        Payment Reminder · 60% Payment
                       </Text>
                       <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
-                        Your project is in Client Approval. Tap to open.
+                        SO value has been sent. Please complete your 60% payment.
                       </Text>
                     </View>
-                  </Pressable>
+                  </View>
                 ) : null}
 
                 {showPaymentReminder &&
