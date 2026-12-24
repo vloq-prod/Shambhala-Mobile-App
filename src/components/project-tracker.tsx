@@ -2747,11 +2747,34 @@ export function FinalMeasurementDetailsBody({
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [viewerImages, setViewerImages] = useState<{ uri: string; name?: string }[]>([]);
   const [activeProductIdx, setActiveProductIdx] = useState(0);
-  const [activeSectionIdx, setActiveSectionIdx] = useState(0);
-  const [activeGroupIdx, setActiveGroupIdx] = useState(0);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  const [sectionGroupIdx, setSectionGroupIdx] = useState<Record<string, number>>({});
+  const [expandedSubGroups, setExpandedSubGroups] = useState<Record<string, boolean>>({});
+  const [expandedDocSections, setExpandedDocSections] = useState<Record<string, boolean>>({});
   const [activeView, setActiveView] = useState<'checklist' | 'documents'>(
     fmChecklist?.length ? 'checklist' : 'documents',
   );
+
+  const toggleSection = (key: string, defaultOpen: boolean) => {
+    setExpandedSections((prev) => ({
+      ...prev,
+      [key]: !(prev[key] ?? defaultOpen),
+    }));
+  };
+
+  const toggleSubGroup = (key: string, defaultOpen: boolean) => {
+    setExpandedSubGroups((prev) => ({
+      ...prev,
+      [key]: !(prev[key] ?? defaultOpen),
+    }));
+  };
+
+  const toggleDocSection = (key: string, defaultOpen: boolean) => {
+    setExpandedDocSections((prev) => ({
+      ...prev,
+      [key]: !(prev[key] ?? defaultOpen),
+    }));
+  };
 
   const openChecklistGallery = (images: TrackerDocument[], startIndex: number) => {
     setViewerImages(images.map((img) => ({ uri: img.url, name: img.name })));
@@ -2930,51 +2953,173 @@ export function FinalMeasurementDetailsBody({
             </Card>
           ) : null}
 
-          {hasTopDocs || !hasChecklist ? (
-            <PackSections
-              compactTop
-              sections={[
-                {
-                  title: 'Required Documents',
-                  subtitle: 'Required documents submitted for measurement',
-                  docs: fm.required_documents ?? [],
-                },
-                {
-                  title: 'Measurement Documents',
-                  subtitle: 'Floor plans & final measurement sheets',
-                  docs: fm.measurement_documents,
-                },
-                {
-                  title: 'Current Site Photos',
-                  subtitle: 'Site dimensions & condition photos',
-                  docs: fm.site_photos,
-                },
-              ]}
-              emptyTitle="No measurement documents yet"
-              emptySubtitle="No measurement documents or site photos uploaded yet."
-            />
-          ) : null}
+          {hasTopDocs || !hasChecklist ? (() => {
+            const docSections = [
+              {
+                key: 'required',
+                title: 'Required Documents',
+                subtitle: 'Required documents submitted for measurement',
+                docs: fm.required_documents ?? [],
+              },
+              {
+                key: 'measurement',
+                title: 'Measurement Documents',
+                subtitle: 'Floor plans & final measurement sheets',
+                docs: fm.measurement_documents,
+              },
+              {
+                key: 'site_photos',
+                title: 'Current Site Photos',
+                subtitle: 'Site dimensions & condition photos',
+                docs: fm.site_photos,
+              },
+            ].filter((s) => s.docs.length > 0);
+
+            if (docSections.length === 0) {
+              return (
+                <Card className="p-5">
+                  <Text className="font-sora-semibold text-[15px]" style={{ color: palette.text }}>
+                    No measurement documents yet
+                  </Text>
+                  <Text className="mt-1 font-madefor text-[13px]" style={{ color: palette.textMuted }}>
+                    No measurement documents or site photos uploaded yet.
+                  </Text>
+                </Card>
+              );
+            }
+
+            return (
+              <View className="gap-2">
+                {docSections.map((sec, sIdx) => {
+                  const isOpen = expandedDocSections[sec.key] ?? sIdx === 0;
+                  const images = sec.docs.filter((d) => d.kind === 'image');
+                  const files = sec.docs.filter((d) => d.kind !== 'image');
+                  return (
+                    <View
+                      key={sec.key}
+                      className="overflow-hidden rounded-2xl"
+                      style={{
+                        backgroundColor: palette.surface,
+                        borderWidth: 1,
+                        borderColor: palette.border,
+                      }}
+                    >
+                      <Pressable
+                        onPress={() => toggleDocSection(sec.key, sIdx === 0)}
+                        className="flex-row items-center justify-between gap-2.5 px-3 py-2.5 active:opacity-80"
+                        style={
+                          isOpen
+                            ? { borderBottomWidth: 1, borderBottomColor: palette.border }
+                            : undefined
+                        }
+                      >
+                        <View className="flex-1 flex-row items-center gap-2.5">
+                          <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
+                            <Path
+                              d={isOpen ? 'M6 9l6 6 6-6' : icons.chevronRight}
+                              stroke={isOpen ? colors.secondary : palette.textMuted}
+                              strokeWidth={2.2}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </Svg>
+                          <View className="flex-1">
+                            <Text
+                              className="font-sora-semibold text-[13.5px]"
+                              style={{ color: palette.text }}
+                              numberOfLines={1}
+                            >
+                              {sec.title}
+                            </Text>
+                            <Text
+                              className="font-madefor text-[11px]"
+                              style={{ color: palette.textMuted }}
+                              numberOfLines={1}
+                            >
+                              {sec.subtitle}
+                            </Text>
+                          </View>
+                        </View>
+                        <View
+                          className="rounded-full px-2 py-0.5"
+                          style={{ backgroundColor: palette.surfaceMuted }}
+                        >
+                          <Text
+                            className="font-madefor-semibold text-[11px]"
+                            style={{ color: isOpen ? colors.secondary : palette.textMuted }}
+                          >
+                            {sec.docs.length}
+                          </Text>
+                        </View>
+                      </Pressable>
+
+                      {isOpen ? (
+                        <View className="gap-2.5 px-3 py-3">
+                          {images.length > 0 ? (
+                            <View className="flex-row flex-wrap gap-2">
+                              {images.map((img, imgIdx) => (
+                                <Pressable
+                                  key={img.id}
+                                  accessibilityRole="imagebutton"
+                                  accessibilityLabel={`View ${img.name}`}
+                                  onPress={() => openChecklistGallery(images, imgIdx)}
+                                  className="h-[100px] w-[31%] overflow-hidden rounded-2xl active:opacity-80"
+                                  style={{ backgroundColor: palette.surfaceMuted }}
+                                >
+                                  <Image
+                                    source={{ uri: img.url }}
+                                    contentFit="cover"
+                                    transition={150}
+                                    style={{ width: '100%', height: '100%' }}
+                                  />
+                                  <View
+                                    className="absolute bottom-0 left-0 right-0 px-2 py-1"
+                                    style={{ backgroundColor: 'rgba(0,0,0,0.58)' }}
+                                  >
+                                    <Text
+                                      numberOfLines={1}
+                                      className="font-madefor-medium text-[10px] text-white"
+                                    >
+                                      {img.name}
+                                    </Text>
+                                  </View>
+                                </Pressable>
+                              ))}
+                            </View>
+                          ) : null}
+                          {files.length > 0 ? (
+                            <View className="gap-2">
+                              {files.map((doc) => (
+                                <DocumentRow key={doc.id} document={doc} />
+                              ))}
+                            </View>
+                          ) : null}
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            );
+          })() : null}
         </>
       ) : null}
 
       {showChecklistTab && selectedProduct ? (
-        <View className="gap-3.5">
+        <View className="gap-3">
           {fmChecklist!.length > 1 ? (
             <ScrollView
               horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 8, paddingHorizontal: 2 }}
+              showsHorizontalScrollIndicator
+              persistentScrollbar
+              contentContainerStyle={{ gap: 8, paddingHorizontal: 2, paddingBottom: 6 }}
             >
               {fmChecklist!.map((prod, idx) => {
                 const selected = idx === Math.min(activeProductIdx, fmChecklist!.length - 1);
                 return (
                   <Pressable
                     key={prod.product_type}
-                    onPress={() => {
-                      setActiveProductIdx(idx);
-                      setActiveSectionIdx(0);
-                      setActiveGroupIdx(0);
-                    }}
+                    onPress={() => setActiveProductIdx(idx)}
                     className="rounded-full px-4 py-2 active:opacity-80"
                     style={{
                       backgroundColor: selected ? colors.secondary : palette.surface,
@@ -2994,231 +3139,367 @@ export function FinalMeasurementDetailsBody({
             </ScrollView>
           ) : null}
 
-          {selectedProduct.sections.length > 0 ? (() => {
-            const safeSecIdx = Math.min(activeSectionIdx, selectedProduct.sections.length - 1);
-            const activeSec = selectedProduct.sections[safeSecIdx];
-            const topGroups: string[] = [];
-            for (const f of activeSec.fields) {
-              const g = f.group_path?.[0] ?? 'General';
-              if (!topGroups.includes(g)) topGroups.push(g);
-            }
-            const hasMultipleGroups = topGroups.length > 1;
-            const safeGroupIdx = Math.min(activeGroupIdx, topGroups.length - 1);
-            const activeTopGroup = topGroups[safeGroupIdx];
-            const visibleFields = hasMultipleGroups
-              ? activeSec.fields.filter((f) => (f.group_path?.[0] ?? 'General') === activeTopGroup)
-              : activeSec.fields;
-            return (
-              <View className="gap-3">
-                <View
-                  className="flex-row flex-wrap gap-x-4 gap-y-1 px-1"
-                  style={{ borderBottomWidth: 1, borderBottomColor: palette.border }}
-                >
-                  {selectedProduct.sections.map((sec, sIdx) => {
-                    const isActive = sIdx === safeSecIdx;
-                    return (
-                      <Pressable
-                        key={sec.title}
-                        onPress={() => {
-                          setActiveSectionIdx(sIdx);
-                          setActiveGroupIdx(0);
-                        }}
-                        className="pb-2.5 active:opacity-80"
-                        style={
-                          isActive
-                            ? { borderBottomWidth: 2, borderBottomColor: colors.secondary }
-                            : undefined
-                        }
-                      >
+          {selectedProduct.sections.length > 0 ? (
+            <View className="gap-2.5">
+              {selectedProduct.sections.map((sec, sIdx) => {
+                const secKey = `${selectedProduct.product_type}::${sec.title}`;
+                const isSecOpen = expandedSections[secKey] ?? sIdx === 0;
+
+                const topGroups: string[] = [];
+                for (const f of sec.fields) {
+                  const g = f.group_path?.[0] ?? 'General';
+                  if (!topGroups.includes(g)) topGroups.push(g);
+                }
+                const hasMultipleGroups = topGroups.length > 1;
+                const safeGroupIdx = Math.min(
+                  sectionGroupIdx[secKey] ?? 0,
+                  Math.max(0, topGroups.length - 1),
+                );
+                const activeTopGroup = topGroups[safeGroupIdx] ?? 'General';
+                const visibleFields = hasMultipleGroups
+                  ? sec.fields.filter((f) => (f.group_path?.[0] ?? 'General') === activeTopGroup)
+                  : sec.fields;
+
+                // Bucket visibleFields into ungrouped ('') and named sub-groups (e.g. 'SITE PHOTOS', 'FM DOC')
+                const buckets: { key: string; fields: typeof visibleFields }[] = [];
+                const bucketMap = new Map<string, typeof visibleFields>();
+                for (const f of visibleFields) {
+                  const displayPath = hasMultipleGroups
+                    ? (f.group_path ?? []).slice(1)
+                    : (f.group_path ?? []);
+                  const subKey = displayPath.join(' › ');
+                  if (!bucketMap.has(subKey)) {
+                    const arr: typeof visibleFields = [];
+                    bucketMap.set(subKey, arr);
+                    buckets.push({ key: subKey, fields: arr });
+                  }
+                  bucketMap.get(subKey)!.push(f);
+                }
+                const namedBucketCount = buckets.filter((b) => b.key !== '').length;
+
+                const renderFieldRow = (
+                  f: (typeof visibleFields)[number],
+                  idx: number,
+                  isLast: boolean,
+                ) => {
+                  const images = (f.docs ?? []).filter((d) => d.kind === 'image');
+                  const files = (f.docs ?? []).filter((d) => d.kind !== 'image');
+                  const isSimpleRow = !f.docs?.length && f.value.length <= 28;
+                  return (
+                    <View
+                      key={`${f.label}-${idx}`}
+                      className="py-3"
+                      style={
+                        !isLast
+                          ? { borderBottomWidth: 1, borderBottomColor: palette.border }
+                          : undefined
+                      }
+                    >
+                      {isSimpleRow ? (
+                        <View className="flex-row items-center justify-between gap-4">
+                          <Text
+                            style={{ color: palette.textMuted }}
+                            className="flex-1 font-madefor text-[13px]"
+                          >
+                            {f.label}
+                          </Text>
+                          <Text
+                            style={{ color: palette.text }}
+                            className="text-right font-sora-semibold text-[14px]"
+                          >
+                            {f.value}
+                          </Text>
+                        </View>
+                      ) : (
+                        <View>
+                          <View className="flex-row items-center justify-between gap-2">
+                            <Text
+                              style={{ color: palette.textMuted }}
+                              className="flex-1 font-madefor text-[13px]"
+                            >
+                              {f.label}
+                            </Text>
+                            {f.docs?.length ? (
+                              <Text
+                                className="font-madefor-medium text-[11px]"
+                                style={{ color: palette.textMuted }}
+                              >
+                                {`${f.docs.length} ${f.docs.length === 1 ? 'file' : 'files'}`}
+                              </Text>
+                            ) : null}
+                          </View>
+                          {f.docs?.length ? (
+                            <View className="mt-2.5 gap-2.5">
+                              {images.length > 0 ? (
+                                <View className="flex-row flex-wrap gap-2">
+                                  {images.map((img, imgIdx) => (
+                                    <Pressable
+                                      key={img.id}
+                                      accessibilityRole="imagebutton"
+                                      accessibilityLabel={`View ${img.name}`}
+                                      onPress={() => openChecklistGallery(images, imgIdx)}
+                                      className="h-[100px] w-[31%] overflow-hidden rounded-2xl active:opacity-80"
+                                      style={{ backgroundColor: palette.surfaceMuted }}
+                                    >
+                                      <Image
+                                        source={{ uri: img.url }}
+                                        contentFit="cover"
+                                        transition={150}
+                                        style={{ width: '100%', height: '100%' }}
+                                      />
+                                      <View
+                                        className="absolute bottom-0 left-0 right-0 px-2 py-1"
+                                        style={{ backgroundColor: 'rgba(0,0,0,0.58)' }}
+                                      >
+                                        <Text
+                                          numberOfLines={1}
+                                          className="font-madefor-medium text-[10px] text-white"
+                                        >
+                                          {img.name}
+                                        </Text>
+                                      </View>
+                                    </Pressable>
+                                  ))}
+                                </View>
+                              ) : null}
+                              {files.length > 0 ? (
+                                <View className="gap-2">
+                                  {files.map((doc) => (
+                                    <DocumentRow key={doc.id} document={doc} />
+                                  ))}
+                                </View>
+                              ) : null}
+                            </View>
+                          ) : (
+                            <Text
+                              style={{ color: palette.text }}
+                              className="mt-1.5 font-sora-medium text-[14px] leading-[20px]"
+                            >
+                              {f.value}
+                            </Text>
+                          )}
+                        </View>
+                      )}
+                    </View>
+                  );
+                };
+
+                return (
+                  <View
+                    key={sec.title}
+                    className="overflow-hidden rounded-2xl"
+                    style={{
+                      backgroundColor: palette.surface,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                    }}
+                  >
+                    {/* Sleek top-level section accordion header (> / v) */}
+                    <Pressable
+                      onPress={() => toggleSection(secKey, sIdx === 0)}
+                      className="flex-row items-center justify-between gap-2.5 px-3 py-2.5 active:opacity-80"
+                      style={
+                        isSecOpen
+                          ? { borderBottomWidth: 1, borderBottomColor: palette.border }
+                          : undefined
+                      }
+                    >
+                      <View className="flex-1 flex-row items-center gap-2.5">
+                        <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
+                          <Path
+                            d={isSecOpen ? 'M6 9l6 6 6-6' : icons.chevronRight}
+                            stroke={isSecOpen ? colors.secondary : palette.textMuted}
+                            strokeWidth={2.3}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </Svg>
                         <Text
-                          className={
-                            isActive
-                              ? 'font-sora-semibold text-[13px]'
-                              : 'font-madefor-medium text-[13px]'
-                          }
-                          style={{ color: isActive ? palette.text : palette.textMuted }}
+                          className="flex-1 font-sora-semibold text-[13.5px]"
+                          style={{ color: palette.text }}
+                          numberOfLines={1}
                         >
                           {sec.title}
                         </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                {hasMultipleGroups ? (
-                  <View className="flex-row flex-wrap gap-2 px-0.5">
-                    {topGroups.map((grp, gIdx) => {
-                      const isActive = gIdx === safeGroupIdx;
-                      return (
-                        <Pressable
-                          key={grp}
-                          onPress={() => setActiveGroupIdx(gIdx)}
-                          className="rounded-full px-3.5 py-1.5 active:opacity-80"
-                          style={{
-                            backgroundColor: isActive ? colors.secondary : palette.surfaceMuted,
-                            borderWidth: 1,
-                            borderColor: isActive ? colors.secondary : palette.border,
-                          }}
+                      </View>
+                      <View
+                        className="rounded-full px-2 py-0.5"
+                        style={{ backgroundColor: palette.surfaceMuted }}
+                      >
+                        <Text
+                          className="font-madefor-semibold text-[11px]"
+                          style={{ color: isSecOpen ? colors.secondary : palette.textMuted }}
                         >
-                          <Text
-                            className="font-madefor-semibold text-[12px]"
-                            style={{ color: isActive ? '#FFFFFF' : palette.textMuted }}
-                          >
-                            {grp}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                ) : null}
+                          {sec.fields.length}
+                        </Text>
+                      </View>
+                    </Pressable>
 
-                <Card className="overflow-hidden p-0">
-                  <View className="px-4">
-                    {visibleFields.map((f, idx) => {
-                      const isLast = idx === visibleFields.length - 1;
-                      const images = (f.docs ?? []).filter((d) => d.kind === 'image');
-                      const files = (f.docs ?? []).filter((d) => d.kind !== 'image');
-                      const isSimpleRow = !f.docs?.length && f.value.length <= 28;
-                      const displayPath = hasMultipleGroups
-                        ? (f.group_path ?? []).slice(1)
-                        : (f.group_path ?? []);
-                      const groupKey = displayPath.join(' › ');
-                      const prevDisplayPath =
-                        idx > 0
-                          ? hasMultipleGroups
-                            ? (visibleFields[idx - 1]?.group_path ?? []).slice(1)
-                            : (visibleFields[idx - 1]?.group_path ?? [])
-                          : [];
-                      const prevGroupKey = prevDisplayPath.join(' › ');
-                      const showGroupHeader = Boolean(groupKey) && groupKey !== prevGroupKey;
-                      const isInGroup = Boolean(groupKey);
-                      return (
-                        <View key={`${f.label}-${idx}`}>
-                          {showGroupHeader ? (
-                            <View
-                              className="mb-1 mt-3 flex-row items-center gap-2 rounded-xl px-3 py-2"
-                              style={{ backgroundColor: palette.surfaceMuted }}
-                            >
-                              <View
-                                className="h-3.5 w-1 rounded-full"
-                                style={{ backgroundColor: colors.secondary }}
-                              />
-                              <Text
-                                style={{ color: palette.text }}
-                                className="flex-1 font-sora-semibold text-[12px]"
-                              >
-                                {groupKey}
-                              </Text>
-                            </View>
-                          ) : null}
+                    {isSecOpen ? (
+                      <View>
+                        {/* Edge-to-end horizontal scrollable bar for top-level sub-tabs */}
+                        {hasMultipleGroups ? (
                           <View
-                            className={`py-3.5 ${isInGroup ? 'pl-3' : ''}`}
                             style={{
-                              ...(isInGroup
-                                ? {
-                                    borderLeftWidth: 2,
-                                    borderLeftColor: palette.border,
-                                  }
-                                : {}),
-                              ...(!isLast
-                                ? { borderBottomWidth: 1, borderBottomColor: palette.border }
-                                : {}),
+                              backgroundColor: isDark
+                                ? 'rgba(255,255,255,0.03)'
+                                : palette.surfaceMuted,
+                              borderBottomWidth: 1,
+                              borderBottomColor: palette.border,
                             }}
                           >
-                          {isSimpleRow ? (
-                            <View className="flex-row items-center justify-between gap-4">
-                              <Text
-                                style={{ color: palette.textMuted }}
-                                className="flex-1 font-madefor text-[13px]"
-                              >
-                                {f.label}
-                              </Text>
-                              <Text
-                                style={{ color: palette.text }}
-                                className="text-right font-sora-semibold text-[14px]"
-                              >
-                                {f.value}
-                              </Text>
-                            </View>
-                          ) : (
-                            <View>
-                              <View className="flex-row items-center justify-between gap-2">
-                                <Text
-                                  style={{ color: palette.textMuted }}
-                                  className="flex-1 font-madefor text-[13px]"
+                            <ScrollView
+                              horizontal
+                              showsHorizontalScrollIndicator
+                              persistentScrollbar
+                              contentContainerStyle={{
+                                gap: 6,
+                                paddingHorizontal: 10,
+                                paddingTop: 8,
+                                paddingBottom: 8,
+                              }}
+                            >
+                              {topGroups.map((grp, gIdx) => {
+                                const isActive = gIdx === safeGroupIdx;
+                                return (
+                                  <Pressable
+                                    key={grp}
+                                    onPress={() =>
+                                      setSectionGroupIdx((prev) => ({
+                                        ...prev,
+                                        [secKey]: gIdx,
+                                      }))
+                                    }
+                                    className="rounded-lg px-2.5 py-1 active:opacity-80"
+                                    style={{
+                                      backgroundColor: isActive
+                                        ? colors.secondary
+                                        : palette.surface,
+                                      borderWidth: 1,
+                                      borderColor: isActive ? colors.secondary : palette.border,
+                                    }}
+                                  >
+                                    <Text
+                                      className="font-madefor-semibold text-[11.5px]"
+                                      style={{ color: isActive ? '#FFFFFF' : palette.text }}
+                                    >
+                                      {grp}
+                                    </Text>
+                                  </Pressable>
+                                );
+                              })}
+                            </ScrollView>
+                          </View>
+                        ) : null}
+
+                        {/* Edge-to-edge nested collapsible sub-groups & ungrouped rows */}
+                        <View>
+                          {buckets.map((bucket, bIdx) => {
+                            const isLastBucket = bIdx === buckets.length - 1;
+                            if (!bucket.key) {
+                              return (
+                                <View
+                                  key="__ungrouped"
+                                  className="px-3"
+                                  style={
+                                    !isLastBucket
+                                      ? { borderBottomWidth: 1, borderBottomColor: palette.border }
+                                      : undefined
+                                  }
                                 >
-                                  {f.label}
-                                </Text>
-                                {f.docs?.length ? (
+                                  {bucket.fields.map((f, idx) =>
+                                    renderFieldRow(f, idx, idx === bucket.fields.length - 1),
+                                  )}
+                                </View>
+                              );
+                            }
+
+                            const subGroupStateKey = `${secKey}::${activeTopGroup}::${bucket.key}`;
+                            const defaultSubOpen = namedBucketCount === 1;
+                            const isSubOpen =
+                              expandedSubGroups[subGroupStateKey] ?? defaultSubOpen;
+
+                            return (
+                              <View
+                                key={bucket.key}
+                                style={
+                                  !isLastBucket
+                                    ? { borderBottomWidth: 1, borderBottomColor: palette.border }
+                                    : undefined
+                                }
+                              >
+                                <Pressable
+                                  onPress={() =>
+                                    toggleSubGroup(subGroupStateKey, defaultSubOpen)
+                                  }
+                                  className="flex-row items-center justify-between gap-2 px-3 py-2.5 active:opacity-80"
+                                  style={{
+                                    backgroundColor: isSubOpen
+                                      ? isDark
+                                        ? 'rgba(255,255,255,0.025)'
+                                        : palette.surfaceMuted
+                                      : undefined,
+                                    ...(isSubOpen
+                                      ? {
+                                          borderBottomWidth: 1,
+                                          borderBottomColor: palette.border,
+                                        }
+                                      : {}),
+                                  }}
+                                >
+                                  <View className="flex-1 flex-row items-center gap-2">
+                                    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
+                                      <Path
+                                        d={isSubOpen ? 'M6 9l6 6 6-6' : icons.chevronRight}
+                                        stroke={
+                                          isSubOpen ? colors.secondary : palette.textMuted
+                                        }
+                                        strokeWidth={2.2}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                      />
+                                    </Svg>
+                                    <Text
+                                      className="flex-1 font-sora-semibold text-[12.5px]"
+                                      style={{ color: palette.text }}
+                                      numberOfLines={1}
+                                    >
+                                      {bucket.key}
+                                    </Text>
+                                  </View>
                                   <Text
                                     className="font-madefor-medium text-[11px]"
-                                    style={{ color: palette.textMuted }}
+                                    style={{ color: isSubOpen ? colors.secondary : palette.textMuted }}
                                   >
-                                    {`${f.docs.length} ${f.docs.length === 1 ? 'file' : 'files'}`}
+                                    {bucket.fields.length}
                                   </Text>
+                                </Pressable>
+
+                                {isSubOpen ? (
+                                  <View
+                                    className="pl-3.5 pr-3"
+                                    style={{
+                                      borderLeftWidth: 2,
+                                      borderLeftColor: colors.secondary,
+                                      marginLeft: 12,
+                                    }}
+                                  >
+                                    {bucket.fields.map((f, idx) =>
+                                      renderFieldRow(f, idx, idx === bucket.fields.length - 1),
+                                    )}
+                                  </View>
                                 ) : null}
                               </View>
-                              {f.docs?.length ? (
-                                <View className="mt-2.5 gap-2.5">
-                                  {images.length > 0 ? (
-                                    <View className="flex-row flex-wrap gap-2">
-                                      {images.map((img, imgIdx) => (
-                                        <Pressable
-                                          key={img.id}
-                                          accessibilityRole="imagebutton"
-                                          accessibilityLabel={`View ${img.name}`}
-                                          onPress={() => openChecklistGallery(images, imgIdx)}
-                                          className="h-[100px] w-[31%] overflow-hidden rounded-2xl active:opacity-80"
-                                          style={{ backgroundColor: palette.surfaceMuted }}
-                                        >
-                                          <Image
-                                            source={{ uri: img.url }}
-                                            contentFit="cover"
-                                            transition={150}
-                                            style={{ width: '100%', height: '100%' }}
-                                          />
-                                          <View
-                                            className="absolute bottom-0 left-0 right-0 px-2 py-1"
-                                            style={{ backgroundColor: 'rgba(0,0,0,0.58)' }}
-                                          >
-                                            <Text
-                                              numberOfLines={1}
-                                              className="font-madefor-medium text-[10px] text-white"
-                                            >
-                                              {img.name}
-                                            </Text>
-                                          </View>
-                                        </Pressable>
-                                      ))}
-                                    </View>
-                                  ) : null}
-                                  {files.length > 0 ? (
-                                    <View className="gap-2">
-                                      {files.map((doc) => (
-                                        <DocumentRow key={doc.id} document={doc} />
-                                      ))}
-                                    </View>
-                                  ) : null}
-                                </View>
-                              ) : (
-                                <Text
-                                  style={{ color: palette.text }}
-                                  className="mt-1.5 font-sora-medium text-[14px] leading-[20px]"
-                                >
-                                  {f.value}
-                                </Text>
-                              )}
-                            </View>
-                          )}
-                          </View>
+                            );
+                          })}
                         </View>
-                      );
-                    })}
+                      </View>
+                    ) : null}
                   </View>
-                </Card>
-              </View>
-            );
-          })() : null}
+                );
+              })}
+            </View>
+          ) : null}
         </View>
       ) : null}
 

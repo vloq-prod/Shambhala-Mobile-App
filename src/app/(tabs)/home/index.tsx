@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { useRootNavigationState, useRouter } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import {
   ActivityIndicator,
@@ -60,6 +60,8 @@ function greeting() {
 }
 
 export default function HomeScreen() {
+  const router = useRouter();
+  const rootNavState = useRootNavigationState();
   const auth = useAppSelector((state) => state.auth);
   const { palette, isDark } = useTheme();
   const padding = useTabScreenPadding();
@@ -116,18 +118,24 @@ export default function HomeScreen() {
     );
   }
 
-  const openTracker = () =>
-    activeId === undefined
-      ? router.navigate('/project')
-      : router.navigate({
-          pathname: '/project/[leadId]',
-          params: { leadId: String(activeId), from: 'home' },
-        });
-  const openPayments = () =>
+  const openTracker = () => {
+    if (!rootNavState?.key) return;
+    if (activeId === undefined) {
+      router.navigate('/project');
+    } else {
+      router.navigate({
+        pathname: '/project/[leadId]',
+        params: { leadId: String(activeId), from: 'home' },
+      });
+    }
+  };
+  const openPayments = () => {
+    if (!rootNavState?.key) return;
     router.push({
       pathname: '/home/payments',
       params: { projectId: String(activeId), ...(IS_DEMO ? { scenario } : {}) },
     });
+  };
 
   const [pulling, setPulling] = useState(false);
   const refresh = () => {
@@ -577,6 +585,7 @@ function ArchitectHome({
   const { palette } = useTheme();
   const [query, setQuery] = useState('');
   const [selectedBucket, setSelectedBucket] = useState<string | null>(null);
+  const router = useRouter();
   const [sortBy, setSortBy] = useState<ArchitectSort>('newest');
 
   const allLeads = projects ?? [];
