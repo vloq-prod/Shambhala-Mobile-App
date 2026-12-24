@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Provider as ReduxProvider } from 'react-redux';
+import { preventScreenCaptureAsync } from 'expo-screen-capture';
 
 import { useClientPush } from '@/lib/push';
 import { ThemeProvider } from '@/providers/theme-provider';
@@ -29,6 +30,13 @@ export function AppProviders({ children }: PropsWithChildren) {
 
   useEffect(() => {
     void loadSession();
+  }, []);
+
+  // No screenshots or screen recordings anywhere in the app (project details,
+  // payments and chats are private). Android also blanks the app in Recents.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    preventScreenCaptureAsync('app').catch(() => {});
   }, []);
 
   useEffect(() => {
