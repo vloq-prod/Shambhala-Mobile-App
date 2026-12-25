@@ -18,6 +18,7 @@ import {
 import { BrandMark, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import { useTheme } from '@/providers/theme-provider';
+import { validateIndianMobile } from '@/lib/phone-validation';
 import {
   type BookingConfirmation,
   type ClientApprovalSummary,
@@ -4083,6 +4084,21 @@ export function DispatchPlanningDetailsBody({
     planning.alt_onsite_contact_person_name || planning.alt_onsite_contact_person_number,
   );
 
+  const getLivePhoneError = (raw: string, label: string) => {
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return null;
+    if (!/^[6-9]/.test(digits)) {
+      return `Please enter a valid ${label} starting with 6, 7, 8, or 9.`;
+    }
+    if (digits.length === 10) {
+      const res = validateIndianMobile(digits, label);
+      return res.valid ? null : res.message;
+    }
+    return null;
+  };
+  const primaryPhoneLiveError = getLivePhoneError(contactNumber, 'primary contact number');
+  const altPhoneLiveError = getLivePhoneError(altContactNumber, 'alternate contact number');
+
   const handleSubmit = () => {
     setFormError(null);
     setSavedNotice(false);
@@ -4096,15 +4112,21 @@ export function DispatchPlanningDetailsBody({
       setFormError('Primary contact person name is required.');
       return;
     }
-    const cleanPhone = contactNumber.replace(/\D/g, '');
-    if (cleanPhone.length !== 10) {
-      setFormError('Please enter a valid 10-digit primary contact number.');
+    const primaryPhoneCheck = validateIndianMobile(contactNumber, 'primary contact number');
+    if (!primaryPhoneCheck.valid) {
+      setFormError(primaryPhoneCheck.message);
       return;
     }
-    const cleanAltPhone = altContactNumber.replace(/\D/g, '');
-    if (cleanAltPhone && cleanAltPhone.length !== 10) {
-      setFormError('Alternate contact number must be 10 digits.');
-      return;
+    const cleanPhone = primaryPhoneCheck.clean;
+    const rawAltPhone = altContactNumber.replace(/\D/g, '');
+    let cleanAltPhone = '';
+    if (rawAltPhone) {
+      const altPhoneCheck = validateIndianMobile(rawAltPhone, 'alternate contact number');
+      if (!altPhoneCheck.valid) {
+        setFormError(altPhoneCheck.message);
+        return;
+      }
+      cleanAltPhone = altPhoneCheck.clean;
     }
     const cleanLiftSize = materialLiftSize.trim();
     if (materialLift === true && !cleanLiftSize) {
@@ -4382,7 +4404,10 @@ export function DispatchPlanningDetailsBody({
             </Text>
             <TextInput
               value={contactNumber}
-              onChangeText={(t) => setContactNumber(t.replace(/\D/g, '').slice(0, 10))}
+              onChangeText={(t) => {
+                setContactNumber(t.replace(/\D/g, '').slice(0, 10));
+                if (formError) setFormError(null);
+              }}
               placeholder="10-digit mobile number"
               placeholderTextColor={palette.textMuted}
               keyboardType="phone-pad"
@@ -4390,11 +4415,16 @@ export function DispatchPlanningDetailsBody({
               style={{
                 color: palette.text,
                 backgroundColor: palette.surfaceMuted,
-                borderColor: palette.border,
+                borderColor: primaryPhoneLiveError ? '#DC2626' : palette.border,
                 borderWidth: 1,
               }}
               className="rounded-[14px] px-3.5 py-3 font-madefor text-[14px]"
             />
+            {primaryPhoneLiveError ? (
+              <Text className="mt-1 font-madefor text-[12px] text-[#DC2626]">
+                {primaryPhoneLiveError}
+              </Text>
+            ) : null}
           </View>
 
           <View>
@@ -4428,7 +4458,10 @@ export function DispatchPlanningDetailsBody({
             </Text>
             <TextInput
               value={altContactNumber}
-              onChangeText={(t) => setAltContactNumber(t.replace(/\D/g, '').slice(0, 10))}
+              onChangeText={(t) => {
+                setAltContactNumber(t.replace(/\D/g, '').slice(0, 10));
+                if (formError) setFormError(null);
+              }}
               placeholder="10-digit mobile number"
               placeholderTextColor={palette.textMuted}
               keyboardType="phone-pad"
@@ -4436,11 +4469,16 @@ export function DispatchPlanningDetailsBody({
               style={{
                 color: palette.text,
                 backgroundColor: palette.surfaceMuted,
-                borderColor: palette.border,
+                borderColor: altPhoneLiveError ? '#DC2626' : palette.border,
                 borderWidth: 1,
               }}
               className="rounded-[14px] px-3.5 py-3 font-madefor text-[14px]"
             />
+            {altPhoneLiveError ? (
+              <Text className="mt-1 font-madefor text-[12px] text-[#DC2626]">
+                {altPhoneLiveError}
+              </Text>
+            ) : null}
           </View>
 
           <View>
