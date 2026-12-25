@@ -74,9 +74,7 @@ export default function NotificationsScreen() {
   const showFinalHandoverConfirm = Boolean(tracker.data?.needs_final_handover_confirmation);
   const showPaymentReminder = Boolean(tracker.data?.is_so_value_received);
   const showSiteReadinessPaymentReminder =
-    tracker.data?.current?.key === 'SITE_READINESS' ||
-    (tracker.data?.stages?.find((s) => s.key === 'PRODUCTION')?.status === 'COMPLETED' &&
-      tracker.data?.stages?.find((s) => s.key === 'SITE_READINESS')?.status !== 'COMPLETED');
+    tracker.data?.current?.key === 'SITE_READINESS';
   const showServicing = Boolean(tracker.data?.can_give_servicing_feedback) && !dismissedServicing;
   const showHandover = Boolean(tracker.data?.can_give_handover_feedback) && !dismissedHandover;
   const showUsableHandover =
