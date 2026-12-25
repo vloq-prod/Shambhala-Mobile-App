@@ -1,7 +1,8 @@
 import { FlashList } from '@shopify/flash-list';
 import { router, useFocusEffect } from 'expo-router';
 import { type ReactElement, useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, Text, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
 import {
@@ -244,9 +245,11 @@ export function ProjectTrackerScreen({
 
   return (
     <View className="flex-1" style={{ backgroundColor: palette.background }}>
-      <ScrollView
+      <KeyboardAwareScrollView
         ref={scrollRef}
         {...tabScrollProps}
+        bottomOffset={24}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ ...padding, paddingHorizontal: 16 }}
         refreshControl={
           <RefreshControl {...usePullToRefresh(() => tracker.refetch())} />
@@ -319,7 +322,7 @@ export function ProjectTrackerScreen({
             onRetry={() => void tracker.refetch()}
           />
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </View>
   );
 }
@@ -344,8 +347,10 @@ function StageDetailShell({
 
   return (
     <View className="flex-1" style={{ backgroundColor: palette.background }}>
-      <ScrollView
+      <KeyboardAwareScrollView
         {...tabScrollProps}
+        bottomOffset={24}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ ...padding, paddingHorizontal: 16, flexGrow: 1 }}
         refreshControl={
           <RefreshControl {...usePullToRefresh(() => tracker.refetch())} />
@@ -400,7 +405,7 @@ function StageDetailShell({
             onRetry={() => void tracker.refetch()}
           />
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </View>
   );
 }
