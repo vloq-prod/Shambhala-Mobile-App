@@ -3614,10 +3614,8 @@ export function ClientDocsDetailsBody({
   project: ProjectTrackerData['project'];
 }) {
   const { palette } = useTheme();
-  const reachedDay = docs.stage_reached_at ? formatDay(docs.stage_reached_at) : null;
   const multiple = docs.instances.length > 1;
   const headline = reviewHeadline(docs.review, docs.approved);
-  const approvedDay = docs.review?.approval ? formatDay(docs.review.approval.created_at) : null;
 
   return (
     <View className="gap-1">
@@ -3635,23 +3633,6 @@ export function ClientDocsDetailsBody({
         <Text className="mt-1.5 text-center font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
           {headline.text}
         </Text>
-
-        <View className="mt-4 items-center">
-          <View className="flex-row items-center gap-2">
-            <Icon d={icons.armchair} color={colors.secondary} size={16} />
-            <Text style={{ color: palette.text }} numberOfLines={1} className="font-sora-semibold text-[16px]">
-              {project.name}
-            </Text>
-          </View>
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
-            {[
-              project.lead_code,
-              approvedDay ? `Approved ${approvedDay}` : reachedDay ? `Started ${reachedDay}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        </View>
       </View>
 
       {docs.review ? <ChangeRequestCard review={docs.review} /> : null}
