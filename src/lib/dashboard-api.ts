@@ -27,7 +27,7 @@ export interface NextStage {
 }
 
 export interface TeamMember {
-  role: 'Designer' | 'Site Supervisor';
+  role: 'Sales Executive' | 'Designer' | 'Site Supervisor' | 'Architect';
   name: string;
   phone: string | null;
 }

@@ -18,7 +18,7 @@ type ApiSender =
 export interface ApiMember {
   id: number;
   name: string;
-  role: 'Sales Executive' | 'Site Supervisor';
+  role: 'Sales Executive' | 'Site Supervisor' | 'Architect' | 'Client';
   phone: string | null;
   online: boolean;
 }
@@ -90,7 +90,13 @@ export function toUiMessage(m: ApiMessage): ChatMessage {
   const base = {
     id: String(m.id),
     at: m.at,
-    senderId: m.sender.type === 'client' ? null : m.sender.type === 'staff' ? m.sender.id : 0,
+    senderId: m.own
+      ? null
+      : m.sender.type === 'system'
+        ? 0
+        : m.sender.type === 'staff'
+          ? m.sender.id
+          : null,
     delivery: (m.own ? (m.delivery ?? 'sent') : undefined) as Delivery | undefined,
     replyTo: m.reply_to_id ? String(m.reply_to_id) : undefined,
     deleted: m.deleted,
@@ -138,7 +144,12 @@ export function teamOf(members: ApiMember[], messages: ApiMessage[]): ChatMember
     ) {
       const s = msg.sender;
       const role: ChatRole =
-        s.role === 'Sales Executive' || s.role === 'Site Supervisor' ? s.role : 'Team';
+        s.role === 'Sales Executive' ||
+        s.role === 'Site Supervisor' ||
+        s.role === 'Architect' ||
+        s.role === 'Client'
+          ? s.role
+          : 'Team';
       list.push({ id: s.id, name: s.name, role, phone: '' });
     }
   }
