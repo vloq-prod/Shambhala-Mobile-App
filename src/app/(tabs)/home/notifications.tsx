@@ -68,6 +68,8 @@ export default function NotificationsScreen() {
   const [dismissedHandover, setDismissedHandover] = useState(false);
   const [dismissedUsableHandover, setDismissedUsableHandover] = useState(false);
 
+  const showDesignApproval = Boolean(tracker.data?.client_docs?.review?.can_decide);
+  const showDispatchPlanningForm = Boolean(tracker.data?.needs_dispatch_planning_details);
   const showUsableHandoverConfirm = Boolean(tracker.data?.needs_usable_handover_confirmation);
   const showFinalHandoverConfirm = Boolean(tracker.data?.needs_final_handover_confirmation);
   const showPaymentReminder = Boolean(tracker.data?.is_so_value_received);
@@ -92,6 +94,8 @@ export default function NotificationsScreen() {
   );
 
   const hasToday =
+    showDesignApproval ||
+    showDispatchPlanningForm ||
     showUsableHandoverConfirm ||
     showFinalHandoverConfirm ||
     showPaymentReminder ||
@@ -156,6 +160,119 @@ export default function NotificationsScreen() {
                 }}
                 className="overflow-hidden rounded-[20px]"
               >
+                {showDesignApproval && activeId !== undefined ? (
+                  <View className="p-4">
+                    <View className="flex-row items-start gap-3">
+                      <CircleIcon
+                        d={CHECK_PATH}
+                        bg="rgba(226, 88, 39, 0.12)"
+                        stroke={colors.secondary}
+                      />
+                      <View className="flex-1">
+                        <Pressable
+                          onPress={() =>
+                            router.push({
+                              pathname: '/project/client-approval/[leadId]',
+                              params: { leadId: String(activeId) },
+                            })
+                          }
+                        >
+                          <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                            Review &amp; approve designs
+                          </Text>
+                          <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                            Your presentation and design selections are ready for your review and approval.
+                          </Text>
+                        </Pressable>
+                        <View className="mt-3 flex-row gap-2.5">
+                          <Pressable
+                            onPress={() =>
+                              router.push({
+                                pathname: '/project/client-approval/[leadId]',
+                                params: { leadId: String(activeId) },
+                              })
+                            }
+                            className="rounded-[12px] bg-secondary px-5 py-2.5 active:opacity-85"
+                          >
+                            <Text className="font-madefor-semibold text-[13px] text-white">
+                              Review designs
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                ) : null}
+
+                {showDesignApproval &&
+                (showDispatchPlanningForm ||
+                  showUsableHandoverConfirm ||
+                  showFinalHandoverConfirm ||
+                  showPaymentReminder ||
+                  showSiteReadinessPaymentReminder ||
+                  showUsableHandover ||
+                  showHandover ||
+                  showServicing ||
+                  chatUnread > 0) ? (
+                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
+                ) : null}
+
+                {showDispatchPlanningForm && activeId !== undefined ? (
+                  <View className="p-4">
+                    <View className="flex-row items-start gap-3">
+                      <CircleIcon
+                        d={CHECK_PATH}
+                        bg="rgba(226, 88, 39, 0.12)"
+                        stroke={colors.secondary}
+                      />
+                      <View className="flex-1">
+                        <Pressable
+                          onPress={() =>
+                            router.push({
+                              pathname: '/project/dispatch-planning/[leadId]',
+                              params: { leadId: String(activeId) },
+                            })
+                          }
+                        >
+                          <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                            Fill dispatch planning form
+                          </Text>
+                          <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                            Please confirm your preferred dispatch date, lift availability, and on-site contact details.
+                          </Text>
+                        </Pressable>
+                        <View className="mt-3 flex-row gap-2.5">
+                          <Pressable
+                            onPress={() =>
+                              router.push({
+                                pathname: '/project/dispatch-planning/[leadId]',
+                                params: { leadId: String(activeId) },
+                              })
+                            }
+                            className="rounded-[12px] bg-secondary px-5 py-2.5 active:opacity-85"
+                          >
+                            <Text className="font-madefor-semibold text-[13px] text-white">
+                              Fill form
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                ) : null}
+
+                {showDispatchPlanningForm &&
+                (showUsableHandoverConfirm ||
+                  showFinalHandoverConfirm ||
+                  showPaymentReminder ||
+                  showSiteReadinessPaymentReminder ||
+                  showUsableHandover ||
+                  showHandover ||
+                  showServicing ||
+                  chatUnread > 0) ? (
+                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
+                ) : null}
+
                 {showUsableHandoverConfirm && activeId !== undefined ? (
                   <View className="p-4">
                     <View className="flex-row items-start gap-3">

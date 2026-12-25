@@ -490,7 +490,9 @@ function TimelineRow({
         <Text className="mt-1.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           {now
             ? [
-                started && stage.key !== 'FINAL_MEASUREMENT'
+                started &&
+                stage.key !== 'FINAL_MEASUREMENT' &&
+                stage.key !== 'CLIENT_APPROVAL'
                   ? `Started ${formatDay(started)}`
                   : null,
                 stage.key === 'SITE_READINESS' || stage.key === 'FINAL_MEASUREMENT'
