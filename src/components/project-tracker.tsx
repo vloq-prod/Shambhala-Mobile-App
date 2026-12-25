@@ -2059,7 +2059,14 @@ export function ProductionDetailsView({
 function Overview({ data }: { data: ProjectTrackerData }) {
   const { isDark } = useTheme();
   const { project, current, expected_completion: expected } = data;
-  const changed = expected.latest && expected.original && expected.latest !== expected.original;
+  const isScheduledCurrent =
+    current?.key === 'SITE_READINESS' || current?.key === 'FINAL_MEASUREMENT';
+  const headerDate = isScheduledCurrent
+    ? (current?.latest_expected_date ?? current?.original_expected_date ?? expected.latest)
+    : expected.latest;
+  const changed =
+    !isScheduledCurrent &&
+    Boolean(expected.latest && expected.original && expected.latest !== expected.original);
 
   return (
     <View
@@ -2116,10 +2123,10 @@ function Overview({ data }: { data: ProjectTrackerData }) {
           </View>
           <View className="flex-1">
             <Text className="font-madefor text-[12px] text-white/70">
-              {current?.key === 'SITE_READINESS' ? 'Scheduled on' : 'Expected completion'}
+              {isScheduledCurrent ? 'Scheduled on' : 'Expected completion'}
             </Text>
             <Text className="mt-1 font-sora-semibold text-[17px] text-white">
-              {formatDay(expected.latest) ?? 'To be confirmed'}
+              {formatDay(headerDate) ?? 'To be confirmed'}
             </Text>
             {changed ? (
               <Text className="mt-0.5 font-madefor text-[12px] text-white/70">
@@ -2234,9 +2241,11 @@ function CurrentStageCard({
       </Text>
 
       <View className="mt-[18px] flex-row flex-wrap justify-between gap-y-3.5">
-        <Detail label="Started on">
-          <DetailText>{formatDay(stage.started_at) ?? '—'}</DetailText>
-        </Detail>
+        {stage.key !== 'FINAL_MEASUREMENT' ? (
+          <Detail label="Started on">
+            <DetailText>{formatDay(stage.started_at) ?? '—'}</DetailText>
+          </Detail>
+        ) : null}
         <Detail label="Responsible team">
           <DetailText>{stage.department}</DetailText>
         </Detail>
@@ -2281,7 +2290,10 @@ function CurrentStageCard({
 /** Original and latest approved dates; the original is struck through once revised. */
 function StageDates({ stage }: { stage: TrackerStage }) {
   const displayDate = stage.latest_expected_date ?? stage.original_expected_date;
-  const dateLabel = stage.key === 'SITE_READINESS' ? 'Scheduled on' : 'Expected completion';
+  const dateLabel =
+    stage.key === 'SITE_READINESS' || stage.key === 'FINAL_MEASUREMENT'
+      ? 'Scheduled on'
+      : 'Expected completion';
   if (!displayDate) {
     return (
       <Detail label={dateLabel}>
@@ -2505,18 +2517,24 @@ function Milestone({
   const { palette, isDark } = useTheme();
   const done = stage.status === 'COMPLETED';
   const meta = isDark ? darkStatusMeta[stage.status] : statusMeta[stage.status];
+  const isScheduledStage =
+    stage.key === 'FINAL_MEASUREMENT' || stage.key === 'SITE_READINESS';
   const caption = done
     ? `Completed${stage.completed_at ? ` · ${formatDay(stage.completed_at)}` : ''}`
     : current
-      ? `${meta.label}${
-          stage.latest_expected_date
-            ? ` · expected ${formatDay(stage.latest_expected_date)}`
-            : stage.key === 'DISPATCH'
-              ? ' · dispatch to be scheduled'
-              : ''
-        }`
+      ? isScheduledStage && stage.status === 'IN_PROGRESS'
+        ? stage.latest_expected_date
+          ? `Scheduled on ${formatDay(stage.latest_expected_date)}`
+          : meta.label
+        : `${meta.label}${
+            stage.latest_expected_date
+              ? ` · expected ${formatDay(stage.latest_expected_date)}`
+              : stage.key === 'DISPATCH'
+                ? ' · dispatch to be scheduled'
+                : ''
+          }`
       : stage.latest_expected_date
-        ? `Expected ${formatDay(stage.latest_expected_date)}`
+        ? `${isScheduledStage ? 'Scheduled on' : 'Expected'} ${formatDay(stage.latest_expected_date)}`
         : stage.key === 'DISPATCH'
           ? 'Dispatch to be scheduled'
           : 'Date to be confirmed';
