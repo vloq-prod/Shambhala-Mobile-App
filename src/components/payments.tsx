@@ -39,7 +39,10 @@ export function PaymentsSummary({
   payments: DashboardPayments;
   stages?: TrackerStage[];
 }) {
-  const milestone = computeMilestonePayments(stages);
+  const hasBookingPayment = Boolean(
+    payments.booking_approved || payments.paid > 0 || payments.receipts.length > 0,
+  );
+  const milestone = computeMilestonePayments(stages, undefined, hasBookingPayment);
   const hasValue = milestone !== null || payments.booking_value > 0;
   const pct = milestone
     ? milestone.paidPct
@@ -154,13 +157,16 @@ export function PaymentHistory({
   receipts,
   bookingValue = 0,
   stages,
+  bookingApproved = false,
 }: {
   receipts: PaymentReceipt[];
   bookingValue?: number;
   stages?: TrackerStage[];
+  bookingApproved?: boolean;
 }) {
   const { palette } = useTheme();
-  const milestone = computeMilestonePayments(stages);
+  const hasBookingPayment = Boolean(bookingApproved || receipts.length > 0);
+  const milestone = computeMilestonePayments(stages, undefined, hasBookingPayment);
   const items = milestone
     ? milestone.receipts.map((m) => ({
         key: m.id,

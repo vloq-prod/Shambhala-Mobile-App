@@ -47,6 +47,7 @@ export interface DashboardPayments {
   remaining: number;
   /** Newest first. */
   receipts: PaymentReceipt[];
+  booking_approved?: boolean;
 }
 
 export interface DashboardData {
@@ -86,6 +87,7 @@ const PAYMENT_MILESTONES: { key: StageKey; label: string; percent: number }[] = 
 export function computeMilestonePayments(
   stages?: TrackerStage[],
   isProductionStarted?: boolean,
+  hasBookingPayment?: boolean,
 ) {
   if (!stages?.length) return null;
   const byKey = new Map(stages.map((s) => [s.key, s]));
@@ -95,9 +97,11 @@ export function computeMilestonePayments(
   for (const m of PAYMENT_MILESTONES) {
     const stage = byKey.get(m.key);
     const isPaid =
-      m.key === 'PRODUCTION'
-        ? Boolean(isProductionStarted || stage?.status === 'COMPLETED')
-        : stage?.status === 'COMPLETED';
+      m.key === 'BOOKING'
+        ? Boolean(hasBookingPayment || stage?.status === 'COMPLETED')
+        : m.key === 'PRODUCTION'
+          ? Boolean(isProductionStarted || stage?.status === 'COMPLETED')
+          : stage?.status === 'COMPLETED';
     if (isPaid && stage) {
       paidPct += m.percent;
       received.push({

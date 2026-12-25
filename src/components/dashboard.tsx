@@ -539,10 +539,15 @@ export function PaymentsCard({
   onViewAll: () => void;
 }) {
   const { palette } = useTheme();
-  const milestone = computeMilestonePayments(stages);
+  const hasBookingPayment = Boolean(
+    payments.booking_approved || payments.paid > 0 || payments.receipts.length > 0,
+  );
+  const milestone = computeMilestonePayments(stages, undefined, hasBookingPayment);
   const latestMilestone = milestone?.receipts[0];
   const latestFallback = payments.receipts[0];
-  const hasValue = milestone !== null || payments.booking_value > 0;
+  const hasValue =
+    payments.booking_value > 0 ||
+    (milestone !== null && milestone.paidPct > 0);
   const paidPct = milestone
     ? milestone.paidPct
     : payments.booking_value > 0

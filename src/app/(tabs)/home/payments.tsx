@@ -86,6 +86,7 @@ export default function MyPaymentsScreen() {
                 receipts={data.payments.receipts}
                 bookingValue={data.payments.booking_value}
                 stages={tracker.data?.stages}
+                bookingApproved={data.payments.booking_approved}
               />
 
               <View className="mt-6">

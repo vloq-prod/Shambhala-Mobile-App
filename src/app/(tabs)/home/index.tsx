@@ -327,12 +327,18 @@ export default function HomeScreen() {
                 </View>
               ) : null}
 
-              <SectionTitle>Payments</SectionTitle>
-              <PaymentsCard
-                payments={data.payments}
-                stages={tracker.data?.stages}
-                onViewAll={openPayments}
-              />
+              {data.payments.booking_value > 0 ||
+              data.payments.paid > 0 ||
+              data.payments.receipts.length > 0 ? (
+                <>
+                  <SectionTitle>Payments</SectionTitle>
+                  <PaymentsCard
+                    payments={data.payments}
+                    stages={tracker.data?.stages}
+                    onViewAll={openPayments}
+                  />
+                </>
+              ) : null}
 
               {data.team.length ? (
                 <>
