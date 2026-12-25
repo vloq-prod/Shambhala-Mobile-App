@@ -491,12 +491,14 @@ function TimelineRow({
           {now
             ? [
                 started ? `Started ${formatDay(started)}` : null,
-                `Expected ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`,
+                stage.key === 'SITE_READINESS'
+                  ? `Scheduled on ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`
+                  : `Expected ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`,
               ]
                 .filter(Boolean)
                 .join('  ·  ')
             : stage.expected_date
-              ? `Expected ${formatDay(stage.expected_date)}`
+              ? `${stage.key === 'SITE_READINESS' ? 'Scheduled on' : 'Expected'} ${formatDay(stage.expected_date)}`
               : 'Date to be confirmed'}
         </Text>
       </View>

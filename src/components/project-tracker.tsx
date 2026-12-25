@@ -2114,7 +2114,9 @@ function Overview({ data }: { data: ProjectTrackerData }) {
             </Text>
           </View>
           <View className="flex-1">
-            <Text className="font-madefor text-[12px] text-white/70">Expected completion</Text>
+            <Text className="font-madefor text-[12px] text-white/70">
+              {current?.key === 'SITE_READINESS' ? 'Scheduled on' : 'Expected completion'}
+            </Text>
             <Text className="mt-1 font-sora-semibold text-[17px] text-white">
               {formatDay(expected.latest) ?? 'To be confirmed'}
             </Text>
@@ -2278,9 +2280,10 @@ function CurrentStageCard({
 /** Original and latest approved dates; the original is struck through once revised. */
 function StageDates({ stage }: { stage: TrackerStage }) {
   const displayDate = stage.latest_expected_date ?? stage.original_expected_date;
+  const dateLabel = stage.key === 'SITE_READINESS' ? 'Scheduled on' : 'Expected completion';
   if (!displayDate) {
     return (
-      <Detail label="Expected completion">
+      <Detail label={dateLabel}>
         <DetailText>
           {stage.key === 'DISPATCH' ? 'Dispatch to be scheduled' : 'Date to be confirmed'}
         </DetailText>
@@ -2289,7 +2292,7 @@ function StageDates({ stage }: { stage: TrackerStage }) {
   }
   if (!stage.revised) {
     return (
-      <Detail label="Expected completion">
+      <Detail label={dateLabel}>
         <DetailText>{formatDay(displayDate)!}</DetailText>
       </Detail>
     );
