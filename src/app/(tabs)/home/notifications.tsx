@@ -1,9 +1,11 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { useTabScreenPadding } from '@/components/floating-tab-bar';
+import { formatDay } from '@/components/project-tracker';
 import { Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import { useChatUnreadTotal } from '@/lib/chat-api';
@@ -14,6 +16,7 @@ import {
   useConfirmFinalHandover,
   useConfirmUsableHandover,
   useProjectTracker,
+  useProjectUpdates,
 } from '@/lib/projects-api';
 import { useTheme } from '@/providers/theme-provider';
 
@@ -59,14 +62,43 @@ export default function NotificationsScreen() {
   const projects = useClientProjects();
   const activeId = projects.data?.[0]?.id;
   const tracker = useProjectTracker(activeId);
+  const updates = useProjectUpdates(activeId);
   const confirmUsableMutation = useConfirmUsableHandover(activeId);
   const confirmFinalMutation = useConfirmFinalHandover(activeId);
   const dashboard = useProjectDashboard(activeId);
   const { complaints } = useComplaints();
   const chatUnread = useChatUnreadTotal();
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [readIds, setReadIds] = useState<string[]>([]);
   const [dismissedServicing, setDismissedServicing] = useState(false);
   const [dismissedHandover, setDismissedHandover] = useState(false);
   const [dismissedUsableHandover, setDismissedUsableHandover] = useState(false);
+
+  const storageKey = activeId ? `notifications_read:${activeId}` : null;
+  useEffect(() => {
+    if (!storageKey) return;
+    let active = true;
+    AsyncStorage.getItem(storageKey)
+      .then((raw) => {
+        if (!active || !raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setReadIds(parsed.map(String));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [storageKey]);
+
+  const readSet = useMemo(() => new Set(readIds), [readIds]);
+  const markRead = (ids: string[]) => {
+    if (!storageKey || ids.length === 0) return;
+    setReadIds((prev) => {
+      const next = Array.from(new Set([...prev, ...ids]));
+      void AsyncStorage.setItem(storageKey, JSON.stringify(next)).catch(() => undefined);
+      return next;
+    });
+  };
 
   const showDesignApproval = Boolean(tracker.data?.client_docs?.review?.can_decide);
   const showDispatchPlanningForm = Boolean(tracker.data?.needs_dispatch_planning_details);
@@ -91,6 +123,13 @@ export default function NotificationsScreen() {
       dashboard.data.payments.remaining <= 0,
   );
 
+  const stageItems = useMemo(() => updates.data ?? [], [updates.data]);
+  const unreadStageItems = useMemo(
+    () => stageItems.filter((u) => !readSet.has(u.id)),
+    [stageItems, readSet],
+  );
+  const visibleStageItems = filter === 'unread' ? unreadStageItems : stageItems;
+
   const hasToday =
     showDesignApproval ||
     showDispatchPlanningForm ||
@@ -102,9 +141,22 @@ export default function NotificationsScreen() {
     showHandover ||
     showUsableHandover ||
     chatUnread > 0;
-  const hasYesterday = isHandedOver || isPaidFull;
-  const hasEarlier = openComplaintsCount > 0;
-  const hasAny = hasToday || hasYesterday || hasEarlier;
+  const actionUnreadCount =
+    Number(showDesignApproval) +
+    Number(showDispatchPlanningForm) +
+    Number(showUsableHandoverConfirm) +
+    Number(showFinalHandoverConfirm) +
+    Number(showPaymentReminder) +
+    Number(showSiteReadinessPaymentReminder) +
+    Number(showServicing) +
+    Number(showHandover) +
+    Number(showUsableHandover) +
+    Number(chatUnread > 0);
+  const totalUnreadCount = actionUnreadCount + unreadStageItems.length;
+  const hasStages = visibleStageItems.length > 0;
+  const hasYesterday = filter === 'all' && (isHandedOver || isPaidFull);
+  const hasEarlier = filter === 'all' && openComplaintsCount > 0;
+  const hasAny = hasToday || hasStages || hasYesterday || hasEarlier;
 
   return (
     <View className="flex-1" style={{ backgroundColor: palette.background }}>
@@ -132,6 +184,48 @@ export default function NotificationsScreen() {
             <View className="h-10 w-10" />
           </View>
 
+          <View className="mb-3 flex-row items-center justify-between gap-2">
+            <View className="flex-row gap-2">
+              {(['all', 'unread'] as const).map((tab) => {
+                const active = filter === tab;
+                return (
+                  <Pressable
+                    key={tab}
+                    onPress={() => setFilter(tab)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    className="rounded-full px-4 py-1.5"
+                    style={{
+                      backgroundColor: active
+                        ? 'rgba(226,88,39,0.16)'
+                        : palette.surfaceMuted,
+                    }}
+                  >
+                    <Text
+                      className="font-madefor-semibold text-[13px]"
+                      style={{ color: active ? colors.secondary : palette.textMuted }}
+                    >
+                      {tab === 'all'
+                        ? 'All'
+                        : `Unread${totalUnreadCount ? ` ${totalUnreadCount}` : ''}`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {unreadStageItems.length > 0 ? (
+              <Pressable
+                onPress={() => markRead(stageItems.map((u) => u.id))}
+                hitSlop={8}
+                accessibilityRole="button"
+              >
+                <Text className="font-madefor-medium text-[12px] text-secondary">
+                  Mark all read
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+
           {!hasAny ? (
             <View
               style={{
@@ -142,7 +236,9 @@ export default function NotificationsScreen() {
               className="mt-8 rounded-[20px] p-6"
             >
               <Text style={{ color: palette.textMuted }} className="text-center font-madefor text-[14px]">
-                You&apos;re all caught up! No new notifications.
+                {filter === 'unread'
+                  ? "You're all caught up! No unread notifications."
+                  : "You're all caught up! No new notifications."}
               </Text>
             </View>
           ) : null}
@@ -592,6 +688,77 @@ export default function NotificationsScreen() {
                     </View>
                   </Pressable>
                 ) : null}
+              </View>
+            </View>
+          ) : null}
+
+          {hasStages && activeId !== undefined ? (
+            <View className="mt-5">
+              <Text style={{ color: palette.textMuted }} className="mb-2 font-madefor-medium text-[12px]">
+                Stage updates
+              </Text>
+              <View
+                style={{
+                  backgroundColor: palette.surface,
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                }}
+                className="overflow-hidden rounded-[20px]"
+              >
+                {visibleStageItems.map((item, idx) => {
+                  const isUnread = !readSet.has(item.id);
+                  return (
+                    <View key={item.id}>
+                      {idx > 0 ? (
+                        <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
+                      ) : null}
+                      <Pressable
+                        onPress={() => {
+                          markRead([item.id]);
+                          router.push({
+                            pathname: '/project/updates/[leadId]',
+                            params: { leadId: String(activeId) },
+                          });
+                        }}
+                        className="flex-row items-center gap-3 p-4 active:opacity-80"
+                      >
+                        <CircleIcon
+                          d={CHECK_PATH}
+                          bg={
+                            isUnread
+                              ? 'rgba(226, 88, 39, 0.14)'
+                              : isDark
+                                ? 'rgba(255,255,255,0.08)'
+                                : palette.surfaceMuted
+                          }
+                          stroke={isUnread ? colors.secondary : palette.textMuted}
+                        />
+                        <View className="flex-1">
+                          <Text
+                            style={{ color: palette.text }}
+                            className="font-sora-semibold text-[14px]"
+                          >
+                            {item.title}
+                          </Text>
+                          <Text
+                            style={{ color: palette.textMuted }}
+                            className="mt-0.5 font-madefor text-[12px]"
+                          >
+                            {[item.stage_name, formatDay(item.at)]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </Text>
+                        </View>
+                        {isUnread ? (
+                          <View
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: colors.secondary }}
+                          />
+                        ) : null}
+                      </Pressable>
+                    </View>
+                  );
+                })}
               </View>
             </View>
           ) : null}
