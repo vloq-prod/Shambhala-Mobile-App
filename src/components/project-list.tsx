@@ -1,7 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
 import { router, useFocusEffect } from 'expo-router';
 import { type ReactElement, useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
@@ -701,13 +701,7 @@ export function ProjectUpdatesScreen({ leadId, onBack }: { leadId: number | unde
   const { palette } = useTheme();
   const updates = useProjectUpdates(leadId);
   const tracker = useProjectTracker(leadId);
-  const [filter, setFilter] = useState<StageKey | 'ALL'>('ALL');
-
-  const stagesWithUpdates = useMemo(() => {
-    const seen = new Set(updates.data?.map((u) => u.stage));
-    return (tracker.data?.stages ?? []).filter((s) => seen.has(s.key));
-  }, [updates.data, tracker.data]);
-  const shown = (updates.data ?? []).filter((u) => filter === 'ALL' || u.stage === filter);
+  const shown = updates.data ?? [];
   const project = tracker.data?.project;
 
   return (
@@ -736,21 +730,6 @@ export function ProjectUpdatesScreen({ leadId, onBack }: { leadId: number | unde
             ) : null}
           </View>
         </View>
-
-        {stagesWithUpdates.length > 1 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{ flexGrow: 0, flexShrink: 0 }}
-            className="-mx-4 mt-4"
-            contentContainerStyle={{ paddingHorizontal: 16, gap: 8, alignItems: 'center' }}
-          >
-            <FilterChip label="All" active={filter === 'ALL'} onPress={() => setFilter('ALL')} />
-            {stagesWithUpdates.map((s) => (
-              <FilterChip key={s.key} label={s.name} active={filter === s.key} onPress={() => setFilter(s.key)} />
-            ))}
-          </ScrollView>
-        ) : null}
 
         {updates.data ? (
           <View className="mt-[18px] gap-3">
