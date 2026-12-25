@@ -148,6 +148,59 @@ function Card({ children, className = '' }: PropsWithChildren<{ className?: stri
   );
 }
 
+function buildJourneyStages(data: ProjectTrackerData): TrackerStage[] {
+  return data.stages
+    .filter((s) => s.key !== 'SERVICING')
+    .flatMap((s) =>
+      s.key === 'PRODUCTION'
+        ? [
+            {
+              key: 'PRE_PRODUCTION' as TrackerStage['key'],
+              name: 'Pre-production',
+              status: data.is_pre_production
+                ? ('IN_PROGRESS' as const)
+                : s.status === 'COMPLETED' || s.status === 'IN_PROGRESS'
+                  ? ('COMPLETED' as const)
+                  : ('PENDING' as const),
+              started_at: s.started_at,
+              completed_at: data.is_pre_production ? null : s.started_at,
+              original_expected_date: null,
+              latest_expected_date: null,
+              hold: null,
+              sub_stage_count: 0,
+              revised: false,
+              items: [],
+            },
+            data.is_pre_production
+              ? {
+                  ...s,
+                  status: 'PENDING' as const,
+                  started_at: null,
+                  completed_at: null,
+                }
+              : s,
+          ]
+        : s.key === 'HANDOVER' && data.usable_handover
+          ? [
+              {
+                key: 'USABLE_HANDOVER',
+                name: 'Usable Handover',
+                status: data.usable_handover.completed ? 'COMPLETED' : 'IN_PROGRESS',
+                started_at: data.usable_handover.completed_at,
+                completed_at: data.usable_handover.completed_at,
+                original_expected_date: null,
+                latest_expected_date: null,
+                hold: null,
+                sub_stage_count: 0,
+                revised: false,
+                items: [],
+              } as unknown as TrackerStage,
+              s,
+            ]
+          : [s],
+    );
+}
+
 export function ProjectTracker({
   data,
   onOpenUpdates,
@@ -200,57 +253,7 @@ export function ProjectTracker({
 
       <SectionHeading>Project journey</SectionHeading>
       <Card className="px-[18px] pb-1.5">
-        {data.stages
-          .filter((s) => s.key !== 'SERVICING')
-          .flatMap((s) =>
-            s.key === 'PRODUCTION'
-              ? [
-                  {
-                    key: 'PRE_PRODUCTION' as TrackerStage['key'],
-                    name: 'Pre-production',
-                    status: data.is_pre_production
-                      ? ('IN_PROGRESS' as const)
-                      : s.status === 'COMPLETED' || s.status === 'IN_PROGRESS'
-                        ? ('COMPLETED' as const)
-                        : ('PENDING' as const),
-                    started_at: s.started_at,
-                    completed_at: data.is_pre_production ? null : s.started_at,
-                    original_expected_date: null,
-                    latest_expected_date: null,
-                    hold: null,
-                    sub_stage_count: 0,
-                    revised: false,
-                    items: [],
-                  },
-                  data.is_pre_production
-                    ? {
-                        ...s,
-                        status: 'PENDING' as const,
-                        started_at: null,
-                        completed_at: null,
-                      }
-                    : s,
-                ]
-              : s.key === 'HANDOVER' && data.usable_handover
-              ? [
-                  {
-                    key: 'USABLE_HANDOVER',
-                    name: 'Usable Handover',
-                    status: data.usable_handover.completed ? 'COMPLETED' : 'IN_PROGRESS',
-                    started_at: data.usable_handover.completed_at,
-                    completed_at: data.usable_handover.completed_at,
-                    original_expected_date: null,
-                    latest_expected_date: null,
-                    hold: null,
-                    sub_stage_count: 0,
-                    revised: false,
-                    items: [],
-                  } as unknown as TrackerStage,
-                  s,
-                ]
-              : [s],
-          )
-          .map((stage, index, arr) => {
+        {buildJourneyStages(data).map((stage, index, arr) => {
             const isCurrent = data.is_pre_production
               ? (stage.key as string) === 'PRE_PRODUCTION'
               : stage.key === current?.key;
@@ -2144,19 +2147,23 @@ function Overview({ data }: { data: ProjectTrackerData }) {
 
 /** One segment per stage; no percentage, per the brief. */
 function MilestoneBar({ data }: { data: ProjectTrackerData }) {
-  const { project, stages, current } = data;
+  const { project, current } = data;
+  const journeyStages = buildJourneyStages(data);
+  const completedCount = journeyStages.filter((s) => s.status === 'COMPLETED').length;
+  const totalCount = journeyStages.length;
+  const currentKey = data.is_pre_production ? 'PRE_PRODUCTION' : current?.key;
   return (
     <View
       className="mt-5"
       accessible
-      accessibilityLabel={`${project.milestones_completed} of ${project.milestones_total} milestones completed`}
+      accessibilityLabel={`${completedCount} of ${totalCount} milestones completed`}
     >
       <View className="flex-row gap-1">
-        {stages.map((stage) => {
+        {journeyStages.map((stage) => {
           const color =
             stage.status === 'COMPLETED'
               ? '#4ADE80'
-              : stage.key === current?.key
+              : (stage.key as string) === currentKey
                 ? stage.status === 'ON_HOLD'
                   ? '#FBBF24'
                   : stage.status === 'DELAYED'
@@ -2174,7 +2181,7 @@ function MilestoneBar({ data }: { data: ProjectTrackerData }) {
       </View>
       {project.completed ? null : (
         <Text className="mt-2 font-madefor text-[12px] text-white/70">
-          {`${project.milestones_completed} of ${project.milestones_total} milestones completed`}
+          {`${completedCount} of ${totalCount} milestones completed`}
         </Text>
       )}
     </View>
