@@ -2,7 +2,7 @@ import { format, parseISO } from 'date-fns';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
-import { type PropsWithChildren, type ReactNode, useState } from 'react';
+import { type PropsWithChildren, type ReactNode, useEffect, useState } from 'react';
 import { Alert, Linking, Modal, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -42,6 +42,7 @@ import {
   type TrackerUpdate,
   useConfirmFinalHandover,
   useConfirmUsableHandover,
+  useSaveSiteReadiness,
   useSubmitDispatchPlanning,
   useSubmitHandoverFeedback,
   useSubmitServicingFeedback,
@@ -3806,16 +3807,60 @@ function InstanceSelectionCard({
 export function SiteReadinessDetailsBody({
   readiness,
   project,
+  leadId,
 }: {
   readiness: SiteReadinessSummary;
   project: ProjectTrackerData['project'];
+  leadId?: number;
 }) {
   const { palette, isDark } = useTheme();
+  const [draftItems, setDraftItems] = useState(readiness.items);
+  const saveMutation = useSaveSiteReadiness(leadId ?? project.id);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraftItems(readiness.items);
+  }, [readiness.items]);
+
   const total = readiness.items.length;
   const readyCount = readiness.items.filter((i) => i.value === true).length;
   const notReadyCount = readiness.items.filter((i) => i.value === false).length;
   const pendingCount = total - readyCount - notReadyCount;
   const readyPct = total > 0 ? Math.round((readyCount / total) * 100) : 0;
+
+  const setItemValue = (key: string, value: boolean) => {
+    setSaveMessage(null);
+    setDraftItems((prev) =>
+      prev.map((item) => (item.key === key ? { ...item, value } : item)),
+    );
+  };
+
+  const setItemRemark = (key: string, remark: string) => {
+    setSaveMessage(null);
+    setDraftItems((prev) =>
+      prev.map((item) => (item.key === key ? { ...item, remark } : item)),
+    );
+  };
+
+  const handleSave = () => {
+    setSaveMessage(null);
+    saveMutation.mutate(
+      draftItems.map((i) => ({
+        key: i.key,
+        value: i.value,
+        remark: i.remark,
+      })),
+      {
+        onSuccess: () => setSaveMessage('Changes saved'),
+        onError: (err: any) =>
+          setSaveMessage(
+            err?.response?.data?.message ||
+              err?.message ||
+              'Failed to save changes. Please try again.',
+          ),
+      },
+    );
+  };
 
   return (
     <View className="gap-5">
@@ -3897,7 +3942,7 @@ export function SiteReadinessDetailsBody({
               </Text>
             </View>
           ) : (
-            readiness.items.map((item, idx) => {
+            draftItems.map((item, idx) => {
               const isYes = item.value === true;
               const isNo = item.value === false;
               const badgeBg = isYes
@@ -3910,7 +3955,6 @@ export function SiteReadinessDetailsBody({
                 : isNo
                   ? isDark ? '#F87171' : '#B91C1C'
                   : palette.textMuted;
-              const badgeLabel = isYes ? 'Yes' : isNo ? 'No' : 'Pending';
               return (
                 <View
                   key={item.key}
@@ -3938,24 +3982,88 @@ export function SiteReadinessDetailsBody({
                     <Text style={{ color: palette.text }} className="flex-1 font-madefor-medium text-[14px] leading-5">
                       {item.label}
                     </Text>
-                    <View className="rounded-full px-3 py-1" style={{ backgroundColor: badgeBg }}>
-                      <Text className="font-madefor-semibold text-[12px]" style={{ color: badgeText }}>
-                        {badgeLabel}
-                      </Text>
+                    <View className="flex-row items-center gap-1.5">
+                      <Pressable
+                        onPress={() => setItemValue(item.key, true)}
+                        className="rounded-full px-3 py-1"
+                        style={{
+                          backgroundColor: isYes
+                            ? isDark ? '#3B6E4C' : '#16A34A'
+                            : palette.surfaceMuted,
+                        }}
+                      >
+                        <Text
+                          className="font-madefor-semibold text-[12px]"
+                          style={{ color: isYes ? '#FFFFFF' : palette.textMuted }}
+                        >
+                          Yes
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => setItemValue(item.key, false)}
+                        className="rounded-full px-3 py-1"
+                        style={{
+                          backgroundColor: isNo
+                            ? isDark ? '#B91C1C' : '#DC2626'
+                            : palette.surfaceMuted,
+                        }}
+                      >
+                        <Text
+                          className="font-madefor-semibold text-[12px]"
+                          style={{ color: isNo ? '#FFFFFF' : palette.textMuted }}
+                        >
+                          No
+                        </Text>
+                      </Pressable>
                     </View>
                   </View>
-                  {item.remark ? (
-                    <View style={{ backgroundColor: palette.surfaceMuted }} className="mt-2.5 ml-11 rounded-xl px-3 py-2">
-                      <Text className="font-madefor text-[12px] leading-4" style={{ color: palette.textMuted }}>
-                        {item.remark}
-                      </Text>
-                    </View>
-                  ) : null}
+                  <View className="mt-2.5 ml-11">
+                    <TextInput
+                      value={item.remark ?? ''}
+                      onChangeText={(text) => setItemRemark(item.key, text)}
+                      placeholder="Add optional remark..."
+                      placeholderTextColor={palette.textMuted}
+                      multiline
+                      style={{
+                        backgroundColor: palette.surfaceMuted,
+                        color: palette.text,
+                        borderRadius: 12,
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        fontSize: 12,
+                      }}
+                    />
+                  </View>
                 </View>
               );
             })
           )}
         </Card>
+        {total > 0 ? (
+          <View className="mt-4 gap-2">
+            <Pressable
+              onPress={handleSave}
+              disabled={saveMutation.isPending}
+              className="items-center justify-center rounded-2xl py-3.5"
+              style={{
+                backgroundColor: colors.secondary,
+                opacity: saveMutation.isPending ? 0.65 : 1,
+              }}
+            >
+              <Text className="font-sora-semibold text-[15px] text-white">
+                {saveMutation.isPending ? 'Saving...' : 'Save Changes'}
+              </Text>
+            </Pressable>
+            {saveMessage ? (
+              <Text
+                className="text-center font-madefor text-[12px]"
+                style={{ color: saveMutation.isError ? '#DC2626' : palette.textMuted }}
+              >
+                {saveMessage}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
       </View>
 
       {readiness.documents?.length ? (
