@@ -7,6 +7,7 @@ import {
   ScreenTitle,
   SectionLabel,
 } from '@/components/project-list';
+import { StaffModulesScreen } from '@/components/staff-modules';
 import { TabPlaceholder } from '@/components/tab-placeholder';
 import { useClientProjects } from '@/lib/projects-api';
 import { useAppSelector } from '@/store';
@@ -16,13 +17,18 @@ export default function ProjectScreen() {
   const accountType = useAppSelector((state) => state.auth.accountType);
   const isClient = accountType === 'client';
   const isArchitect = accountType === 'architect';
+  const user = useAppSelector((state) => state.auth.user);
   const projects = useClientProjects();
+
+  // Team members get the web CRM's module menu.
+  if (accountType === 'system_user' && user && !IS_DEMO) return <StaffModulesScreen user={user} />;
 
   // Project details are for clients and architects; team members get their screens later.
   if (!isClient && !isArchitect && !IS_DEMO) return <TabPlaceholder title="Project" />;
 
   // A single booking opens straight to its tracker for clients.
-  if (isClient && projects.data?.length === 1) return <ProjectTrackerScreen leadId={projects.data[0].id} />;
+  if (isClient && projects.data?.length === 1)
+    return <ProjectTrackerScreen leadId={projects.data[0].id} />;
 
   return (
     <ProjectListScreen

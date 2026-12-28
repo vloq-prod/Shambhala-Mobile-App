@@ -24,6 +24,7 @@ import {
   TimelineCard,
 } from '@/components/dashboard';
 import { ComplaintsHomeCard } from '@/components/complaints';
+import { isDashboardUser, StaffDashboard, StaffHomePlaceholder } from '@/components/staff-dashboard';
 import { DashboardSheets, type SheetKey } from '@/components/dashboard-sheets';
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
 import { PendingProjectActions } from '@/components/project-tracker';
@@ -60,6 +61,19 @@ function greeting() {
 }
 
 export default function HomeScreen() {
+  const auth = useAppSelector((state) => state.auth);
+  // CRM staff get their own dashboard (web CRM look, vendor DB theme).
+  if (!IS_DEMO && auth.accountType === 'system_user' && auth.user) {
+    return isDashboardUser(auth.user) ? (
+      <StaffDashboard user={auth.user} />
+    ) : (
+      <StaffHomePlaceholder user={auth.user} />
+    );
+  }
+  return <ClientHomeScreen />;
+}
+
+function ClientHomeScreen() {
   const router = useRouter();
   const rootNavState = useRootNavigationState();
   const auth = useAppSelector((state) => state.auth);

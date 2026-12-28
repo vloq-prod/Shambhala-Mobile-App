@@ -16,6 +16,9 @@ import {
   useProjectTracker,
 } from '@/lib/projects-api';
 import { useTheme } from '@/providers/theme-provider';
+import { StaffNotificationsScreen } from '@/components/staff-notifications';
+import { useAppSelector } from '@/store';
+import { IS_DEMO } from '@/lib/demo';
 
 const STAR_PATH =
   'M12 2.8l2.8 5.7 6.3.9-4.55 4.4 1.08 6.25L12 17.1l-5.63 2.95 1.08-6.25L2.9 9.4l6.3-.9z';
@@ -26,15 +29,7 @@ const CARD_PATH = 'M2 7h20v12H2zM2 11h20';
 const WRENCH_PATH =
   'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z';
 
-function CircleIcon({
-  d,
-  bg,
-  stroke,
-}: {
-  d: string;
-  bg: string;
-  stroke: string;
-}) {
+function CircleIcon({ d, bg, stroke }: { d: string; bg: string; stroke: string }) {
   return (
     <View
       className="h-11 w-11 items-center justify-center rounded-full"
@@ -54,6 +49,15 @@ function CircleIcon({
 }
 
 export default function NotificationsScreen() {
+  const auth = useAppSelector((state) => state.auth);
+  // CRM staff get the CRM notifications feed (web Notifications page).
+  if (!IS_DEMO && auth.accountType === 'system_user' && auth.user) {
+    return <StaffNotificationsScreen user={auth.user} />;
+  }
+  return <ClientNotificationsScreen />;
+}
+
+function ClientNotificationsScreen() {
   const { palette, isDark } = useTheme();
   const padding = useTabScreenPadding();
   const projects = useClientProjects();
@@ -86,9 +90,7 @@ export default function NotificationsScreen() {
     tracker.data?.project.completed || tracker.data?.current?.key === 'SERVICING',
   );
   const isPaidFull = Boolean(
-    dashboard.data &&
-      dashboard.data.payments.paid > 0 &&
-      dashboard.data.payments.remaining <= 0,
+    dashboard.data && dashboard.data.payments.paid > 0 && dashboard.data.payments.remaining <= 0,
   );
 
   const hasToday =
@@ -126,7 +128,9 @@ export default function NotificationsScreen() {
             >
               <Icon d={icons.chevronLeft} color={palette.primary} size={20} />
             </Pressable>
-            <Text style={{ color: palette.text }} className="font-sora-semibold text-[18px]">Notifications</Text>
+            <Text style={{ color: palette.text }} className="font-sora-semibold text-[18px]">
+              Notifications
+            </Text>
             <View className="h-10 w-10" />
           </View>
 
@@ -139,7 +143,10 @@ export default function NotificationsScreen() {
               }}
               className="mt-8 rounded-[20px] p-6"
             >
-              <Text style={{ color: palette.textMuted }} className="text-center font-madefor text-[14px]">
+              <Text
+                style={{ color: palette.textMuted }}
+                className="text-center font-madefor text-[14px]"
+              >
                 You&apos;re all caught up! No new notifications.
               </Text>
             </View>
@@ -147,7 +154,12 @@ export default function NotificationsScreen() {
 
           {hasToday ? (
             <View className="mt-2">
-              <Text style={{ color: palette.textMuted }} className="mb-2 font-madefor-medium text-[12px]">Today</Text>
+              <Text
+                style={{ color: palette.textMuted }}
+                className="mb-2 font-madefor-medium text-[12px]"
+              >
+                Today
+              </Text>
               <View
                 style={{
                   backgroundColor: palette.surface,
@@ -173,11 +185,18 @@ export default function NotificationsScreen() {
                             })
                           }
                         >
-                          <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                          <Text
+                            style={{ color: palette.text }}
+                            className="font-sora-semibold text-[15px]"
+                          >
                             Confirm Usable Handover
                           </Text>
-                          <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
-                            Usable handover is complete. Please confirm to proceed to Final Handover.
+                          <Text
+                            style={{ color: palette.textMuted }}
+                            className="mt-0.5 font-madefor text-[13px]"
+                          >
+                            Usable handover is complete. Please confirm to proceed to Final
+                            Handover.
                           </Text>
                         </Pressable>
                         <View className="mt-3 flex-row gap-2.5">
@@ -224,11 +243,18 @@ export default function NotificationsScreen() {
                             })
                           }
                         >
-                          <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                          <Text
+                            style={{ color: palette.text }}
+                            className="font-sora-semibold text-[15px]"
+                          >
                             Confirm Final Handover
                           </Text>
-                          <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
-                            Final handover is complete. Please confirm to share your handover feedback.
+                          <Text
+                            style={{ color: palette.textMuted }}
+                            className="mt-0.5 font-madefor text-[13px]"
+                          >
+                            Final handover is complete. Please confirm to share your handover
+                            feedback.
                           </Text>
                         </Pressable>
                         <View className="mt-3 flex-row gap-2.5">
@@ -273,10 +299,16 @@ export default function NotificationsScreen() {
                       stroke={colors.secondary}
                     />
                     <View className="flex-1">
-                      <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                      <Text
+                        style={{ color: palette.text }}
+                        className="font-sora-semibold text-[15px]"
+                      >
                         Payment Reminder · 30% Site Readiness
                       </Text>
-                      <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                      <Text
+                        style={{ color: palette.textMuted }}
+                        className="mt-0.5 font-madefor text-[13px]"
+                      >
                         Your project is ready for Site Readiness. Tap to open.
                       </Text>
                     </View>
@@ -284,7 +316,11 @@ export default function NotificationsScreen() {
                 ) : null}
 
                 {showSiteReadinessPaymentReminder &&
-                (showPaymentReminder || showUsableHandover || showHandover || showServicing || chatUnread > 0) ? (
+                (showPaymentReminder ||
+                  showUsableHandover ||
+                  showHandover ||
+                  showServicing ||
+                  chatUnread > 0) ? (
                   <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
                 ) : null}
 
@@ -296,10 +332,16 @@ export default function NotificationsScreen() {
                       stroke={colors.secondary}
                     />
                     <View className="flex-1">
-                      <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                      <Text
+                        style={{ color: palette.text }}
+                        className="font-sora-semibold text-[15px]"
+                      >
                         Payment Reminder · 60% Payment
                       </Text>
-                      <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                      <Text
+                        style={{ color: palette.textMuted }}
+                        className="mt-0.5 font-madefor text-[13px]"
+                      >
                         SO value has been sent. Please complete your 60% payment.
                       </Text>
                     </View>
@@ -320,10 +362,16 @@ export default function NotificationsScreen() {
                         stroke={colors.secondary}
                       />
                       <View className="flex-1">
-                        <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                        <Text
+                          style={{ color: palette.text }}
+                          className="font-sora-semibold text-[15px]"
+                        >
                           Share your usable handover feedback
                         </Text>
-                        <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                        <Text
+                          style={{ color: palette.textMuted }}
+                          className="mt-0.5 font-madefor text-[13px]"
+                        >
                           Tap to rate your usable handover experience.
                         </Text>
                         <View className="mt-3 flex-row gap-2.5">
@@ -367,10 +415,16 @@ export default function NotificationsScreen() {
                         stroke={colors.secondary}
                       />
                       <View className="flex-1">
-                        <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                        <Text
+                          style={{ color: palette.text }}
+                          className="font-sora-semibold text-[15px]"
+                        >
                           Share your final handover feedback
                         </Text>
-                        <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                        <Text
+                          style={{ color: palette.textMuted }}
+                          className="mt-0.5 font-madefor text-[13px]"
+                        >
                           Tap to rate your final handover experience.
                         </Text>
                         <View className="mt-3 flex-row gap-2.5">
@@ -414,10 +468,16 @@ export default function NotificationsScreen() {
                         stroke={colors.secondary}
                       />
                       <View className="flex-1">
-                        <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                        <Text
+                          style={{ color: palette.text }}
+                          className="font-sora-semibold text-[15px]"
+                        >
                           Share your servicing feedback
                         </Text>
-                        <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                        <Text
+                          style={{ color: palette.textMuted }}
+                          className="mt-0.5 font-madefor text-[13px]"
+                        >
                           Tap to rate your servicing experience.
                         </Text>
                         <View className="mt-3 flex-row gap-2.5">
@@ -463,10 +523,16 @@ export default function NotificationsScreen() {
                       stroke={colors.secondary}
                     />
                     <View className="flex-1">
-                      <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                      <Text
+                        style={{ color: palette.text }}
+                        className="font-sora-semibold text-[15px]"
+                      >
                         New messages in Chats
                       </Text>
-                      <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                      <Text
+                        style={{ color: palette.textMuted }}
+                        className="mt-0.5 font-madefor text-[13px]"
+                      >
                         You have {chatUnread} unread message{chatUnread > 1 ? 's' : ''}.
                       </Text>
                     </View>
@@ -483,7 +549,10 @@ export default function NotificationsScreen() {
 
           {hasYesterday ? (
             <View className="mt-5">
-              <Text style={{ color: palette.textMuted }} className="mb-2 font-madefor-medium text-[12px]">
+              <Text
+                style={{ color: palette.textMuted }}
+                className="mb-2 font-madefor-medium text-[12px]"
+              >
                 Project Updates
               </Text>
               <View
@@ -505,10 +574,16 @@ export default function NotificationsScreen() {
                       stroke={isDark ? '#4ADE80' : '#15803D'}
                     />
                     <View className="flex-1">
-                      <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                      <Text
+                        style={{ color: palette.text }}
+                        className="font-sora-semibold text-[15px]"
+                      >
                         Project handed over
                       </Text>
-                      <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                      <Text
+                        style={{ color: palette.textMuted }}
+                        className="mt-0.5 font-madefor text-[13px]"
+                      >
                         All {tracker.data?.project.milestones_total ?? 12} milestones completed.
                       </Text>
                     </View>
@@ -530,10 +605,16 @@ export default function NotificationsScreen() {
                       stroke={isDark ? '#4ADE80' : '#15803D'}
                     />
                     <View className="flex-1">
-                      <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                      <Text
+                        style={{ color: palette.text }}
+                        className="font-sora-semibold text-[15px]"
+                      >
                         Payment complete
                       </Text>
-                      <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                      <Text
+                        style={{ color: palette.textMuted }}
+                        className="mt-0.5 font-madefor text-[13px]"
+                      >
                         100% of total payment received.
                       </Text>
                     </View>
@@ -545,7 +626,10 @@ export default function NotificationsScreen() {
 
           {hasEarlier ? (
             <View className="mt-5">
-              <Text style={{ color: palette.textMuted }} className="mb-2 font-madefor-medium text-[12px]">
+              <Text
+                style={{ color: palette.textMuted }}
+                className="mb-2 font-madefor-medium text-[12px]"
+              >
                 Complaints
               </Text>
               <View
@@ -566,12 +650,18 @@ export default function NotificationsScreen() {
                     stroke={colors.secondary}
                   />
                   <View className="flex-1">
-                    <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                    <Text
+                      style={{ color: palette.text }}
+                      className="font-sora-semibold text-[15px]"
+                    >
                       Complaint open
                     </Text>
-                    <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
-                      {openComplaintsCount} open complaint{openComplaintsCount > 1 ? 's' : ''}. Tap to
-                      view status.
+                    <Text
+                      style={{ color: palette.textMuted }}
+                      className="mt-0.5 font-madefor text-[13px]"
+                    >
+                      {openComplaintsCount} open complaint{openComplaintsCount > 1 ? 's' : ''}. Tap
+                      to view status.
                     </Text>
                   </View>
                 </Pressable>

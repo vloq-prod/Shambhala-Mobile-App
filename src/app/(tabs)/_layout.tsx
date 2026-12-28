@@ -12,6 +12,7 @@ import { colors } from '@/constants/theme';
 import { useChatUnreadTotal } from '@/lib/chat-api';
 import { chatUnreadTotal } from '@/lib/chat-mock';
 import { IS_DEMO } from '@/lib/demo';
+import { useStaffTheme } from '@/lib/staff-theme';
 import { useTheme } from '@/providers/theme-provider';
 import { useAppSelector } from '@/store';
 
@@ -51,8 +52,10 @@ export default function TabsLayout() {
 
 function IosTabs() {
   const chatUnread = useChatBadge();
+  const isStaff = useAppSelector((state) => state.auth.accountType === 'system_user');
+  const staff = useStaffTheme();
   return (
-    <NativeTabs tintColor={colors.secondary}>
+    <NativeTabs tintColor={isStaff && !IS_DEMO ? staff.brand : colors.secondary}>
       <NativeTabs.Trigger name="home">
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} />
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
@@ -61,7 +64,9 @@ function IosTabs() {
         <NativeTabs.Trigger.Icon
           sf={{ default: 'square.stack.3d.up', selected: 'square.stack.3d.up.fill' }}
         />
-        <NativeTabs.Trigger.Label>Project</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>
+          {isStaff && !IS_DEMO ? 'Modules' : 'Project'}
+        </NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="chats">
         <NativeTabs.Trigger.Icon
@@ -71,9 +76,9 @@ function IosTabs() {
           }}
         />
         <NativeTabs.Trigger.Label>Chats</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Badge hidden={!chatUnread}>
-          {String(chatUnread)}
-        </NativeTabs.Trigger.Badge>
+        {chatUnread > 0 ? (
+          <NativeTabs.Trigger.Badge>{String(chatUnread)}</NativeTabs.Trigger.Badge>
+        ) : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
         <NativeTabs.Trigger.Icon sf={{ default: 'person', selected: 'person.fill' }} />
@@ -86,6 +91,7 @@ function IosTabs() {
 function AndroidTabs() {
   const chatUnread = useChatBadge();
   const { palette } = useTheme();
+  const isStaff = useAppSelector((state) => state.auth.accountType === 'system_user');
   return (
     <Tabs
       tabBar={(props) => <FloatingTabBar {...props} />}
@@ -105,7 +111,7 @@ function AndroidTabs() {
       <Tabs.Screen
         name="project"
         options={{
-          title: 'Project',
+          title: isStaff && !IS_DEMO ? 'Modules' : 'Project',
           tabBarIcon: ({ color }) => <TabIcon name="project" color={color} />,
         }}
       />

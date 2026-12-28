@@ -39,9 +39,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
   const [barWidth, setBarWidth] = useState(0);
   const count = state.routes.length;
   const tabWidth =
-    barWidth > 0 && count > 0
-      ? (barWidth - BAR_PADDING * 2 - TAB_GAP * (count - 1)) / count
-      : 0;
+    barWidth > 0 && count > 0 ? (barWidth - BAR_PADDING * 2 - TAB_GAP * (count - 1)) / count : 0;
 
   const pillX = useSharedValue(0);
 
@@ -273,3 +271,4 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
 });
+

@@ -1,3 +1,4 @@
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import NetInfo from '@react-native-community/netinfo';
 import {
   focusManager,
@@ -64,8 +65,10 @@ export function AppProviders({ children }: PropsWithChildren) {
           <SafeAreaProvider>
             <ReduxProvider store={store}>
               <QueryClientProvider client={queryClient}>
-                <PushNotifications />
-                {children}
+                <BottomSheetModalProvider>
+                  <PushNotifications />
+                  {children}
+                </BottomSheetModalProvider>
               </QueryClientProvider>
             </ReduxProvider>
           </SafeAreaProvider>
