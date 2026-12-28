@@ -2248,7 +2248,7 @@ function CurrentStageCard({
       </Text>
 
       <View className="mt-[18px] flex-row flex-wrap justify-between gap-y-3.5">
-        {stage.key !== 'FINAL_MEASUREMENT' && stage.key !== 'CLIENT_APPROVAL' ? (
+        {stage.key === 'PRODUCTION' || stage.key === 'INSTALLATION' ? (
           <Detail label="Started on">
             <DetailText>{formatDay(stage.started_at) ?? '—'}</DetailText>
           </Detail>
