@@ -109,8 +109,7 @@ function ClientNotificationsScreen() {
   const showUsableHandoverConfirm = Boolean(tracker.data?.needs_usable_handover_confirmation);
   const showFinalHandoverConfirm = Boolean(tracker.data?.needs_final_handover_confirmation);
   const showPaymentReminder = Boolean(tracker.data?.is_so_value_received);
-  const showSiteReadinessPaymentReminder =
-    tracker.data?.current?.key === 'SITE_READINESS';
+  const showSiteReadinessPaymentReminder = tracker.data?.current?.key === 'SITE_READINESS';
   const showServicing = Boolean(tracker.data?.can_give_servicing_feedback) && !dismissedServicing;
   const showHandover = Boolean(tracker.data?.can_give_handover_feedback) && !dismissedHandover;
   const showUsableHandover =
@@ -200,9 +199,7 @@ function ClientNotificationsScreen() {
                     accessibilityState={{ selected: active }}
                     className="rounded-full px-4 py-1.5"
                     style={{
-                      backgroundColor: active
-                        ? 'rgba(226,88,39,0.16)'
-                        : palette.surfaceMuted,
+                      backgroundColor: active ? 'rgba(226,88,39,0.16)' : palette.surfaceMuted,
                     }}
                   >
                     <Text
@@ -239,18 +236,13 @@ function ClientNotificationsScreen() {
               }}
               className="mt-8 rounded-[20px] p-6"
             >
-<<<<<<< HEAD
               <Text
                 style={{ color: palette.textMuted }}
                 className="text-center font-madefor text-[14px]"
               >
-                You&apos;re all caught up! No new notifications.
-=======
-              <Text style={{ color: palette.textMuted }} className="text-center font-madefor text-[14px]">
                 {filter === 'unread'
                   ? "You're all caught up! No unread notifications."
                   : "You're all caught up! No new notifications."}
->>>>>>> a23bec6fbfaaad53a7ed63d0b78d4a9bbfcbb704
               </Text>
             </View>
           ) : null}
@@ -288,11 +280,18 @@ function ClientNotificationsScreen() {
                             })
                           }
                         >
-                          <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                          <Text
+                            style={{ color: palette.text }}
+                            className="font-sora-semibold text-[15px]"
+                          >
                             Review &amp; approve designs
                           </Text>
-                          <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
-                            Your presentation and design selections are ready for your review and approval.
+                          <Text
+                            style={{ color: palette.textMuted }}
+                            className="mt-0.5 font-madefor text-[13px]"
+                          >
+                            Your presentation and design selections are ready for your review and
+                            approval.
                           </Text>
                         </Pressable>
                         <View className="mt-3 flex-row gap-2.5">
@@ -345,11 +344,18 @@ function ClientNotificationsScreen() {
                             })
                           }
                         >
-                          <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                          <Text
+                            style={{ color: palette.text }}
+                            className="font-sora-semibold text-[15px]"
+                          >
                             Fill dispatch planning form
                           </Text>
-                          <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
-                            Please confirm your preferred dispatch date, lift availability, and on-site contact details.
+                          <Text
+                            style={{ color: palette.textMuted }}
+                            className="mt-0.5 font-madefor text-[13px]"
+                          >
+                            Please confirm your preferred dispatch date, lift availability, and
+                            on-site contact details.
                           </Text>
                         </Pressable>
                         <View className="mt-3 flex-row gap-2.5">
@@ -765,7 +771,10 @@ function ClientNotificationsScreen() {
 
           {hasStages && activeId !== undefined ? (
             <View className="mt-5">
-              <Text style={{ color: palette.textMuted }} className="mb-2 font-madefor-medium text-[12px]">
+              <Text
+                style={{ color: palette.textMuted }}
+                className="mb-2 font-madefor-medium text-[12px]"
+              >
                 Stage updates
               </Text>
               <View
@@ -781,7 +790,10 @@ function ClientNotificationsScreen() {
                   return (
                     <View key={item.id}>
                       {idx > 0 ? (
-                        <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
+                        <View
+                          style={{ backgroundColor: palette.border }}
+                          className="mx-4 h-[1px]"
+                        />
                       ) : null}
                       <Pressable
                         onPress={() => {
@@ -815,9 +827,7 @@ function ClientNotificationsScreen() {
                             style={{ color: palette.textMuted }}
                             className="mt-0.5 font-madefor text-[12px]"
                           >
-                            {[item.stage_name, formatDay(item.at)]
-                              .filter(Boolean)
-                              .join(' · ')}
+                            {[item.stage_name, formatDay(item.at)].filter(Boolean).join(' · ')}
                           </Text>
                         </View>
                         {isUnread ? (
