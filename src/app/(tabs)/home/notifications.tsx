@@ -511,7 +511,7 @@ export default function NotificationsScreen() {
                         Payment Reminder · 60% Payment
                       </Text>
                       <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
-                        SO value has been sent. Please complete your 60% payment.
+                        Please complete your 60% payment.
                       </Text>
                     </View>
                   </View>
