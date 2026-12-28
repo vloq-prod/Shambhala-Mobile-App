@@ -239,9 +239,6 @@ function ClientHomeScreen() {
                 hasClientAction ||
                   tracker.data?.is_so_value_received ||
                   tracker.data?.current?.key === 'SITE_READINESS' ||
-                  (tracker.data?.stages?.find((s) => s.key === 'PRODUCTION')?.status === 'COMPLETED' &&
-                    tracker.data?.stages?.find((s) => s.key === 'SITE_READINESS')?.status !==
-                      'COMPLETED') ||
                   tracker.data?.can_give_servicing_feedback ||
                   tracker.data?.can_give_handover_feedback ||
                   tracker.data?.can_give_usable_handover_feedback,
@@ -341,12 +338,18 @@ function ClientHomeScreen() {
                 </View>
               ) : null}
 
-              <SectionTitle>Payments</SectionTitle>
-              <PaymentsCard
-                payments={data.payments}
-                stages={tracker.data?.stages}
-                onViewAll={openPayments}
-              />
+              {data.payments.booking_value > 0 ||
+              data.payments.paid > 0 ||
+              data.payments.receipts.length > 0 ? (
+                <>
+                  <SectionTitle>Payments</SectionTitle>
+                  <PaymentsCard
+                    payments={data.payments}
+                    stages={tracker.data?.stages}
+                    onViewAll={openPayments}
+                  />
+                </>
+              ) : null}
 
               {data.team.length ? (
                 <>

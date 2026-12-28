@@ -18,6 +18,7 @@ import {
 import { BrandMark, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import { useTheme } from '@/providers/theme-provider';
+import { validateIndianMobile } from '@/lib/phone-validation';
 import {
   type BookingConfirmation,
   type ClientApprovalSummary,
@@ -147,6 +148,63 @@ function Card({ children, className = '' }: PropsWithChildren<{ className?: stri
   );
 }
 
+function buildJourneyStages(data: ProjectTrackerData): TrackerStage[] {
+  return data.stages
+    .filter((s) => s.key !== 'SERVICING')
+    .flatMap((s) =>
+      s.key === 'PRODUCTION'
+        ? [
+            {
+              key: 'PRE_PRODUCTION' as TrackerStage['key'],
+              name: 'Pre-production',
+              status: data.is_pre_production
+                ? ('IN_PROGRESS' as const)
+                : s.status === 'COMPLETED' || s.status === 'IN_PROGRESS'
+                  ? ('COMPLETED' as const)
+                  : ('PENDING' as const),
+              started_at: s.started_at,
+              completed_at: data.is_pre_production ? null : s.started_at,
+              original_expected_date: null,
+              latest_expected_date: null,
+              hold: null,
+              sub_stage_count: 0,
+              revised: false,
+              items: [],
+            },
+            data.is_pre_production
+              ? {
+                  ...s,
+                  status: 'PENDING' as const,
+                  started_at: null,
+                  completed_at: null,
+                }
+              : s,
+          ]
+        : s.key === 'HANDOVER'
+          ? [
+              {
+                key: 'USABLE_HANDOVER',
+                name: 'Usable Handover',
+                status: data.usable_handover
+                  ? data.usable_handover.completed
+                    ? 'COMPLETED'
+                    : 'IN_PROGRESS'
+                  : 'UPCOMING',
+                started_at: data.usable_handover?.completed_at ?? null,
+                completed_at: data.usable_handover?.completed_at ?? null,
+                original_expected_date: null,
+                latest_expected_date: null,
+                hold: null,
+                sub_stage_count: 0,
+                revised: false,
+                items: [],
+              } as unknown as TrackerStage,
+              s,
+            ]
+          : [s],
+    );
+}
+
 export function ProjectTracker({
   data,
   onOpenUpdates,
@@ -199,57 +257,7 @@ export function ProjectTracker({
 
       <SectionHeading>Project journey</SectionHeading>
       <Card className="px-[18px] pb-1.5">
-        {data.stages
-          .filter((s) => s.key !== 'SERVICING')
-          .flatMap((s) =>
-            s.key === 'PRODUCTION'
-              ? [
-                  {
-                    key: 'PRE_PRODUCTION' as TrackerStage['key'],
-                    name: 'Pre-production',
-                    status: data.is_pre_production
-                      ? ('IN_PROGRESS' as const)
-                      : s.status === 'COMPLETED' || s.status === 'IN_PROGRESS'
-                        ? ('COMPLETED' as const)
-                        : ('PENDING' as const),
-                    started_at: s.started_at,
-                    completed_at: data.is_pre_production ? null : s.started_at,
-                    original_expected_date: null,
-                    latest_expected_date: null,
-                    hold: null,
-                    sub_stage_count: 0,
-                    revised: false,
-                    items: [],
-                  },
-                  data.is_pre_production
-                    ? {
-                        ...s,
-                        status: 'PENDING' as const,
-                        started_at: null,
-                        completed_at: null,
-                      }
-                    : s,
-                ]
-              : s.key === 'HANDOVER' && data.usable_handover
-              ? [
-                  {
-                    key: 'USABLE_HANDOVER',
-                    name: 'Usable Handover',
-                    status: data.usable_handover.completed ? 'COMPLETED' : 'IN_PROGRESS',
-                    started_at: data.usable_handover.completed_at,
-                    completed_at: data.usable_handover.completed_at,
-                    original_expected_date: null,
-                    latest_expected_date: null,
-                    hold: null,
-                    sub_stage_count: 0,
-                    revised: false,
-                    items: [],
-                  } as unknown as TrackerStage,
-                  s,
-                ]
-              : [s],
-          )
-          .map((stage, index, arr) => {
+        {buildJourneyStages(data).map((stage, index, arr) => {
             const isCurrent = data.is_pre_production
               ? (stage.key as string) === 'PRE_PRODUCTION'
               : stage.key === current?.key;
@@ -285,9 +293,7 @@ export function ProjectTracker({
                             ? () => onOpenStage('READY_TO_DISPATCH')
                             : stage.key === 'INSTALLATION' && data.installation && onOpenStage
                             ? () => onOpenStage('INSTALLATION')
-                            : (stage.key as string) === 'USABLE_HANDOVER' && onOpenStage
-                              ? () => onOpenStage('USABLE_HANDOVER')
-                              : stage.key === 'HANDOVER' && data.final_handover && onOpenStage
+                            : stage.key === 'HANDOVER' && data.final_handover && onOpenStage
                                 ? () => onOpenStage('HANDOVER')
                                 : undefined;
 
@@ -2058,7 +2064,14 @@ export function ProductionDetailsView({
 function Overview({ data }: { data: ProjectTrackerData }) {
   const { isDark } = useTheme();
   const { project, current, expected_completion: expected } = data;
-  const changed = expected.latest && expected.original && expected.latest !== expected.original;
+  const isScheduledCurrent =
+    current?.key === 'SITE_READINESS' || current?.key === 'FINAL_MEASUREMENT';
+  const headerDate = isScheduledCurrent
+    ? (current?.latest_expected_date ?? current?.original_expected_date ?? expected.latest)
+    : expected.latest;
+  const changed =
+    !isScheduledCurrent &&
+    Boolean(expected.latest && expected.original && expected.latest !== expected.original);
 
   return (
     <View
@@ -2114,9 +2127,11 @@ function Overview({ data }: { data: ProjectTrackerData }) {
             </Text>
           </View>
           <View className="flex-1">
-            <Text className="font-madefor text-[12px] text-white/70">Expected completion</Text>
+            <Text className="font-madefor text-[12px] text-white/70">
+              {isScheduledCurrent ? 'Scheduled on' : 'Expected completion'}
+            </Text>
             <Text className="mt-1 font-sora-semibold text-[17px] text-white">
-              {formatDay(expected.latest) ?? 'To be confirmed'}
+              {formatDay(headerDate) ?? 'To be confirmed'}
             </Text>
             {changed ? (
               <Text className="mt-0.5 font-madefor text-[12px] text-white/70">
@@ -2134,19 +2149,23 @@ function Overview({ data }: { data: ProjectTrackerData }) {
 
 /** One segment per stage; no percentage, per the brief. */
 function MilestoneBar({ data }: { data: ProjectTrackerData }) {
-  const { project, stages, current } = data;
+  const { project, current } = data;
+  const journeyStages = buildJourneyStages(data);
+  const completedCount = journeyStages.filter((s) => s.status === 'COMPLETED').length;
+  const totalCount = journeyStages.length;
+  const currentKey = data.is_pre_production ? 'PRE_PRODUCTION' : current?.key;
   return (
     <View
       className="mt-5"
       accessible
-      accessibilityLabel={`${project.milestones_completed} of ${project.milestones_total} milestones completed`}
+      accessibilityLabel={`${completedCount} of ${totalCount} milestones completed`}
     >
       <View className="flex-row gap-1">
-        {stages.map((stage) => {
+        {journeyStages.map((stage) => {
           const color =
             stage.status === 'COMPLETED'
               ? '#4ADE80'
-              : stage.key === current?.key
+              : (stage.key as string) === currentKey
                 ? stage.status === 'ON_HOLD'
                   ? '#FBBF24'
                   : stage.status === 'DELAYED'
@@ -2164,7 +2183,7 @@ function MilestoneBar({ data }: { data: ProjectTrackerData }) {
       </View>
       {project.completed ? null : (
         <Text className="mt-2 font-madefor text-[12px] text-white/70">
-          {`${project.milestones_completed} of ${project.milestones_total} milestones completed`}
+          {`${completedCount} of ${totalCount} milestones completed`}
         </Text>
       )}
     </View>
@@ -2231,9 +2250,11 @@ function CurrentStageCard({
       </Text>
 
       <View className="mt-[18px] flex-row flex-wrap justify-between gap-y-3.5">
-        <Detail label="Started on">
-          <DetailText>{formatDay(stage.started_at) ?? '—'}</DetailText>
-        </Detail>
+        {stage.key === 'PRODUCTION' || stage.key === 'INSTALLATION' ? (
+          <Detail label="Started on">
+            <DetailText>{formatDay(stage.started_at) ?? '—'}</DetailText>
+          </Detail>
+        ) : null}
         <Detail label="Responsible team">
           <DetailText>{stage.department}</DetailText>
         </Detail>
@@ -2278,9 +2299,13 @@ function CurrentStageCard({
 /** Original and latest approved dates; the original is struck through once revised. */
 function StageDates({ stage }: { stage: TrackerStage }) {
   const displayDate = stage.latest_expected_date ?? stage.original_expected_date;
+  const dateLabel =
+    stage.key === 'SITE_READINESS' || stage.key === 'FINAL_MEASUREMENT'
+      ? 'Scheduled on'
+      : 'Expected completion';
   if (!displayDate) {
     return (
-      <Detail label="Expected completion">
+      <Detail label={dateLabel}>
         <DetailText>
           {stage.key === 'DISPATCH' ? 'Dispatch to be scheduled' : 'Date to be confirmed'}
         </DetailText>
@@ -2289,7 +2314,7 @@ function StageDates({ stage }: { stage: TrackerStage }) {
   }
   if (!stage.revised) {
     return (
-      <Detail label="Expected completion">
+      <Detail label={dateLabel}>
         <DetailText>{formatDay(displayDate)!}</DetailText>
       </Detail>
     );
@@ -2501,18 +2526,24 @@ function Milestone({
   const { palette, isDark } = useTheme();
   const done = stage.status === 'COMPLETED';
   const meta = isDark ? darkStatusMeta[stage.status] : statusMeta[stage.status];
+  const isScheduledStage =
+    stage.key === 'FINAL_MEASUREMENT' || stage.key === 'SITE_READINESS';
   const caption = done
     ? `Completed${stage.completed_at ? ` · ${formatDay(stage.completed_at)}` : ''}`
     : current
-      ? `${meta.label}${
-          stage.latest_expected_date
-            ? ` · expected ${formatDay(stage.latest_expected_date)}`
-            : stage.key === 'DISPATCH'
-              ? ' · dispatch to be scheduled'
-              : ''
-        }`
+      ? isScheduledStage && stage.status === 'IN_PROGRESS'
+        ? stage.latest_expected_date
+          ? `Scheduled on ${formatDay(stage.latest_expected_date)}`
+          : meta.label
+        : `${meta.label}${
+            stage.latest_expected_date
+              ? ` · expected ${formatDay(stage.latest_expected_date)}`
+              : stage.key === 'DISPATCH'
+                ? ' · dispatch to be scheduled'
+                : ''
+          }`
       : stage.latest_expected_date
-        ? `Expected ${formatDay(stage.latest_expected_date)}`
+        ? `${isScheduledStage ? 'Scheduled on' : 'Expected'} ${formatDay(stage.latest_expected_date)}`
         : stage.key === 'DISPATCH'
           ? 'Dispatch to be scheduled'
           : 'Date to be confirmed';
@@ -3614,10 +3645,8 @@ export function ClientDocsDetailsBody({
   project: ProjectTrackerData['project'];
 }) {
   const { palette } = useTheme();
-  const reachedDay = docs.stage_reached_at ? formatDay(docs.stage_reached_at) : null;
   const multiple = docs.instances.length > 1;
   const headline = reviewHeadline(docs.review, docs.approved);
-  const approvedDay = docs.review?.approval ? formatDay(docs.review.approval.created_at) : null;
 
   return (
     <View className="gap-1">
@@ -3635,23 +3664,6 @@ export function ClientDocsDetailsBody({
         <Text className="mt-1.5 text-center font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
           {headline.text}
         </Text>
-
-        <View className="mt-4 items-center">
-          <View className="flex-row items-center gap-2">
-            <Icon d={icons.armchair} color={colors.secondary} size={16} />
-            <Text style={{ color: palette.text }} numberOfLines={1} className="font-sora-semibold text-[16px]">
-              {project.name}
-            </Text>
-          </View>
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
-            {[
-              project.lead_code,
-              approvedDay ? `Approved ${approvedDay}` : reachedDay ? `Started ${reachedDay}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        </View>
       </View>
 
       {docs.review ? <ChangeRequestCard review={docs.review} /> : null}
@@ -4099,6 +4111,21 @@ export function DispatchPlanningDetailsBody({
     planning.alt_onsite_contact_person_name || planning.alt_onsite_contact_person_number,
   );
 
+  const getLivePhoneError = (raw: string, label: string) => {
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return null;
+    if (!/^[6-9]/.test(digits)) {
+      return `Please enter a valid ${label} starting with 6, 7, 8, or 9.`;
+    }
+    if (digits.length === 10) {
+      const res = validateIndianMobile(digits, label);
+      return res.valid ? null : res.message;
+    }
+    return null;
+  };
+  const primaryPhoneLiveError = getLivePhoneError(contactNumber, 'primary contact number');
+  const altPhoneLiveError = getLivePhoneError(altContactNumber, 'alternate contact number');
+
   const handleSubmit = () => {
     setFormError(null);
     setSavedNotice(false);
@@ -4112,15 +4139,21 @@ export function DispatchPlanningDetailsBody({
       setFormError('Primary contact person name is required.');
       return;
     }
-    const cleanPhone = contactNumber.replace(/\D/g, '');
-    if (cleanPhone.length !== 10) {
-      setFormError('Please enter a valid 10-digit primary contact number.');
+    const primaryPhoneCheck = validateIndianMobile(contactNumber, 'primary contact number');
+    if (!primaryPhoneCheck.valid) {
+      setFormError(primaryPhoneCheck.message);
       return;
     }
-    const cleanAltPhone = altContactNumber.replace(/\D/g, '');
-    if (cleanAltPhone && cleanAltPhone.length !== 10) {
-      setFormError('Alternate contact number must be 10 digits.');
-      return;
+    const cleanPhone = primaryPhoneCheck.clean;
+    const rawAltPhone = altContactNumber.replace(/\D/g, '');
+    let cleanAltPhone = '';
+    if (rawAltPhone) {
+      const altPhoneCheck = validateIndianMobile(rawAltPhone, 'alternate contact number');
+      if (!altPhoneCheck.valid) {
+        setFormError(altPhoneCheck.message);
+        return;
+      }
+      cleanAltPhone = altPhoneCheck.clean;
     }
     const cleanLiftSize = materialLiftSize.trim();
     if (materialLift === true && !cleanLiftSize) {
@@ -4398,7 +4431,10 @@ export function DispatchPlanningDetailsBody({
             </Text>
             <TextInput
               value={contactNumber}
-              onChangeText={(t) => setContactNumber(t.replace(/\D/g, '').slice(0, 10))}
+              onChangeText={(t) => {
+                setContactNumber(t.replace(/\D/g, '').slice(0, 10));
+                if (formError) setFormError(null);
+              }}
               placeholder="10-digit mobile number"
               placeholderTextColor={palette.textMuted}
               keyboardType="phone-pad"
@@ -4406,11 +4442,16 @@ export function DispatchPlanningDetailsBody({
               style={{
                 color: palette.text,
                 backgroundColor: palette.surfaceMuted,
-                borderColor: palette.border,
+                borderColor: primaryPhoneLiveError ? '#DC2626' : palette.border,
                 borderWidth: 1,
               }}
               className="rounded-[14px] px-3.5 py-3 font-madefor text-[14px]"
             />
+            {primaryPhoneLiveError ? (
+              <Text className="mt-1 font-madefor text-[12px] text-[#DC2626]">
+                {primaryPhoneLiveError}
+              </Text>
+            ) : null}
           </View>
 
           <View>
@@ -4444,7 +4485,10 @@ export function DispatchPlanningDetailsBody({
             </Text>
             <TextInput
               value={altContactNumber}
-              onChangeText={(t) => setAltContactNumber(t.replace(/\D/g, '').slice(0, 10))}
+              onChangeText={(t) => {
+                setAltContactNumber(t.replace(/\D/g, '').slice(0, 10));
+                if (formError) setFormError(null);
+              }}
               placeholder="10-digit mobile number"
               placeholderTextColor={palette.textMuted}
               keyboardType="phone-pad"
@@ -4452,11 +4496,16 @@ export function DispatchPlanningDetailsBody({
               style={{
                 color: palette.text,
                 backgroundColor: palette.surfaceMuted,
-                borderColor: palette.border,
+                borderColor: altPhoneLiveError ? '#DC2626' : palette.border,
                 borderWidth: 1,
               }}
               className="rounded-[14px] px-3.5 py-3 font-madefor text-[14px]"
             />
+            {altPhoneLiveError ? (
+              <Text className="mt-1 font-madefor text-[12px] text-[#DC2626]">
+                {altPhoneLiveError}
+              </Text>
+            ) : null}
           </View>
 
           <View>
@@ -4751,8 +4800,8 @@ export function DispatchPlanningDetailsBody({
                             {initials}
                           </Text>
                         </View>
-                        <View className="flex-1">
-                          <View className="flex-row items-center gap-2">
+                        <View className="flex-1 min-w-0">
+                          <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
                             <Text
                               style={{ color: palette.text }}
                               className="font-sora-semibold text-[15px]"
@@ -4761,7 +4810,7 @@ export function DispatchPlanningDetailsBody({
                               {contact.name}
                             </Text>
                             <View
-                              className="rounded-full px-2 py-0.5"
+                              className="rounded-full px-2 py-0.5 shrink-0"
                               style={{ backgroundColor: palette.surfaceMuted }}
                             >
                               <Text

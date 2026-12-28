@@ -490,13 +490,17 @@ function TimelineRow({
         <Text className="mt-1.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           {now
             ? [
-                started ? `Started ${formatDay(started)}` : null,
-                `Expected ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`,
+                started && (stage.key === 'PRODUCTION' || stage.key === 'INSTALLATION')
+                  ? `Started ${formatDay(started)}`
+                  : null,
+                stage.key === 'SITE_READINESS' || stage.key === 'FINAL_MEASUREMENT'
+                  ? `Scheduled on ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`
+                  : `Expected ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`,
               ]
                 .filter(Boolean)
                 .join('  ·  ')
             : stage.expected_date
-              ? `Expected ${formatDay(stage.expected_date)}`
+              ? `${stage.key === 'SITE_READINESS' || stage.key === 'FINAL_MEASUREMENT' ? 'Scheduled on' : 'Expected'} ${formatDay(stage.expected_date)}`
               : 'Date to be confirmed'}
         </Text>
       </View>
@@ -537,10 +541,15 @@ export function PaymentsCard({
   onViewAll: () => void;
 }) {
   const { palette } = useTheme();
-  const milestone = computeMilestonePayments(stages);
+  const hasBookingPayment = Boolean(
+    payments.booking_approved || payments.paid > 0 || payments.receipts.length > 0,
+  );
+  const milestone = computeMilestonePayments(stages, undefined, hasBookingPayment);
   const latestMilestone = milestone?.receipts[0];
   const latestFallback = payments.receipts[0];
-  const hasValue = milestone !== null || payments.booking_value > 0;
+  const hasValue =
+    payments.booking_value > 0 ||
+    (milestone !== null && milestone.paidPct > 0);
   const paidPct = milestone
     ? milestone.paidPct
     : payments.booking_value > 0

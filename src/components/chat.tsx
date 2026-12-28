@@ -95,6 +95,8 @@ export const chatIcons = {
 export const roleColor: Record<ChatRole, string> = {
   'Sales Executive': '#B4430F',
   'Site Supervisor': '#0F766E',
+  Architect: '#0369A1',
+  Client: '#1D4ED8',
   Team: '#6D28D9',
 };
 

@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Svg, { Path } from 'react-native-svg';
 
 import { body, Card, muted, PhotoBackdrop } from '@/components/dashboard';
@@ -1766,7 +1767,8 @@ export function Sheet({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <View className="flex-1 justify-end">
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <View className="flex-1 justify-end">
         <Pressable
           className="absolute inset-0"
           style={{ backgroundColor: 'rgba(36,27,23,0.45)' }}
@@ -1814,6 +1816,7 @@ export function Sheet({
           </ScrollView>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

@@ -6,7 +6,7 @@ import { dashboardImages } from '@/constants/dashboard-images';
 // client, the sales executive and the site supervisor, plus automatic CRM
 // updates. Replaced by the real API once the design is approved.
 
-export type ChatRole = 'Sales Executive' | 'Site Supervisor' | 'Team';
+export type ChatRole = 'Sales Executive' | 'Site Supervisor' | 'Architect' | 'Client' | 'Team';
 
 export interface ChatMember {
   id: number;
