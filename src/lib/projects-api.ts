@@ -329,6 +329,7 @@ export interface ProjectTrackerData {
   };
   expected_completion: { original: string | null; latest: string | null };
   current: CurrentStage | null;
+  is_pre_production?: boolean;
   stages: TrackerStage[];
   booking: BookingConfirmation | null;
   final_measurement?: FinalMeasurementSummary | null;
@@ -336,7 +337,7 @@ export interface ProjectTrackerData {
     product_type: string;
     sections: {
       title: string;
-      fields: { label: string; value: string; docs?: TrackerDocument[] }[];
+      fields: { label: string; value: string; group_path?: string[]; docs?: TrackerDocument[] }[];
     }[];
   }[];
   client_approval?: ClientApprovalSummary | null;
@@ -348,6 +349,11 @@ export interface ProjectTrackerData {
   production?: ProductionSummary | null;
   installation?: InstallationSummary | null;
   latest_update: TrackerUpdate | null;
+  pending_servicing_feedback?: {
+    service_schedule_id: number;
+    service_no: number;
+    service_type: 'free' | 'amc';
+  } | null;
   servicing_feedback?: ServicingFeedback | null;
   can_give_servicing_feedback?: boolean;
   handover_feedback?: HandoverFeedback | null;
@@ -383,6 +389,8 @@ export interface ServiceVisitItem {
   completion_remark: string | null;
   document?: TrackerDocument | null;
   documents?: TrackerDocument[];
+  feedback?: ServicingFeedback | null;
+  can_give_feedback?: boolean;
 }
 
 export interface ServicingSummary {
@@ -440,6 +448,25 @@ export function useProjectTracker(leadId: number | undefined) {
   });
 }
 
+export function useSaveSiteReadiness(leadId: number | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (
+      items: Array<{ key: string; value: boolean | null; remark?: string | null }>,
+    ) => {
+      const { data } = await apiClient.put<SiteReadinessSummary>(
+        `${PROJECTS_PATH}/${leadId}/site-readiness`,
+        { items },
+      );
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['client-project-tracker', leadId] });
+      qc.invalidateQueries({ queryKey: ['client-projects'] });
+    },
+  });
+}
+
 export function useProjectUpdates(leadId: number | undefined) {
   return useQuery({
     queryKey: ['client-project-updates', leadId],
@@ -458,20 +485,35 @@ export function useProjectUpdates(leadId: number | undefined) {
 export function useSubmitServicingFeedback(leadId: number | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { rating: number; remarks: string | null }) => {
+    mutationFn: async (payload: {
+      rating: number;
+      remarks: string | null;
+      service_schedule_id?: number;
+    }) => {
       const { data } = await apiClient.post<{ servicing_feedback: ServicingFeedback }>(
         `${PROJECTS_PATH}/${leadId}/servicing-feedback`,
         payload,
       );
       return data.servicing_feedback;
     },
-    onSuccess: (res) => {
+    onSuccess: (res, variables) => {
       queryClient.setQueryData<ProjectTrackerData>(['client-project-tracker', leadId], (old) =>
         old
           ? {
               ...old,
               servicing_feedback: res,
               can_give_servicing_feedback: false,
+              pending_servicing_feedback: null,
+              servicing: old.servicing
+                ? {
+                    ...old.servicing,
+                    services: old.servicing.services.map((s) =>
+                      variables.service_schedule_id && s.id === variables.service_schedule_id
+                        ? { ...s, feedback: res, can_give_feedback: false }
+                        : s,
+                    ),
+                  }
+                : old.servicing,
             }
           : old,
       );

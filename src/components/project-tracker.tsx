@@ -2,7 +2,7 @@ import { format, parseISO } from 'date-fns';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
-import { type PropsWithChildren, type ReactNode, useState } from 'react';
+import { type PropsWithChildren, type ReactNode, useEffect, useState } from 'react';
 import { Alert, Linking, Modal, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -18,6 +18,7 @@ import {
 import { BrandMark, cardShadow, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import { useTheme } from '@/providers/theme-provider';
+import { validateIndianMobile } from '@/lib/phone-validation';
 import {
   type BookingConfirmation,
   type ClientApprovalSummary,
@@ -32,6 +33,7 @@ import {
   type InstallationSummary,
   type ProductionSummary,
   type ProjectTrackerData,
+  type ServicingFeedback,
   type SiteReadinessSummary,
   type StageStatus,
   type TrackerDocument,
@@ -40,6 +42,7 @@ import {
   type TrackerUpdate,
   useConfirmFinalHandover,
   useConfirmUsableHandover,
+  useSaveSiteReadiness,
   useSubmitDispatchPlanning,
   useSubmitHandoverFeedback,
   useSubmitServicingFeedback,
@@ -91,8 +94,20 @@ export const openLink = (url: string) => {
   });
 };
 
+export const darkStatusMeta: Record<
+  StageStatus,
+  { label: string; fg: string; bg: string; dot: string }
+> = {
+  PENDING: { label: 'Pending', fg: '#D6D3D1', bg: 'rgba(168,162,158,0.16)', dot: '#A8A29E' },
+  IN_PROGRESS: { label: 'In progress', fg: '#93C5FD', bg: 'rgba(59,130,246,0.20)', dot: '#60A5FA' },
+  ON_HOLD: { label: 'On hold', fg: '#FCD34D', bg: 'rgba(245,158,11,0.20)', dot: '#FBBF24' },
+  DELAYED: { label: 'Delayed', fg: '#FCA5A5', bg: 'rgba(239,68,68,0.20)', dot: '#F87171' },
+  COMPLETED: { label: 'Completed', fg: '#86EFAC', bg: 'rgba(34,197,94,0.20)', dot: '#4ADE80' },
+};
+
 export function StatusChip({ status, onDark = false }: { status: StageStatus; onDark?: boolean }) {
-  const meta = statusMeta[status];
+  const { isDark } = useTheme();
+  const meta = isDark && !onDark ? darkStatusMeta[status] : statusMeta[status];
   return (
     <View
       className="flex-row items-center gap-1.5 self-start rounded-full px-2.5 py-1"
@@ -134,6 +149,63 @@ function Card({ children, className = '' }: PropsWithChildren<{ className?: stri
   );
 }
 
+function buildJourneyStages(data: ProjectTrackerData): TrackerStage[] {
+  return data.stages
+    .filter((s) => s.key !== 'SERVICING')
+    .flatMap((s) =>
+      s.key === 'PRODUCTION'
+        ? [
+            {
+              key: 'PRE_PRODUCTION' as TrackerStage['key'],
+              name: 'Pre-production',
+              status: data.is_pre_production
+                ? ('IN_PROGRESS' as const)
+                : s.status === 'COMPLETED' || s.status === 'IN_PROGRESS'
+                  ? ('COMPLETED' as const)
+                  : ('PENDING' as const),
+              started_at: s.started_at,
+              completed_at: data.is_pre_production ? null : s.started_at,
+              original_expected_date: null,
+              latest_expected_date: null,
+              hold: null,
+              sub_stage_count: 0,
+              revised: false,
+              items: [],
+            },
+            data.is_pre_production
+              ? {
+                  ...s,
+                  status: 'PENDING' as const,
+                  started_at: null,
+                  completed_at: null,
+                }
+              : s,
+          ]
+        : s.key === 'HANDOVER'
+          ? [
+              {
+                key: 'USABLE_HANDOVER',
+                name: 'Usable Handover',
+                status: data.usable_handover
+                  ? data.usable_handover.completed
+                    ? 'COMPLETED'
+                    : 'IN_PROGRESS'
+                  : 'UPCOMING',
+                started_at: data.usable_handover?.completed_at ?? null,
+                completed_at: data.usable_handover?.completed_at ?? null,
+                original_expected_date: null,
+                latest_expected_date: null,
+                hold: null,
+                sub_stage_count: 0,
+                revised: false,
+                items: [],
+              } as unknown as TrackerStage,
+              s,
+            ]
+          : [s],
+    );
+}
+
 export function ProjectTracker({
   data,
   onOpenUpdates,
@@ -163,6 +235,7 @@ export function ProjectTracker({
   onHandoverLayout?: (y: number) => void;
   onUsableHandoverLayout?: (y: number) => void;
 }) {
+  const { palette } = useTheme();
   const { current, project } = data;
   return (
     <View>
@@ -185,51 +258,15 @@ export function ProjectTracker({
 
       <SectionHeading>Project journey</SectionHeading>
       <Card className="px-[18px] pb-1.5">
-        {data.stages
-          .filter((s) => s.key !== 'SERVICING')
-          .flatMap((s) =>
-            s.key === 'PRODUCTION'
-              ? [
-                  {
-                    key: 'PRE_PRODUCTION' as TrackerStage['key'],
-                    name: 'Pre-production',
-                    status:
-                      s.status === 'COMPLETED' || s.status === 'IN_PROGRESS'
-                        ? ('COMPLETED' as const)
-                        : ('PENDING' as const),
-                    started_at: s.started_at,
-                    completed_at: s.started_at,
-                    original_expected_date: null,
-                    latest_expected_date: null,
-                    hold: null,
-                    sub_stage_count: 0,
-                    revised: false,
-                    items: [],
-                  },
-                  s,
-                ]
-              : s.key === 'HANDOVER' && data.usable_handover
-              ? [
-                  {
-                    key: 'USABLE_HANDOVER',
-                    name: 'Usable Handover',
-                    status: data.usable_handover.completed ? 'COMPLETED' : 'IN_PROGRESS',
-                    started_at: data.usable_handover.completed_at,
-                    completed_at: data.usable_handover.completed_at,
-                    original_expected_date: null,
-                    latest_expected_date: null,
-                    hold: null,
-                    sub_stage_count: 0,
-                    revised: false,
-                    items: [],
-                  } as unknown as TrackerStage,
-                  s,
-                ]
-              : [s],
-          )
-          .map((stage, index, arr) => {
-            const isCurrent = stage.key === current?.key;
-            const currentIndex = current ? arr.findIndex((s) => s.key === current.key) : -1;
+        {buildJourneyStages(data).map((stage, index, arr) => {
+            const isCurrent = data.is_pre_production
+              ? (stage.key as string) === 'PRE_PRODUCTION'
+              : stage.key === current?.key;
+            const currentIndex = data.is_pre_production
+              ? arr.findIndex((s) => (s.key as string) === 'PRE_PRODUCTION')
+              : current
+                ? arr.findIndex((s) => s.key === current.key)
+                : -1;
             const postHandover = project.completed || current?.key === 'SERVICING';
             const reached =
               postHandover ||
@@ -257,9 +294,7 @@ export function ProjectTracker({
                             ? () => onOpenStage('READY_TO_DISPATCH')
                             : stage.key === 'INSTALLATION' && data.installation && onOpenStage
                             ? () => onOpenStage('INSTALLATION')
-                            : (stage.key as string) === 'USABLE_HANDOVER' && onOpenStage
-                              ? () => onOpenStage('USABLE_HANDOVER')
-                              : stage.key === 'HANDOVER' && data.final_handover && onOpenStage
+                            : stage.key === 'HANDOVER' && data.final_handover && onOpenStage
                                 ? () => onOpenStage('HANDOVER')
                                 : undefined;
 
@@ -356,10 +391,6 @@ export function ProjectTracker({
         );
       })()}
 
-      {data.servicing_feedback ? (
-        <ServicingFeedbackSection data={data} />
-      ) : null}
-
       <SectionHeading>Latest update</SectionHeading>
       {data.latest_update ? (
         <Card className="p-[18px]">
@@ -368,7 +399,7 @@ export function ProjectTracker({
         </Card>
       ) : (
         <Card className="p-[18px]">
-          <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: body }}>
+          <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: palette.textMuted }}>
             Updates from our team will appear here as your project moves ahead.
           </Text>
         </Card>
@@ -393,55 +424,129 @@ function StarIcon({ filled, size = 36 }: { filled: boolean; size?: number }) {
   );
 }
 
-function DesignApprovalActionCard({ onPress }: { onPress: () => void }) {
-  const { palette } = useTheme();
+function DesignApprovalActionCard({
+  onPress,
+  isRevision = false,
+  round,
+}: {
+  onPress: () => void;
+  isRevision?: boolean;
+  round?: number;
+}) {
+  const { palette, isDark } = useTheme();
   return (
-    <Card className="mt-4 border border-secondary/25 p-[18px]">
-      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
-        Action Needed · Design Approval
-      </Text>
-      <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
-        Review & approve your designs
-      </Text>
-      <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
-        Your design documents are ready for review. Tap below to approve or request changes.
-      </Text>
+    <View
+      className="mt-4 overflow-hidden rounded-[22px] p-4"
+      style={{
+        backgroundColor: isDark ? 'rgba(226,88,39,0.14)' : '#FFF7ED',
+        borderWidth: 1.5,
+        borderColor: 'rgba(226,88,39,0.45)',
+      }}
+    >
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
+        <View
+          className="flex-row items-center gap-1.5 rounded-full px-2.5 py-1"
+          style={{ backgroundColor: 'rgba(226,88,39,0.18)' }}
+        >
+          <View className="h-2 w-2 rounded-full" style={{ backgroundColor: colors.secondary }} />
+          <Text className="font-madefor-semibold text-[10px] uppercase tracking-[0.7px] text-secondary">
+            Action Required · Design
+          </Text>
+        </View>
+        {isRevision ? (
+          <View
+            className="rounded-full px-2.5 py-1"
+            style={{ backgroundColor: colors.secondary }}
+          >
+            <Text className="font-madefor-semibold text-[10px] uppercase tracking-[0.5px] text-white">
+              {round && round > 1 ? `Revised · R${round}` : 'Revised'}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View className="mt-3 flex-row items-center gap-3">
+        <View
+          className="h-11 w-11 items-center justify-center rounded-full"
+          style={{ backgroundColor: colors.secondary }}
+        >
+          <Icon d={trackerIcons.file} color="#FFFFFF" size={20} />
+        </View>
+        <View className="flex-1">
+          <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
+            {isRevision ? 'Revised designs ready for approval' : 'Review & approve your designs'}
+          </Text>
+          <Text className="mt-0.5 font-madefor text-[12.5px] leading-[18px]" style={{ color: palette.textMuted }}>
+            {isRevision
+              ? 'Your design team updated the files based on your feedback.'
+              : 'Tap to inspect your presentation & selections, then approve or request changes.'}
+          </Text>
+        </View>
+      </View>
+
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={onPress}
-        className="mt-3.5 items-center rounded-[12px] bg-secondary py-3"
+        className="mt-3.5 flex-row items-center justify-center gap-2 rounded-full bg-secondary py-3"
       >
-        <Text className="font-madefor-semibold text-[14px] text-white">
-          Review designs
+        <Text className="font-sora-semibold text-[14px] text-white">
+          {isRevision ? 'Review Revised Designs' : 'Review & Approve Designs'}
         </Text>
+        <Icon d={trackerIcons.arrow} color="#FFFFFF" size={16} />
       </TouchableOpacity>
-    </Card>
+    </View>
   );
 }
 
 function DispatchPlanningActionCard({ onPress }: { onPress: () => void }) {
-  const { palette } = useTheme();
+  const { palette, isDark } = useTheme();
   return (
-    <Card className="mt-4 border border-secondary/25 p-[18px]">
-      <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
-        Action Needed · Dispatch Planning
-      </Text>
-      <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
-        Share delivery details
-      </Text>
-      <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
-        Please confirm your preferred dispatch date, lift availability, and on-site contact details.
-      </Text>
+    <View
+      className="mt-4 overflow-hidden rounded-[22px] p-4"
+      style={{
+        backgroundColor: isDark ? 'rgba(226,88,39,0.14)' : '#FFF7ED',
+        borderWidth: 1.5,
+        borderColor: 'rgba(226,88,39,0.45)',
+      }}
+    >
+      <View
+        className="flex-row items-center gap-1.5 self-start rounded-full px-2.5 py-1"
+        style={{ backgroundColor: 'rgba(226,88,39,0.18)' }}
+      >
+        <View className="h-2 w-2 rounded-full" style={{ backgroundColor: colors.secondary }} />
+        <Text className="font-madefor-semibold text-[10.5px] uppercase tracking-[0.8px] text-secondary">
+          Action Required · Dispatch Planning
+        </Text>
+      </View>
+
+      <View className="mt-3 flex-row items-center gap-3">
+        <View
+          className="h-11 w-11 items-center justify-center rounded-full"
+          style={{ backgroundColor: colors.secondary }}
+        >
+          <Icon d={trackerIcons.clock} color="#FFFFFF" size={20} />
+        </View>
+        <View className="flex-1">
+          <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
+            Share delivery & site details
+          </Text>
+          <Text className="mt-0.5 font-madefor text-[12.5px] leading-[18px]" style={{ color: palette.textMuted }}>
+            Confirm your preferred dispatch date, lift availability, and on-site contact.
+          </Text>
+        </View>
+      </View>
+
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={onPress}
-        className="mt-3.5 items-center rounded-[12px] bg-secondary py-3"
+        className="mt-3.5 flex-row items-center justify-center gap-2 rounded-full bg-secondary py-3"
       >
-        <Text className="font-madefor-semibold text-[14px] text-white">
-          Fill dispatch form
+        <Text className="font-sora-semibold text-[14px] text-white">
+          Fill Dispatch Form
         </Text>
+        <Icon d={trackerIcons.arrow} color="#FFFFFF" size={16} />
       </TouchableOpacity>
-    </Card>
+    </View>
   );
 }
 
@@ -472,7 +577,8 @@ export function PendingProjectActions({
     data.can_give_handover_feedback && !data.handover_feedback,
   );
   const needsServicingFeedback = Boolean(
-    data.can_give_servicing_feedback && !data.servicing_feedback,
+    data.pending_servicing_feedback ||
+      (data.can_give_servicing_feedback && !data.servicing_feedback),
   );
 
   if (
@@ -490,7 +596,14 @@ export function PendingProjectActions({
   return (
     <View>
       {needsDesignReview && onOpenDesignReview ? (
-        <DesignApprovalActionCard onPress={onOpenDesignReview} />
+        <DesignApprovalActionCard
+          onPress={onOpenDesignReview}
+          isRevision={Boolean(
+            (data.client_docs?.review?.round ?? 1) > 1 ||
+              data.client_docs?.review?.change_request,
+          )}
+          round={data.client_docs?.review?.round}
+        />
       ) : null}
 
       {needsDispatchPlanning && onOpenDispatchPlanning ? (
@@ -931,21 +1044,58 @@ function HandoverFeedbackSection({ data }: { data: ProjectTrackerData }) {
   );
 }
 
-function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
+function ServicingFeedbackSection({
+  data,
+  pendingService,
+  leadIdOverride,
+  submittedFeedback,
+}: {
+  data?: ProjectTrackerData;
+  pendingService?: {
+    service_schedule_id: number;
+    service_no: number;
+    service_type: 'free' | 'amc';
+  } | null;
+  leadIdOverride?: number;
+  submittedFeedback?: ServicingFeedback | null;
+}) {
   const { palette } = useTheme();
-  const submitMutation = useSubmitServicingFeedback(data.project.lead_id);
+  const leadId = leadIdOverride ?? data?.project.lead_id;
+  const targetService = pendingService ?? data?.pending_servicing_feedback ?? null;
+  const existingFeedback = submittedFeedback ?? (targetService ? null : data?.servicing_feedback);
+  const rawSubmitMutation = useSubmitServicingFeedback(leadId);
+  const submitMutation = {
+    isPending: rawSubmitMutation.isPending,
+    mutate: (
+      p: { rating: number; remarks: string | null },
+      opts?: Parameters<typeof rawSubmitMutation.mutate>[1],
+    ) =>
+      rawSubmitMutation.mutate(
+        {
+          ...p,
+          ...(targetService ? { service_schedule_id: targetService.service_schedule_id } : {}),
+        },
+        opts,
+      ),
+  };
   const [open, setOpen] = useState(false);
   const [thankYouOpen, setThankYouOpen] = useState(false);
   const [rating, setRating] = useState(0);
   const [remarks, setRemarks] = useState('');
 
-  if (data.servicing_feedback) {
-    const sf = data.servicing_feedback;
+  const serviceTitle = targetService
+    ? `${formatServiceOrdinal(targetService.service_no)} Service${
+        targetService.service_type === 'amc' ? ' (AMC)' : ''
+      }`
+    : 'Servicing';
+
+  if (existingFeedback) {
+    const sf = existingFeedback;
     return (
       <>
         <Card className="mt-4 p-[18px]">
         <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
-          Your Servicing Feedback (Submitted)
+          {targetService ? `${serviceTitle} Feedback (Submitted)` : 'Your Servicing Feedback (Submitted)'}
         </Text>
         <View className="mt-2.5 flex-row gap-1">
           {[1, 2, 3, 4, 5].map((n) => (
@@ -970,13 +1120,15 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
     return (
       <Card className="mt-4 border border-secondary/25 p-[18px]">
         <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
-          Action Needed
+          {targetService ? `Action Needed · ${serviceTitle}` : 'Action Needed'}
         </Text>
         <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
-          Share your servicing feedback
+          {targetService ? `Share feedback for ${serviceTitle}` : 'Share your servicing feedback'}
         </Text>
         <Text className="mt-1 font-madefor text-[13px] leading-[19px]" style={{ color: palette.textMuted }}>
-          Your servicing is complete! Tap below to rate your experience.
+          {targetService
+            ? `Your ${serviceTitle.toLowerCase()} is complete! Tap below to rate your experience.`
+            : 'Your servicing is complete! Tap below to rate your experience.'}
         </Text>
         <Pressable
           onPress={() => setOpen(true)}
@@ -991,12 +1143,12 @@ function ServicingFeedbackSection({ data }: { data: ProjectTrackerData }) {
   return (
     <Card className="mt-4 border border-secondary/25 p-[18px]">
       <Text className="font-madefor-medium text-[11px] uppercase tracking-[1px] text-secondary">
-        Action Needed
+        {targetService ? `Action Needed · ${serviceTitle}` : 'Action Needed'}
       </Text>
       <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[16px]">
-        Servicing Feedback
+        {targetService ? `${serviceTitle} Feedback` : 'Servicing Feedback'}
       </Text>
-      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: body }}>
+      <Text className="mt-1 font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
         How was your servicing experience? Was our team on time and did everything meet your
         expectations?
       </Text>
@@ -1332,6 +1484,7 @@ function HandoverPackView({
   emptySubtitle: string;
   headerSlot?: ReactNode;
 }) {
+  const { isDark } = useTheme();
   const visibleSections = sections.filter((s) => s.docs.length > 0);
   const allDocs = visibleSections.flatMap((s) => s.docs);
   const photoCount = allDocs.filter((d) => d.kind === 'image').length;
@@ -1340,7 +1493,13 @@ function HandoverPackView({
   return (
     <View>
       {/* Summary hero card */}
-      <View className="overflow-hidden rounded-[24px] bg-primary p-5" style={cardShadow}>
+      <View
+        className="overflow-hidden rounded-[24px] bg-primary p-5"
+        style={[
+          cardShadow,
+          isDark ? { borderWidth: 1, borderColor: 'rgba(245,239,234,0.16)' } : undefined,
+        ]}
+      >
         <View className="flex-row items-center justify-between gap-3">
           <View className="flex-row items-center gap-2 rounded-full bg-white/15 px-3 py-1">
             <View
@@ -1526,7 +1685,7 @@ export function HandoverDetailsView({
   );
 }
 
-const formatServiceOrdinal = (n: number) => {
+export const formatServiceOrdinal = (n: number) => {
   const mod100 = n % 100;
   if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
   if (n % 10 === 1) return `${n}st`;
@@ -1777,6 +1936,18 @@ export function ServicingDetailsView({
                     </View>
                   );
                 })()}
+
+                {svc.feedback || svc.can_give_feedback ? (
+                  <ServicingFeedbackSection
+                    leadIdOverride={project.lead_id}
+                    pendingService={{
+                      service_schedule_id: svc.id,
+                      service_no: svc.service_no,
+                      service_type: svc.service_type,
+                    }}
+                    submittedFeedback={svc.feedback}
+                  />
+                ) : null}
               </Card>
             );
           })}
@@ -1892,11 +2063,22 @@ export function ProductionDetailsView({
 }
 
 function Overview({ data }: { data: ProjectTrackerData }) {
+  const { isDark } = useTheme();
   const { project, current, expected_completion: expected } = data;
-  const changed = expected.latest && expected.original && expected.latest !== expected.original;
+  const isScheduledCurrent =
+    current?.key === 'SITE_READINESS' || current?.key === 'FINAL_MEASUREMENT';
+  const headerDate = isScheduledCurrent
+    ? (current?.latest_expected_date ?? current?.original_expected_date ?? expected.latest)
+    : expected.latest;
+  const changed =
+    !isScheduledCurrent &&
+    Boolean(expected.latest && expected.original && expected.latest !== expected.original);
 
   return (
-    <View className="rounded-[28px] bg-primary px-5 pb-5 pt-[22px]">
+    <View
+      className="rounded-[28px] bg-primary px-5 pb-5 pt-[22px]"
+      style={isDark ? { borderWidth: 1, borderColor: 'rgba(245,239,234,0.16)' } : undefined}
+    >
       <View className="flex-row items-center justify-between gap-3">
         <Text className="font-madefor text-[12px] uppercase tracking-[1px] text-white/70">
           {`Booking · ${project.lead_code}`}
@@ -1946,9 +2128,11 @@ function Overview({ data }: { data: ProjectTrackerData }) {
             </Text>
           </View>
           <View className="flex-1">
-            <Text className="font-madefor text-[12px] text-white/70">Expected completion</Text>
+            <Text className="font-madefor text-[12px] text-white/70">
+              {isScheduledCurrent ? 'Scheduled on' : 'Expected completion'}
+            </Text>
             <Text className="mt-1 font-sora-semibold text-[17px] text-white">
-              {formatDay(expected.latest) ?? 'To be confirmed'}
+              {formatDay(headerDate) ?? 'To be confirmed'}
             </Text>
             {changed ? (
               <Text className="mt-0.5 font-madefor text-[12px] text-white/70">
@@ -1966,19 +2150,23 @@ function Overview({ data }: { data: ProjectTrackerData }) {
 
 /** One segment per stage; no percentage, per the brief. */
 function MilestoneBar({ data }: { data: ProjectTrackerData }) {
-  const { project, stages, current } = data;
+  const { project, current } = data;
+  const journeyStages = buildJourneyStages(data);
+  const completedCount = journeyStages.filter((s) => s.status === 'COMPLETED').length;
+  const totalCount = journeyStages.length;
+  const currentKey = data.is_pre_production ? 'PRE_PRODUCTION' : current?.key;
   return (
     <View
       className="mt-5"
       accessible
-      accessibilityLabel={`${project.milestones_completed} of ${project.milestones_total} milestones completed`}
+      accessibilityLabel={`${completedCount} of ${totalCount} milestones completed`}
     >
       <View className="flex-row gap-1">
-        {stages.map((stage) => {
+        {journeyStages.map((stage) => {
           const color =
             stage.status === 'COMPLETED'
               ? '#4ADE80'
-              : stage.key === current?.key
+              : (stage.key as string) === currentKey
                 ? stage.status === 'ON_HOLD'
                   ? '#FBBF24'
                   : stage.status === 'DELAYED'
@@ -1996,7 +2184,7 @@ function MilestoneBar({ data }: { data: ProjectTrackerData }) {
       </View>
       {project.completed ? null : (
         <Text className="mt-2 font-madefor text-[12px] text-white/70">
-          {`${project.milestones_completed} of ${project.milestones_total} milestones completed`}
+          {`${completedCount} of ${totalCount} milestones completed`}
         </Text>
       )}
     </View>
@@ -2063,9 +2251,11 @@ function CurrentStageCard({
       </Text>
 
       <View className="mt-[18px] flex-row flex-wrap justify-between gap-y-3.5">
-        <Detail label="Started on">
-          <DetailText>{formatDay(stage.started_at) ?? '—'}</DetailText>
-        </Detail>
+        {stage.key === 'PRODUCTION' || stage.key === 'INSTALLATION' ? (
+          <Detail label="Started on">
+            <DetailText>{formatDay(stage.started_at) ?? '—'}</DetailText>
+          </Detail>
+        ) : null}
         <Detail label="Responsible team">
           <DetailText>{stage.department}</DetailText>
         </Detail>
@@ -2110,9 +2300,13 @@ function CurrentStageCard({
 /** Original and latest approved dates; the original is struck through once revised. */
 function StageDates({ stage }: { stage: TrackerStage }) {
   const displayDate = stage.latest_expected_date ?? stage.original_expected_date;
+  const dateLabel =
+    stage.key === 'SITE_READINESS' || stage.key === 'FINAL_MEASUREMENT'
+      ? 'Scheduled on'
+      : 'Expected completion';
   if (!displayDate) {
     return (
-      <Detail label="Expected completion">
+      <Detail label={dateLabel}>
         <DetailText>
           {stage.key === 'DISPATCH' ? 'Dispatch to be scheduled' : 'Date to be confirmed'}
         </DetailText>
@@ -2121,7 +2315,7 @@ function StageDates({ stage }: { stage: TrackerStage }) {
   }
   if (!stage.revised) {
     return (
-      <Detail label="Expected completion">
+      <Detail label={dateLabel}>
         <DetailText>{formatDay(displayDate)!}</DetailText>
       </Detail>
     );
@@ -2330,25 +2524,37 @@ function Milestone({
   last: boolean;
   onPress?: () => void;
 }) {
-  const { palette } = useTheme();
+  const { palette, isDark } = useTheme();
   const done = stage.status === 'COMPLETED';
-  const meta = statusMeta[stage.status];
+  const meta = isDark ? darkStatusMeta[stage.status] : statusMeta[stage.status];
+  const isScheduledStage =
+    stage.key === 'FINAL_MEASUREMENT' || stage.key === 'SITE_READINESS';
   const caption = done
     ? `Completed${stage.completed_at ? ` · ${formatDay(stage.completed_at)}` : ''}`
     : current
-      ? `${meta.label}${
-          stage.latest_expected_date
-            ? ` · expected ${formatDay(stage.latest_expected_date)}`
-            : stage.key === 'DISPATCH'
-              ? ' · dispatch to be scheduled'
-              : ''
-        }`
+      ? isScheduledStage && stage.status === 'IN_PROGRESS'
+        ? stage.latest_expected_date
+          ? `Scheduled on ${formatDay(stage.latest_expected_date)}`
+          : meta.label
+        : `${meta.label}${
+            stage.latest_expected_date
+              ? ` · expected ${formatDay(stage.latest_expected_date)}`
+              : stage.key === 'DISPATCH'
+                ? ' · dispatch to be scheduled'
+                : ''
+          }`
       : stage.latest_expected_date
-        ? `Expected ${formatDay(stage.latest_expected_date)}`
+        ? `${isScheduledStage ? 'Scheduled on' : 'Expected'} ${formatDay(stage.latest_expected_date)}`
         : stage.key === 'DISPATCH'
           ? 'Dispatch to be scheduled'
           : 'Date to be confirmed';
-  const captionColor = current ? (stage.status === 'IN_PROGRESS' ? '#C2410C' : meta.fg) : palette.textMuted;
+  const captionColor = current
+    ? stage.status === 'IN_PROGRESS'
+      ? isDark
+        ? '#FB923C'
+        : '#C2410C'
+      : meta.fg
+    : palette.textMuted;
 
   const content = (
     <View className="flex-row items-center justify-between gap-3">
@@ -2572,6 +2778,35 @@ export function FinalMeasurementDetailsBody({
   const { palette, isDark } = useTheme();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [viewerImages, setViewerImages] = useState<{ uri: string; name?: string }[]>([]);
+  const [activeProductIdx, setActiveProductIdx] = useState(0);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  const [sectionGroupIdx, setSectionGroupIdx] = useState<Record<string, number>>({});
+  const [expandedSubGroups, setExpandedSubGroups] = useState<Record<string, boolean>>({});
+  const [expandedDocSections, setExpandedDocSections] = useState<Record<string, boolean>>({});
+  const [activeView, setActiveView] = useState<'checklist' | 'documents'>(
+    fmChecklist?.length ? 'checklist' : 'documents',
+  );
+
+  const toggleSection = (key: string, defaultOpen: boolean) => {
+    setExpandedSections((prev) => ({
+      ...prev,
+      [key]: !(prev[key] ?? defaultOpen),
+    }));
+  };
+
+  const toggleSubGroup = (key: string, defaultOpen: boolean) => {
+    setExpandedSubGroups((prev) => ({
+      ...prev,
+      [key]: !(prev[key] ?? defaultOpen),
+    }));
+  };
+
+  const toggleDocSection = (key: string, defaultOpen: boolean) => {
+    setExpandedDocSections((prev) => ({
+      ...prev,
+      [key]: !(prev[key] ?? defaultOpen),
+    }));
+  };
 
   const openChecklistGallery = (images: TrackerDocument[], startIndex: number) => {
     setViewerImages(images.map((img) => ({ uri: img.url, name: img.name })));
@@ -2596,223 +2831,433 @@ export function FinalMeasurementDetailsBody({
     fm.site_photos.length +
     totalChecklistAttachments;
 
+  const hasTopDocs =
+    (fm.required_documents?.length ?? 0) > 0 ||
+    fm.measurement_documents.length > 0 ||
+    fm.site_photos.length > 0;
+  const hasChecklist = Boolean(fmChecklist?.length);
+  const selectedProduct = hasChecklist
+    ? fmChecklist![Math.min(activeProductIdx, fmChecklist!.length - 1)]
+    : null;
+  const showDocumentsTab = !hasChecklist || activeView === 'documents';
+  const showChecklistTab = hasChecklist && activeView === 'checklist';
+
   return (
-    <View className="gap-5">
+    <View className="gap-4">
       {/* Centered completion hero + clean project info */}
       <View className="items-center px-2 pt-2">
         <View
-          className="mb-4 h-14 w-14 items-center justify-center rounded-full"
+          className="mb-3 h-12 w-12 items-center justify-center rounded-full"
           style={{ backgroundColor: isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8' }}
         >
           <View
-            className="h-7 w-7 items-center justify-center rounded-full border-[1.8px]"
+            className="h-6 w-6 items-center justify-center rounded-full border-[1.8px]"
             style={{ borderColor: isDark ? '#6EE7B7' : '#3B6E4C' }}
           >
-            <Icon d={trackerIcons.check} color={isDark ? '#6EE7B7' : '#3B6E4C'} size={14} />
+            <Icon d={trackerIcons.check} color={isDark ? '#6EE7B7' : '#3B6E4C'} size={13} />
           </View>
         </View>
-        <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[26px] tracking-[-0.7px]">
+        <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[24px] tracking-[-0.6px]">
           Final measurement done<Text className="text-secondary">.</Text>
         </Text>
-        <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: palette.textMuted }}>
-          Your site dimensions, checklist, and photos are captured.
+        <Text className="mt-1 text-center font-madefor text-[13px]" style={{ color: palette.textMuted }}>
+          {[project.name, project.lead_code, completedDay ? `Completed ${completedDay}` : null]
+            .filter(Boolean)
+            .join(' · ')}
         </Text>
-
-        <View className="mt-4 items-center">
-          <View className="flex-row items-center gap-2">
-            <Icon d={icons.armchair} color={colors.secondary} size={16} />
-            <Text style={{ color: palette.text }} numberOfLines={1} className="font-sora-semibold text-[16px]">
-              {project.name}
-            </Text>
-          </View>
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
-            {[project.lead_code, completedDay ? `Completed on ${completedDay}` : null].filter(Boolean).join(' · ')}
-          </Text>
-        </View>
       </View>
 
+      {/* Compact 2-card summary */}
       <View className="flex-row gap-3">
-        <Card className="flex-1 p-4">
+        <Card className="flex-1 p-3.5">
           <View className="flex-row items-center justify-between gap-2">
             <Text
-              className="font-madefor-medium text-[11px] uppercase tracking-[0.6px]"
+              className="font-madefor-medium text-[10px] uppercase tracking-[0.6px]"
               style={{ color: palette.textMuted }}
             >
-              Completed On
+              Completed
             </Text>
             <View
-              className="h-8 w-8 items-center justify-center rounded-full"
+              className="h-7 w-7 items-center justify-center rounded-full"
               style={{ backgroundColor: isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8' }}
             >
-              <Icon d={trackerIcons.check} color={isDark ? '#6EE7B7' : '#3B6E4C'} size={15} />
+              <Icon d={trackerIcons.check} color={isDark ? '#6EE7B7' : '#3B6E4C'} size={13} />
             </View>
           </View>
           <Text
             style={{ color: palette.text }}
-            className="mt-2.5 font-sora-semibold text-[16px]"
+            className="mt-1.5 font-sora-semibold text-[15px]"
             numberOfLines={1}
             adjustsFontSizeToFit
           >
             {completedDay ?? 'Done'}
           </Text>
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+          <Text className="mt-0.5 font-madefor text-[11px]" style={{ color: palette.textMuted }}>
             {fmChecklist?.length
               ? `${fmChecklist.length} ${fmChecklist.length === 1 ? 'product' : 'products'} measured`
               : 'Site verified'}
           </Text>
         </Card>
 
-        <Card className="flex-1 p-4">
+        <Card className="flex-1 p-3.5">
           <View className="flex-row items-center justify-between gap-2">
             <Text
-              className="font-madefor-medium text-[11px] uppercase tracking-[0.6px]"
+              className="font-madefor-medium text-[10px] uppercase tracking-[0.6px]"
               style={{ color: palette.textMuted }}
             >
-              Files & Photos
+              Attachments
             </Text>
             <View
-              className="h-8 w-8 items-center justify-center rounded-full"
+              className="h-7 w-7 items-center justify-center rounded-full"
               style={{ backgroundColor: 'rgba(226,88,39,0.12)' }}
             >
-              <Icon d={trackerIcons.image} color={colors.secondary} size={15} />
+              <Icon d={trackerIcons.image} color={colors.secondary} size={13} />
             </View>
           </View>
           <Text
             style={{ color: palette.text }}
-            className="mt-2.5 font-sora-semibold text-[20px]"
+            className="mt-1.5 font-sora-semibold text-[18px]"
             numberOfLines={1}
           >
             {String(totalAttachments)}
           </Text>
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
-            {totalAttachments === 1 ? 'Attachment uploaded' : 'Attachments uploaded'}
+          <Text className="mt-0.5 font-madefor text-[11px]" style={{ color: palette.textMuted }}>
+            {totalAttachments === 1 ? 'File uploaded' : 'Files uploaded'}
           </Text>
         </Card>
       </View>
 
-      {fm.notes ? (
-        <Card className="overflow-hidden">
-          <View
-            className="p-4"
-            style={{ borderLeftWidth: 3, borderLeftColor: colors.secondary }}
-          >
-            <Text className="mb-1 font-madefor-medium text-[12px]" style={{ color: palette.textMuted }}>
-              Measurement notes
-            </Text>
-            <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: palette.text }}>
-              {fm.notes}
-            </Text>
-          </View>
-        </Card>
-      ) : null}
-
-      {(fm.required_documents?.length ?? 0) > 0 ||
-      fm.measurement_documents.length > 0 ||
-      fm.site_photos.length > 0 ||
-      !fmChecklist?.length ? (
-        <PackSections
-          compactTop
-          sections={[
-            {
-              title: 'Required Documents',
-              subtitle: 'Required documents submitted for measurement',
-              docs: fm.required_documents ?? [],
-            },
-            {
-              title: 'Measurement Documents',
-              subtitle: 'Floor plans & final measurement sheets',
-              docs: fm.measurement_documents,
-            },
-            {
-              title: 'Current Site Photos',
-              subtitle: 'Site dimensions & condition photos',
-              docs: fm.site_photos,
-            },
-          ]}
-          emptyTitle="No measurement documents yet"
-          emptySubtitle="No measurement documents or site photos uploaded yet."
-        />
-      ) : null}
-
-      {fmChecklist?.length
-        ? fmChecklist.map((item) => (
-            <View key={item.product_type} className="gap-3">
-              <View className="flex-row items-center justify-between px-1 pt-1">
+      {/* Segmented switcher when both Checklist and Documents/Notes exist */}
+      {hasChecklist && (hasTopDocs || fm.notes) ? (
+        <View
+          className="flex-row rounded-2xl p-1"
+          style={{
+            backgroundColor: palette.surfaceMuted,
+            borderWidth: 1,
+            borderColor: palette.border,
+          }}
+        >
+          {(
+            [
+              { key: 'checklist', label: `Site Checklist (${fmChecklist!.length})` },
+              {
+                key: 'documents',
+                label: `Docs & Notes (${
+                  (fm.required_documents?.length ?? 0) +
+                  fm.measurement_documents.length +
+                  fm.site_photos.length
+                })`,
+              },
+            ] as const
+          ).map((tab) => {
+            const active = activeView === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                onPress={() => setActiveView(tab.key)}
+                className="flex-1 items-center rounded-xl py-2.5 active:opacity-85"
+                style={active ? { backgroundColor: palette.surface } : undefined}
+              >
                 <Text
-                  className="font-madefor-semibold text-[11px] uppercase tracking-[0.9px]"
-                  style={{ color: palette.textMuted }}
+                  className={active ? 'font-sora-semibold text-[13px]' : 'font-madefor-medium text-[13px]'}
+                  style={{ color: active ? palette.text : palette.textMuted }}
                 >
-                  {`${item.product_type} · Site Checklist`}
+                  {tab.label}
                 </Text>
-                <View
-                  className="rounded-full px-2.5 py-0.5"
-                  style={{ backgroundColor: palette.surfaceMuted }}
-                >
-                  <Text
-                    className="font-madefor-semibold text-[11px]"
-                    style={{ color: palette.textMuted }}
-                  >
-                    {`${item.sections.length} ${item.sections.length === 1 ? 'section' : 'sections'}`}
-                  </Text>
-                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {showDocumentsTab ? (
+        <>
+          {fm.notes ? (
+            <Card className="overflow-hidden">
+              <View className="p-4" style={{ borderLeftWidth: 3, borderLeftColor: colors.secondary }}>
+                <Text className="mb-1 font-madefor-medium text-[12px]" style={{ color: palette.textMuted }}>
+                  Measurement notes
+                </Text>
+                <Text className="font-madefor text-[14px] leading-[21px]" style={{ color: palette.text }}>
+                  {fm.notes}
+                </Text>
               </View>
-              {item.sections.map((sec) => (
-                <Card key={sec.title} className="overflow-hidden p-0">
-                  <View
-                    className="flex-row items-center justify-between px-[18px] py-3"
+            </Card>
+          ) : null}
+
+          {hasTopDocs || !hasChecklist ? (() => {
+            const docSections = [
+              {
+                key: 'required',
+                title: 'Required Documents',
+                subtitle: 'Required documents submitted for measurement',
+                docs: fm.required_documents ?? [],
+              },
+              {
+                key: 'measurement',
+                title: 'Measurement Documents',
+                subtitle: 'Floor plans & final measurement sheets',
+                docs: fm.measurement_documents,
+              },
+              {
+                key: 'site_photos',
+                title: 'Current Site Photos',
+                subtitle: 'Site dimensions & condition photos',
+                docs: fm.site_photos,
+              },
+            ].filter((s) => s.docs.length > 0);
+
+            if (docSections.length === 0) {
+              return (
+                <Card className="p-5">
+                  <Text className="font-sora-semibold text-[15px]" style={{ color: palette.text }}>
+                    No measurement documents yet
+                  </Text>
+                  <Text className="mt-1 font-madefor text-[13px]" style={{ color: palette.textMuted }}>
+                    No measurement documents or site photos uploaded yet.
+                  </Text>
+                </Card>
+              );
+            }
+
+            return (
+              <View className="gap-2">
+                {docSections.map((sec, sIdx) => {
+                  const isOpen = expandedDocSections[sec.key] ?? sIdx === 0;
+                  const images = sec.docs.filter((d) => d.kind === 'image');
+                  const files = sec.docs.filter((d) => d.kind !== 'image');
+                  return (
+                    <View
+                      key={sec.key}
+                      className="overflow-hidden rounded-2xl"
+                      style={{
+                        backgroundColor: palette.surface,
+                        borderWidth: 1,
+                        borderColor: palette.border,
+                      }}
+                    >
+                      <Pressable
+                        onPress={() => toggleDocSection(sec.key, sIdx === 0)}
+                        className="flex-row items-center justify-between gap-2.5 px-3 py-2.5 active:opacity-80"
+                        style={
+                          isOpen
+                            ? { borderBottomWidth: 1, borderBottomColor: palette.border }
+                            : undefined
+                        }
+                      >
+                        <View className="flex-1 flex-row items-center gap-2.5">
+                          <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
+                            <Path
+                              d={isOpen ? 'M6 9l6 6 6-6' : icons.chevronRight}
+                              stroke={isOpen ? colors.secondary : palette.textMuted}
+                              strokeWidth={2.2}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </Svg>
+                          <View className="flex-1">
+                            <Text
+                              className="font-sora-semibold text-[13.5px]"
+                              style={{ color: palette.text }}
+                              numberOfLines={1}
+                            >
+                              {sec.title}
+                            </Text>
+                            <Text
+                              className="font-madefor text-[11px]"
+                              style={{ color: palette.textMuted }}
+                              numberOfLines={1}
+                            >
+                              {sec.subtitle}
+                            </Text>
+                          </View>
+                        </View>
+                        <View
+                          className="rounded-full px-2 py-0.5"
+                          style={{ backgroundColor: palette.surfaceMuted }}
+                        >
+                          <Text
+                            className="font-madefor-semibold text-[11px]"
+                            style={{ color: isOpen ? colors.secondary : palette.textMuted }}
+                          >
+                            {sec.docs.length}
+                          </Text>
+                        </View>
+                      </Pressable>
+
+                      {isOpen ? (
+                        <View className="gap-2.5 px-3 py-3">
+                          {images.length > 0 ? (
+                            <View className="flex-row flex-wrap gap-2">
+                              {images.map((img, imgIdx) => (
+                                <Pressable
+                                  key={img.id}
+                                  accessibilityRole="imagebutton"
+                                  accessibilityLabel={`View ${img.name}`}
+                                  onPress={() => openChecklistGallery(images, imgIdx)}
+                                  className="h-[100px] w-[31%] overflow-hidden rounded-2xl active:opacity-80"
+                                  style={{ backgroundColor: palette.surfaceMuted }}
+                                >
+                                  <Image
+                                    source={{ uri: img.url }}
+                                    contentFit="cover"
+                                    transition={150}
+                                    style={{ width: '100%', height: '100%' }}
+                                  />
+                                  <View
+                                    className="absolute bottom-0 left-0 right-0 px-2 py-1"
+                                    style={{ backgroundColor: 'rgba(0,0,0,0.58)' }}
+                                  >
+                                    <Text
+                                      numberOfLines={1}
+                                      className="font-madefor-medium text-[10px] text-white"
+                                    >
+                                      {img.name}
+                                    </Text>
+                                  </View>
+                                </Pressable>
+                              ))}
+                            </View>
+                          ) : null}
+                          {files.length > 0 ? (
+                            <View className="gap-2">
+                              {files.map((doc) => (
+                                <DocumentRow key={doc.id} document={doc} />
+                              ))}
+                            </View>
+                          ) : null}
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            );
+          })() : null}
+        </>
+      ) : null}
+
+      {showChecklistTab && selectedProduct ? (
+        <View className="gap-3">
+          {fmChecklist!.length > 1 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator
+              persistentScrollbar
+              contentContainerStyle={{ gap: 8, paddingHorizontal: 2, paddingBottom: 6 }}
+            >
+              {fmChecklist!.map((prod, idx) => {
+                const selected = idx === Math.min(activeProductIdx, fmChecklist!.length - 1);
+                return (
+                  <Pressable
+                    key={prod.product_type}
+                    onPress={() => setActiveProductIdx(idx)}
+                    className="rounded-full px-4 py-2 active:opacity-80"
                     style={{
-                      backgroundColor: palette.surfaceMuted,
-                      borderBottomWidth: 1,
-                      borderBottomColor: palette.border,
+                      backgroundColor: selected ? colors.secondary : palette.surface,
+                      borderWidth: 1,
+                      borderColor: selected ? colors.secondary : palette.border,
                     }}
                   >
                     <Text
-                      style={{ color: palette.text }}
-                      className="font-sora-semibold text-[12px] uppercase tracking-[0.7px]"
+                      className="font-madefor-semibold text-[13px]"
+                      style={{ color: selected ? '#FFFFFF' : palette.text }}
                     >
-                      {sec.title}
+                      {prod.product_type}
                     </Text>
-                    <Text
-                      style={{ color: palette.textMuted }}
-                      className="font-madefor text-[11px]"
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : null}
+
+          {selectedProduct.sections.length > 0 ? (
+            <View className="gap-2.5">
+              {selectedProduct.sections.map((sec, sIdx) => {
+                const secKey = `${selectedProduct.product_type}::${sec.title}`;
+                const isSecOpen = expandedSections[secKey] ?? sIdx === 0;
+
+                const topGroups: string[] = [];
+                for (const f of sec.fields) {
+                  const g = f.group_path?.[0] ?? 'General';
+                  if (!topGroups.includes(g)) topGroups.push(g);
+                }
+                const hasMultipleGroups = topGroups.length > 1;
+                const safeGroupIdx = Math.min(
+                  sectionGroupIdx[secKey] ?? 0,
+                  Math.max(0, topGroups.length - 1),
+                );
+                const activeTopGroup = topGroups[safeGroupIdx] ?? 'General';
+                const visibleFields = hasMultipleGroups
+                  ? sec.fields.filter((f) => (f.group_path?.[0] ?? 'General') === activeTopGroup)
+                  : sec.fields;
+
+                // Bucket visibleFields into ungrouped ('') and named sub-groups (e.g. 'SITE PHOTOS', 'FM DOC')
+                const buckets: { key: string; fields: typeof visibleFields }[] = [];
+                const bucketMap = new Map<string, typeof visibleFields>();
+                for (const f of visibleFields) {
+                  const displayPath = hasMultipleGroups
+                    ? (f.group_path ?? []).slice(1)
+                    : (f.group_path ?? []);
+                  const subKey = displayPath.join(' › ');
+                  if (!bucketMap.has(subKey)) {
+                    const arr: typeof visibleFields = [];
+                    bucketMap.set(subKey, arr);
+                    buckets.push({ key: subKey, fields: arr });
+                  }
+                  bucketMap.get(subKey)!.push(f);
+                }
+                const namedBucketCount = buckets.filter((b) => b.key !== '').length;
+
+                const renderFieldRow = (
+                  f: (typeof visibleFields)[number],
+                  idx: number,
+                  isLast: boolean,
+                ) => {
+                  const images = (f.docs ?? []).filter((d) => d.kind === 'image');
+                  const files = (f.docs ?? []).filter((d) => d.kind !== 'image');
+                  const isSimpleRow = !f.docs?.length && f.value.length <= 28;
+                  return (
+                    <View
+                      key={`${f.label}-${idx}`}
+                      className="py-3"
+                      style={
+                        !isLast
+                          ? { borderBottomWidth: 1, borderBottomColor: palette.border }
+                          : undefined
+                      }
                     >
-                      {`${sec.fields.length} ${sec.fields.length === 1 ? 'item' : 'items'}`}
-                    </Text>
-                  </View>
-                  <View className="px-[18px] py-1">
-                    {sec.fields.map((f, idx) => {
-                      const images = (f.docs ?? []).filter((d) => d.kind === 'image');
-                      const files = (f.docs ?? []).filter((d) => d.kind !== 'image');
-                      const isLast = idx === sec.fields.length - 1;
-                      return (
-                        <View
-                          key={`${f.label}-${idx}`}
-                          className="py-3"
-                          style={
-                            !isLast
-                              ? { borderBottomWidth: 1, borderBottomColor: palette.border }
-                              : undefined
-                          }
-                        >
+                      {isSimpleRow ? (
+                        <View className="flex-row items-center justify-between gap-4">
+                          <Text
+                            style={{ color: palette.textMuted }}
+                            className="flex-1 font-madefor text-[13px]"
+                          >
+                            {f.label}
+                          </Text>
+                          <Text
+                            style={{ color: palette.text }}
+                            className="text-right font-sora-semibold text-[14px]"
+                          >
+                            {f.value}
+                          </Text>
+                        </View>
+                      ) : (
+                        <View>
                           <View className="flex-row items-center justify-between gap-2">
                             <Text
                               style={{ color: palette.textMuted }}
-                              className="flex-1 font-madefor text-[12px]"
+                              className="flex-1 font-madefor text-[13px]"
                             >
                               {f.label}
                             </Text>
                             {f.docs?.length ? (
-                              <View
-                                className="rounded-full px-2 py-0.5"
-                                style={{ backgroundColor: palette.surfaceMuted }}
+                              <Text
+                                className="font-madefor-medium text-[11px]"
+                                style={{ color: palette.textMuted }}
                               >
-                                <Text
-                                  className="font-madefor-medium text-[11px]"
-                                  style={{ color: palette.textMuted }}
-                                >
-                                  {`${f.docs.length} ${f.docs.length === 1 ? 'file' : 'files'}`}
-                                </Text>
-                              </View>
+                                {`${f.docs.length} ${f.docs.length === 1 ? 'file' : 'files'}`}
+                              </Text>
                             ) : null}
                           </View>
                           {f.docs?.length ? (
@@ -2825,7 +3270,7 @@ export function FinalMeasurementDetailsBody({
                                       accessibilityRole="imagebutton"
                                       accessibilityLabel={`View ${img.name}`}
                                       onPress={() => openChecklistGallery(images, imgIdx)}
-                                      className="h-[88px] w-[31%] overflow-hidden rounded-2xl active:opacity-80"
+                                      className="h-[100px] w-[31%] overflow-hidden rounded-2xl active:opacity-80"
                                       style={{ backgroundColor: palette.surfaceMuted }}
                                     >
                                       <Image
@@ -2834,6 +3279,17 @@ export function FinalMeasurementDetailsBody({
                                         transition={150}
                                         style={{ width: '100%', height: '100%' }}
                                       />
+                                      <View
+                                        className="absolute bottom-0 left-0 right-0 px-2 py-1"
+                                        style={{ backgroundColor: 'rgba(0,0,0,0.58)' }}
+                                      >
+                                        <Text
+                                          numberOfLines={1}
+                                          className="font-madefor-medium text-[10px] text-white"
+                                        >
+                                          {img.name}
+                                        </Text>
+                                      </View>
                                     </Pressable>
                                   ))}
                                 </View>
@@ -2849,20 +3305,235 @@ export function FinalMeasurementDetailsBody({
                           ) : (
                             <Text
                               style={{ color: palette.text }}
-                              className="mt-1 font-sora-medium text-[14px]"
+                              className="mt-1.5 font-sora-medium text-[14px] leading-[20px]"
                             >
                               {f.value}
                             </Text>
                           )}
                         </View>
-                      );
-                    })}
+                      )}
+                    </View>
+                  );
+                };
+
+                return (
+                  <View
+                    key={sec.title}
+                    className="overflow-hidden rounded-2xl"
+                    style={{
+                      backgroundColor: palette.surface,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                    }}
+                  >
+                    {/* Sleek top-level section accordion header (> / v) */}
+                    <Pressable
+                      onPress={() => toggleSection(secKey, sIdx === 0)}
+                      className="flex-row items-center justify-between gap-2.5 px-3 py-2.5 active:opacity-80"
+                      style={
+                        isSecOpen
+                          ? { borderBottomWidth: 1, borderBottomColor: palette.border }
+                          : undefined
+                      }
+                    >
+                      <View className="flex-1 flex-row items-center gap-2.5">
+                        <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
+                          <Path
+                            d={isSecOpen ? 'M6 9l6 6 6-6' : icons.chevronRight}
+                            stroke={isSecOpen ? colors.secondary : palette.textMuted}
+                            strokeWidth={2.3}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </Svg>
+                        <Text
+                          className="flex-1 font-sora-semibold text-[13.5px]"
+                          style={{ color: palette.text }}
+                          numberOfLines={1}
+                        >
+                          {sec.title}
+                        </Text>
+                      </View>
+                      <View
+                        className="rounded-full px-2 py-0.5"
+                        style={{ backgroundColor: palette.surfaceMuted }}
+                      >
+                        <Text
+                          className="font-madefor-semibold text-[11px]"
+                          style={{ color: isSecOpen ? colors.secondary : palette.textMuted }}
+                        >
+                          {sec.fields.length}
+                        </Text>
+                      </View>
+                    </Pressable>
+
+                    {isSecOpen ? (
+                      <View>
+                        {/* Edge-to-end horizontal scrollable bar for top-level sub-tabs */}
+                        {hasMultipleGroups ? (
+                          <View
+                            style={{
+                              backgroundColor: isDark
+                                ? 'rgba(255,255,255,0.03)'
+                                : palette.surfaceMuted,
+                              borderBottomWidth: 1,
+                              borderBottomColor: palette.border,
+                            }}
+                          >
+                            <ScrollView
+                              horizontal
+                              showsHorizontalScrollIndicator
+                              persistentScrollbar
+                              contentContainerStyle={{
+                                gap: 6,
+                                paddingHorizontal: 10,
+                                paddingTop: 8,
+                                paddingBottom: 8,
+                              }}
+                            >
+                              {topGroups.map((grp, gIdx) => {
+                                const isActive = gIdx === safeGroupIdx;
+                                return (
+                                  <Pressable
+                                    key={grp}
+                                    onPress={() =>
+                                      setSectionGroupIdx((prev) => ({
+                                        ...prev,
+                                        [secKey]: gIdx,
+                                      }))
+                                    }
+                                    className="rounded-lg px-2.5 py-1 active:opacity-80"
+                                    style={{
+                                      backgroundColor: isActive
+                                        ? colors.secondary
+                                        : palette.surface,
+                                      borderWidth: 1,
+                                      borderColor: isActive ? colors.secondary : palette.border,
+                                    }}
+                                  >
+                                    <Text
+                                      className="font-madefor-semibold text-[11.5px]"
+                                      style={{ color: isActive ? '#FFFFFF' : palette.text }}
+                                    >
+                                      {grp}
+                                    </Text>
+                                  </Pressable>
+                                );
+                              })}
+                            </ScrollView>
+                          </View>
+                        ) : null}
+
+                        {/* Edge-to-edge nested collapsible sub-groups & ungrouped rows */}
+                        <View>
+                          {buckets.map((bucket, bIdx) => {
+                            const isLastBucket = bIdx === buckets.length - 1;
+                            if (!bucket.key) {
+                              return (
+                                <View
+                                  key="__ungrouped"
+                                  className="px-3"
+                                  style={
+                                    !isLastBucket
+                                      ? { borderBottomWidth: 1, borderBottomColor: palette.border }
+                                      : undefined
+                                  }
+                                >
+                                  {bucket.fields.map((f, idx) =>
+                                    renderFieldRow(f, idx, idx === bucket.fields.length - 1),
+                                  )}
+                                </View>
+                              );
+                            }
+
+                            const subGroupStateKey = `${secKey}::${activeTopGroup}::${bucket.key}`;
+                            const defaultSubOpen = namedBucketCount === 1;
+                            const isSubOpen =
+                              expandedSubGroups[subGroupStateKey] ?? defaultSubOpen;
+
+                            return (
+                              <View
+                                key={bucket.key}
+                                style={
+                                  !isLastBucket
+                                    ? { borderBottomWidth: 1, borderBottomColor: palette.border }
+                                    : undefined
+                                }
+                              >
+                                <Pressable
+                                  onPress={() =>
+                                    toggleSubGroup(subGroupStateKey, defaultSubOpen)
+                                  }
+                                  className="flex-row items-center justify-between gap-2 px-3 py-2.5 active:opacity-80"
+                                  style={{
+                                    backgroundColor: isSubOpen
+                                      ? isDark
+                                        ? 'rgba(255,255,255,0.025)'
+                                        : palette.surfaceMuted
+                                      : undefined,
+                                    ...(isSubOpen
+                                      ? {
+                                          borderBottomWidth: 1,
+                                          borderBottomColor: palette.border,
+                                        }
+                                      : {}),
+                                  }}
+                                >
+                                  <View className="flex-1 flex-row items-center gap-2">
+                                    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
+                                      <Path
+                                        d={isSubOpen ? 'M6 9l6 6 6-6' : icons.chevronRight}
+                                        stroke={
+                                          isSubOpen ? colors.secondary : palette.textMuted
+                                        }
+                                        strokeWidth={2.2}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                      />
+                                    </Svg>
+                                    <Text
+                                      className="flex-1 font-sora-semibold text-[12.5px]"
+                                      style={{ color: palette.text }}
+                                      numberOfLines={1}
+                                    >
+                                      {bucket.key}
+                                    </Text>
+                                  </View>
+                                  <Text
+                                    className="font-madefor-medium text-[11px]"
+                                    style={{ color: isSubOpen ? colors.secondary : palette.textMuted }}
+                                  >
+                                    {bucket.fields.length}
+                                  </Text>
+                                </Pressable>
+
+                                {isSubOpen ? (
+                                  <View
+                                    className="pl-3.5 pr-3"
+                                    style={{
+                                      borderLeftWidth: 2,
+                                      borderLeftColor: colors.secondary,
+                                      marginLeft: 12,
+                                    }}
+                                  >
+                                    {bucket.fields.map((f, idx) =>
+                                      renderFieldRow(f, idx, idx === bucket.fields.length - 1),
+                                    )}
+                                  </View>
+                                ) : null}
+                              </View>
+                            );
+                          })}
+                        </View>
+                      </View>
+                    ) : null}
                   </View>
-                </Card>
-              ))}
+                );
+              })}
             </View>
-          ))
-        : null}
+          ) : null}
+        </View>
+      ) : null}
 
       <UniversalImageViewer
         visible={viewerIndex !== null}
@@ -2975,10 +3646,8 @@ export function ClientDocsDetailsBody({
   project: ProjectTrackerData['project'];
 }) {
   const { palette } = useTheme();
-  const reachedDay = docs.stage_reached_at ? formatDay(docs.stage_reached_at) : null;
   const multiple = docs.instances.length > 1;
   const headline = reviewHeadline(docs.review, docs.approved);
-  const approvedDay = docs.review?.approval ? formatDay(docs.review.approval.created_at) : null;
 
   return (
     <View className="gap-1">
@@ -2996,23 +3665,6 @@ export function ClientDocsDetailsBody({
         <Text className="mt-1.5 text-center font-madefor text-[14px] leading-[20px]" style={{ color: palette.textMuted }}>
           {headline.text}
         </Text>
-
-        <View className="mt-4 items-center">
-          <View className="flex-row items-center gap-2">
-            <Icon d={icons.armchair} color={colors.secondary} size={16} />
-            <Text style={{ color: palette.text }} numberOfLines={1} className="font-sora-semibold text-[16px]">
-              {project.name}
-            </Text>
-          </View>
-          <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
-            {[
-              project.lead_code,
-              approvedDay ? `Approved ${approvedDay}` : reachedDay ? `Started ${reachedDay}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        </View>
       </View>
 
       {docs.review ? <ChangeRequestCard review={docs.review} /> : null}
@@ -3155,16 +3807,60 @@ function InstanceSelectionCard({
 export function SiteReadinessDetailsBody({
   readiness,
   project,
+  leadId,
 }: {
   readiness: SiteReadinessSummary;
   project: ProjectTrackerData['project'];
+  leadId?: number;
 }) {
   const { palette, isDark } = useTheme();
+  const [draftItems, setDraftItems] = useState(readiness.items);
+  const saveMutation = useSaveSiteReadiness(leadId ?? project.id);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraftItems(readiness.items);
+  }, [readiness.items]);
+
   const total = readiness.items.length;
   const readyCount = readiness.items.filter((i) => i.value === true).length;
   const notReadyCount = readiness.items.filter((i) => i.value === false).length;
   const pendingCount = total - readyCount - notReadyCount;
   const readyPct = total > 0 ? Math.round((readyCount / total) * 100) : 0;
+
+  const setItemValue = (key: string, value: boolean) => {
+    setSaveMessage(null);
+    setDraftItems((prev) =>
+      prev.map((item) => (item.key === key ? { ...item, value } : item)),
+    );
+  };
+
+  const setItemRemark = (key: string, remark: string) => {
+    setSaveMessage(null);
+    setDraftItems((prev) =>
+      prev.map((item) => (item.key === key ? { ...item, remark } : item)),
+    );
+  };
+
+  const handleSave = () => {
+    setSaveMessage(null);
+    saveMutation.mutate(
+      draftItems.map((i) => ({
+        key: i.key,
+        value: i.value,
+        remark: i.remark,
+      })),
+      {
+        onSuccess: () => setSaveMessage('Changes saved'),
+        onError: (err: any) =>
+          setSaveMessage(
+            err?.response?.data?.message ||
+              err?.message ||
+              'Failed to save changes. Please try again.',
+          ),
+      },
+    );
+  };
 
   return (
     <View className="gap-5">
@@ -3246,7 +3942,7 @@ export function SiteReadinessDetailsBody({
               </Text>
             </View>
           ) : (
-            readiness.items.map((item, idx) => {
+            draftItems.map((item, idx) => {
               const isYes = item.value === true;
               const isNo = item.value === false;
               const badgeBg = isYes
@@ -3259,7 +3955,6 @@ export function SiteReadinessDetailsBody({
                 : isNo
                   ? isDark ? '#F87171' : '#B91C1C'
                   : palette.textMuted;
-              const badgeLabel = isYes ? 'Yes' : isNo ? 'No' : 'Pending';
               return (
                 <View
                   key={item.key}
@@ -3287,24 +3982,88 @@ export function SiteReadinessDetailsBody({
                     <Text style={{ color: palette.text }} className="flex-1 font-madefor-medium text-[14px] leading-5">
                       {item.label}
                     </Text>
-                    <View className="rounded-full px-3 py-1" style={{ backgroundColor: badgeBg }}>
-                      <Text className="font-madefor-semibold text-[12px]" style={{ color: badgeText }}>
-                        {badgeLabel}
-                      </Text>
+                    <View className="flex-row items-center gap-1.5">
+                      <Pressable
+                        onPress={() => setItemValue(item.key, true)}
+                        className="rounded-full px-3 py-1"
+                        style={{
+                          backgroundColor: isYes
+                            ? isDark ? '#3B6E4C' : '#16A34A'
+                            : palette.surfaceMuted,
+                        }}
+                      >
+                        <Text
+                          className="font-madefor-semibold text-[12px]"
+                          style={{ color: isYes ? '#FFFFFF' : palette.textMuted }}
+                        >
+                          Yes
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => setItemValue(item.key, false)}
+                        className="rounded-full px-3 py-1"
+                        style={{
+                          backgroundColor: isNo
+                            ? isDark ? '#B91C1C' : '#DC2626'
+                            : palette.surfaceMuted,
+                        }}
+                      >
+                        <Text
+                          className="font-madefor-semibold text-[12px]"
+                          style={{ color: isNo ? '#FFFFFF' : palette.textMuted }}
+                        >
+                          No
+                        </Text>
+                      </Pressable>
                     </View>
                   </View>
-                  {item.remark ? (
-                    <View style={{ backgroundColor: palette.surfaceMuted }} className="mt-2.5 ml-11 rounded-xl px-3 py-2">
-                      <Text className="font-madefor text-[12px] leading-4" style={{ color: palette.textMuted }}>
-                        {item.remark}
-                      </Text>
-                    </View>
-                  ) : null}
+                  <View className="mt-2.5 ml-11">
+                    <TextInput
+                      value={item.remark ?? ''}
+                      onChangeText={(text) => setItemRemark(item.key, text)}
+                      placeholder="Add optional remark..."
+                      placeholderTextColor={palette.textMuted}
+                      multiline
+                      style={{
+                        backgroundColor: palette.surfaceMuted,
+                        color: palette.text,
+                        borderRadius: 12,
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        fontSize: 12,
+                      }}
+                    />
+                  </View>
                 </View>
               );
             })
           )}
         </Card>
+        {total > 0 ? (
+          <View className="mt-4 gap-2">
+            <Pressable
+              onPress={handleSave}
+              disabled={saveMutation.isPending}
+              className="items-center justify-center rounded-2xl py-3.5"
+              style={{
+                backgroundColor: colors.secondary,
+                opacity: saveMutation.isPending ? 0.65 : 1,
+              }}
+            >
+              <Text className="font-sora-semibold text-[15px] text-white">
+                {saveMutation.isPending ? 'Saving...' : 'Save Changes'}
+              </Text>
+            </Pressable>
+            {saveMessage ? (
+              <Text
+                className="text-center font-madefor text-[12px]"
+                style={{ color: saveMutation.isError ? '#DC2626' : palette.textMuted }}
+              >
+                {saveMessage}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
       </View>
 
       {readiness.documents?.length ? (
@@ -3434,9 +4193,9 @@ export function DispatchPlanningDetailsBody({
   const [savedNotice, setSavedNotice] = useState(false);
 
   const dateOptions = (() => {
-    const out: { iso: string; weekday: string; day: string; month: string }[] = [];
+    const out: { iso: string; weekday: string; day: string; month: string; disabled: boolean }[] = [];
     const base = new Date();
-    for (let i = 1; i <= 30; i++) {
+    for (let i = 2; i <= 31; i++) {
       const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
       const yyyy = d.getFullYear();
       const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -3446,6 +4205,7 @@ export function DispatchPlanningDetailsBody({
         weekday: format(d, 'EEE'),
         day: format(d, 'd'),
         month: format(d, 'MMM'),
+        disabled: d.getDay() === 0,
       });
     }
     return out;
@@ -3458,6 +4218,21 @@ export function DispatchPlanningDetailsBody({
   const hasAltContact = Boolean(
     planning.alt_onsite_contact_person_name || planning.alt_onsite_contact_person_number,
   );
+
+  const getLivePhoneError = (raw: string, label: string) => {
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return null;
+    if (!/^[6-9]/.test(digits)) {
+      return `Please enter a valid ${label} starting with 6, 7, 8, or 9.`;
+    }
+    if (digits.length === 10) {
+      const res = validateIndianMobile(digits, label);
+      return res.valid ? null : res.message;
+    }
+    return null;
+  };
+  const primaryPhoneLiveError = getLivePhoneError(contactNumber, 'primary contact number');
+  const altPhoneLiveError = getLivePhoneError(altContactNumber, 'alternate contact number');
 
   const handleSubmit = () => {
     setFormError(null);
@@ -3472,15 +4247,21 @@ export function DispatchPlanningDetailsBody({
       setFormError('Primary contact person name is required.');
       return;
     }
-    const cleanPhone = contactNumber.replace(/\D/g, '');
-    if (cleanPhone.length !== 10) {
-      setFormError('Please enter a valid 10-digit primary contact number.');
+    const primaryPhoneCheck = validateIndianMobile(contactNumber, 'primary contact number');
+    if (!primaryPhoneCheck.valid) {
+      setFormError(primaryPhoneCheck.message);
       return;
     }
-    const cleanAltPhone = altContactNumber.replace(/\D/g, '');
-    if (cleanAltPhone && cleanAltPhone.length !== 10) {
-      setFormError('Alternate contact number must be 10 digits.');
-      return;
+    const cleanPhone = primaryPhoneCheck.clean;
+    const rawAltPhone = altContactNumber.replace(/\D/g, '');
+    let cleanAltPhone = '';
+    if (rawAltPhone) {
+      const altPhoneCheck = validateIndianMobile(rawAltPhone, 'alternate contact number');
+      if (!altPhoneCheck.valid) {
+        setFormError(altPhoneCheck.message);
+        return;
+      }
+      cleanAltPhone = altPhoneCheck.clean;
     }
     const cleanLiftSize = materialLiftSize.trim();
     if (materialLift === true && !cleanLiftSize) {
@@ -3577,15 +4358,23 @@ export function DispatchPlanningDetailsBody({
               contentContainerStyle={{ gap: 8 }}
             >
               {dateOptions.map((opt) => {
-                const active = selectedDate === opt.iso;
+                const active = !opt.disabled && selectedDate === opt.iso;
                 return (
                   <Pressable
                     key={opt.iso}
-                    onPress={() => setSelectedDate(opt.iso)}
+                    disabled={opt.disabled}
+                    onPress={() => {
+                      if (!opt.disabled) setSelectedDate(opt.iso);
+                    }}
                     className="h-[74px] w-[58px] items-center justify-center rounded-[18px] border-[1.5px]"
                     style={{
                       borderColor: active ? colors.secondary : palette.border,
-                      backgroundColor: active ? colors.secondary : palette.surfaceMuted,
+                      backgroundColor: active
+                        ? colors.secondary
+                        : opt.disabled
+                          ? palette.surface
+                          : palette.surfaceMuted,
+                      opacity: opt.disabled ? 0.38 : 1,
                     }}
                   >
                     <Text
@@ -3596,7 +4385,10 @@ export function DispatchPlanningDetailsBody({
                     </Text>
                     <Text
                       className="font-sora-semibold text-[16px]"
-                      style={{ color: active ? '#FFFFFF' : palette.text }}
+                      style={{
+                        color: active ? '#FFFFFF' : opt.disabled ? palette.textMuted : palette.text,
+                        textDecorationLine: opt.disabled ? 'line-through' : 'none',
+                      }}
                     >
                       {opt.day}
                     </Text>
@@ -3610,6 +4402,9 @@ export function DispatchPlanningDetailsBody({
                 );
               })}
             </ScrollView>
+            <Text className="mt-1.5 font-madefor text-[11px]" style={{ color: palette.textMuted }}>
+              Earliest selectable date is 2 days from today (Sundays excluded).
+            </Text>
           </View>
 
           <View>
@@ -3744,7 +4539,10 @@ export function DispatchPlanningDetailsBody({
             </Text>
             <TextInput
               value={contactNumber}
-              onChangeText={(t) => setContactNumber(t.replace(/\D/g, '').slice(0, 10))}
+              onChangeText={(t) => {
+                setContactNumber(t.replace(/\D/g, '').slice(0, 10));
+                if (formError) setFormError(null);
+              }}
               placeholder="10-digit mobile number"
               placeholderTextColor={palette.textMuted}
               keyboardType="phone-pad"
@@ -3752,11 +4550,16 @@ export function DispatchPlanningDetailsBody({
               style={{
                 color: palette.text,
                 backgroundColor: palette.surfaceMuted,
-                borderColor: palette.border,
+                borderColor: primaryPhoneLiveError ? '#DC2626' : palette.border,
                 borderWidth: 1,
               }}
               className="rounded-[14px] px-3.5 py-3 font-madefor text-[14px]"
             />
+            {primaryPhoneLiveError ? (
+              <Text className="mt-1 font-madefor text-[12px] text-[#DC2626]">
+                {primaryPhoneLiveError}
+              </Text>
+            ) : null}
           </View>
 
           <View>
@@ -3790,7 +4593,10 @@ export function DispatchPlanningDetailsBody({
             </Text>
             <TextInput
               value={altContactNumber}
-              onChangeText={(t) => setAltContactNumber(t.replace(/\D/g, '').slice(0, 10))}
+              onChangeText={(t) => {
+                setAltContactNumber(t.replace(/\D/g, '').slice(0, 10));
+                if (formError) setFormError(null);
+              }}
               placeholder="10-digit mobile number"
               placeholderTextColor={palette.textMuted}
               keyboardType="phone-pad"
@@ -3798,11 +4604,16 @@ export function DispatchPlanningDetailsBody({
               style={{
                 color: palette.text,
                 backgroundColor: palette.surfaceMuted,
-                borderColor: palette.border,
+                borderColor: altPhoneLiveError ? '#DC2626' : palette.border,
                 borderWidth: 1,
               }}
               className="rounded-[14px] px-3.5 py-3 font-madefor text-[14px]"
             />
+            {altPhoneLiveError ? (
+              <Text className="mt-1 font-madefor text-[12px] text-[#DC2626]">
+                {altPhoneLiveError}
+              </Text>
+            ) : null}
           </View>
 
           <View>
@@ -4481,10 +5292,17 @@ const kindTone: Record<string, { bg: string; fg: string; icon: string }> = {
   MILESTONE: { bg: '#DCFCE7', fg: '#15803D', icon: trackerIcons.arrow },
 };
 
+const darkKindTone: Record<string, { bg: string; fg: string; icon: string }> = {
+  HOLD: { bg: 'rgba(245,158,11,0.20)', fg: '#FBBF24', icon: trackerIcons.pause },
+  DELAYED: { bg: 'rgba(239,68,68,0.20)', fg: '#F87171', icon: trackerIcons.clock },
+  RESUMED: { bg: 'rgba(59,130,246,0.20)', fg: '#60A5FA', icon: trackerIcons.play },
+  MILESTONE: { bg: 'rgba(34,197,94,0.20)', fg: '#4ADE80', icon: trackerIcons.arrow },
+};
+
 /** A milestone reached: a compact row rather than a card. */
 export function MilestoneRow({ update }: { update: TrackerUpdate }) {
-  const { palette } = useTheme();
-  const tone = kindTone.MILESTONE;
+  const { palette, isDark } = useTheme();
+  const tone = isDark ? darkKindTone.MILESTONE : kindTone.MILESTONE;
   return (
     <View
       className="flex-row items-center gap-3 rounded-2xl border border-dashed px-3.5 py-3"
@@ -4516,11 +5334,11 @@ export function UpdateBody({
   update: TrackerUpdate;
   compact?: boolean;
 }) {
-  const { palette } = useTheme();
+  const { palette, isDark } = useTheme();
   const media = update.files.filter((f) => f.media_type !== 'DOCUMENT');
   const photos = media.filter((f) => f.media_type === 'PHOTO');
   const docs = update.files.filter((f) => f.media_type === 'DOCUMENT');
-  const tone = kindTone[update.kind];
+  const tone = (isDark ? darkKindTone : kindTone)[update.kind];
   const shown = compact ? media.slice(0, 3) : media;
   const extra = compact ? media.length - shown.length : 0;
 
@@ -4873,10 +5691,10 @@ export function InstallationDetailsBody({
                       }}
                     >
                       <Text
-                        className="font-sora-semibold text-[11px]"
+                        className="font-sora-semibold text-[12px]"
                         style={{ color: isOpen ? '#FFFFFF' : colors.secondary }}
                       >
-                        D{dayNumber}
+                        {dayNumber}
                       </Text>
                     </View>
                     {!isLast ? (
