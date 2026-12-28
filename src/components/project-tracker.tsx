@@ -180,14 +180,18 @@ function buildJourneyStages(data: ProjectTrackerData): TrackerStage[] {
                 }
               : s,
           ]
-        : s.key === 'HANDOVER' && data.usable_handover
+        : s.key === 'HANDOVER'
           ? [
               {
                 key: 'USABLE_HANDOVER',
                 name: 'Usable Handover',
-                status: data.usable_handover.completed ? 'COMPLETED' : 'IN_PROGRESS',
-                started_at: data.usable_handover.completed_at,
-                completed_at: data.usable_handover.completed_at,
+                status: data.usable_handover
+                  ? data.usable_handover.completed
+                    ? 'COMPLETED'
+                    : 'IN_PROGRESS'
+                  : 'UPCOMING',
+                started_at: data.usable_handover?.completed_at ?? null,
+                completed_at: data.usable_handover?.completed_at ?? null,
                 original_expected_date: null,
                 latest_expected_date: null,
                 hold: null,
@@ -289,9 +293,7 @@ export function ProjectTracker({
                             ? () => onOpenStage('READY_TO_DISPATCH')
                             : stage.key === 'INSTALLATION' && data.installation && onOpenStage
                             ? () => onOpenStage('INSTALLATION')
-                            : (stage.key as string) === 'USABLE_HANDOVER' && onOpenStage
-                              ? () => onOpenStage('USABLE_HANDOVER')
-                              : stage.key === 'HANDOVER' && data.final_handover && onOpenStage
+                            : stage.key === 'HANDOVER' && data.final_handover && onOpenStage
                                 ? () => onOpenStage('HANDOVER')
                                 : undefined;
 
