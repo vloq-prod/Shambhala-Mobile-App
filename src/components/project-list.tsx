@@ -638,7 +638,7 @@ export function SiteReadinessDetailsScreen({
       onBack={onBack}
       renderBody={(data) =>
         data.site_readiness ? (
-          <SiteReadinessDetailsBody readiness={data.site_readiness} project={data.project} />
+          <SiteReadinessDetailsBody readiness={data.site_readiness} project={data.project} leadId={leadId} />
         ) : (
           <EmptyStageNotice text="Site readiness checklist is not available yet." />
         )

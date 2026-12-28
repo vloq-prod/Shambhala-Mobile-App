@@ -448,6 +448,25 @@ export function useProjectTracker(leadId: number | undefined) {
   });
 }
 
+export function useSaveSiteReadiness(leadId: number | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (
+      items: Array<{ key: string; value: boolean | null; remark?: string | null }>,
+    ) => {
+      const { data } = await apiClient.put<SiteReadinessSummary>(
+        `${PROJECTS_PATH}/${leadId}/site-readiness`,
+        { items },
+      );
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['client-project-tracker', leadId] });
+      qc.invalidateQueries({ queryKey: ['client-projects'] });
+    },
+  });
+}
+
 export function useProjectUpdates(leadId: number | undefined) {
   return useQuery({
     queryKey: ['client-project-updates', leadId],
