@@ -4097,8 +4097,8 @@ export function DispatchPlanningDetailsBody({
                             {initials}
                           </Text>
                         </View>
-                        <View className="flex-1">
-                          <View className="flex-row items-center gap-2">
+                        <View className="flex-1 min-w-0">
+                          <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
                             <Text
                               style={{ color: palette.text }}
                               className="font-sora-semibold text-[15px]"
@@ -4107,7 +4107,7 @@ export function DispatchPlanningDetailsBody({
                               {contact.name}
                             </Text>
                             <View
-                              className="rounded-full px-2 py-0.5"
+                              className="rounded-full px-2 py-0.5 shrink-0"
                               style={{ backgroundColor: palette.surfaceMuted }}
                             >
                               <Text
