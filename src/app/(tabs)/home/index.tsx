@@ -1,7 +1,10 @@
-import { router } from 'expo-router';
-import { type ReactNode, useState } from 'react';
+import { useFocusEffect, useRootNavigationState, useRouter } from 'expo-router';
+import { type ReactNode, useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
+  Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -45,6 +48,7 @@ import {
   projectTitle,
   stageLabel,
   stageProgress,
+  primaryClientProjects,
   useClientProjects,
   useProjectTracker,
 } from '@/lib/projects-api';
@@ -60,11 +64,29 @@ function greeting() {
 }
 
 export default function HomeScreen() {
+  const router = useRouter();
+  const rootNavState = useRootNavigationState();
   const auth = useAppSelector((state) => state.auth);
-  const { palette } = useTheme();
+  const { palette, isDark } = useTheme();
   const padding = useTabScreenPadding();
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const [selectedId, setSelectedId] = useState<number | undefined>();
+  const [exitModalOpen, setExitModalOpen] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'android') return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (sheet) {
+          setSheet(null);
+          return true;
+        }
+        setExitModalOpen(true);
+        return true;
+      });
+      return () => sub.remove();
+    }, [sheet]),
+  );
 
   // Demo-only preview controls.
   const [scenario, setScenario] = useState<PreviewScenario>('production');
@@ -82,7 +104,7 @@ export default function HomeScreen() {
 
   const bookings: ClientBooking[] = IS_DEMO
     ? mockBookings(projectCount)
-    : (projects.data ?? []).map((p) => ({
+    : primaryClientProjects(projects.data).map((p) => ({
         id: p.id,
         lead_code: p.lead_code,
         name: projectTitle(p, 'Your project'),
@@ -103,31 +125,47 @@ export default function HomeScreen() {
 
   if (isArchitect && !IS_DEMO) {
     return (
-      <ArchitectHome
-        displayName={displayName}
-        projects={projects.data}
-        isPending={projects.isPending}
-        isError={projects.isError}
-        isRefetching={projects.isRefetching}
-        onRefresh={() => void projects.refetch()}
-        complaintsEnabled={complaintsEnabled}
-        complaints={complaints}
-      />
+      <>
+        <ArchitectHome
+          displayName={displayName}
+          projects={projects.data}
+          isPending={projects.isPending}
+          isError={projects.isError}
+          isRefetching={projects.isRefetching}
+          onRefresh={() => void projects.refetch()}
+          complaintsEnabled={complaintsEnabled}
+          complaints={complaints}
+        />
+        <ExitAppModal
+          visible={exitModalOpen}
+          onCancel={() => setExitModalOpen(false)}
+          onExit={() => {
+            setExitModalOpen(false);
+            BackHandler.exitApp();
+          }}
+        />
+      </>
     );
   }
 
-  const openTracker = () =>
-    activeId === undefined
-      ? router.navigate('/project')
-      : router.navigate({
-          pathname: '/project/[leadId]',
-          params: { leadId: String(activeId), from: 'home' },
-        });
-  const openPayments = () =>
+  const openTracker = () => {
+    if (!rootNavState?.key) return;
+    if (activeId === undefined) {
+      router.navigate('/project');
+    } else {
+      router.navigate({
+        pathname: '/project/[leadId]',
+        params: { leadId: String(activeId), from: 'home' },
+      });
+    }
+  };
+  const openPayments = () => {
+    if (!rootNavState?.key) return;
     router.push({
       pathname: '/home/payments',
       params: { projectId: String(activeId), ...(IS_DEMO ? { scenario } : {}) },
     });
+  };
 
   const [pulling, setPulling] = useState(false);
   const refresh = () => {
@@ -206,32 +244,52 @@ export default function HomeScreen() {
                 <Text className="text-secondary">.</Text>
               </Text>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Notifications, new updates"
-              hitSlop={8}
-              onPress={() => router.push('/home/notifications' as never)}
-              style={{ backgroundColor: palette.surface, borderColor: palette.border }}
-              className="h-12 w-12 items-center justify-center rounded-full border active:opacity-70"
-            >
-              <Icon d={dashIcons.bell} color={palette.primary} size={22} />
-              {tracker.data?.needs_usable_handover_confirmation ||
-              tracker.data?.needs_final_handover_confirmation ||
-              tracker.data?.needs_dispatch_planning_details ||
-              tracker.data?.is_so_value_received ||
-              tracker.data?.current?.key === 'SITE_READINESS' ||
-              (tracker.data?.stages?.find((s) => s.key === 'PRODUCTION')?.status === 'COMPLETED' &&
-                tracker.data?.stages?.find((s) => s.key === 'SITE_READINESS')?.status !==
-                  'COMPLETED') ||
-              tracker.data?.can_give_servicing_feedback ||
-              tracker.data?.can_give_handover_feedback ||
-              tracker.data?.can_give_usable_handover_feedback ? (
-                <View
-                  className="absolute right-[11px] top-[10px] h-[10px] w-[10px] rounded-full border-2 border-white"
-                  style={{ backgroundColor: '#EF4444' }}
-                />
-              ) : null}
-            </Pressable>
+            {(() => {
+              const hasClientAction = Boolean(
+                tracker.data?.client_docs?.review?.can_decide ||
+                  tracker.data?.needs_usable_handover_confirmation ||
+                  tracker.data?.needs_final_handover_confirmation ||
+                  tracker.data?.needs_dispatch_planning_details,
+              );
+              const hasNotification = Boolean(
+                hasClientAction ||
+                  tracker.data?.is_so_value_received ||
+                  tracker.data?.current?.key === 'SITE_READINESS' ||
+                  tracker.data?.can_give_servicing_feedback ||
+                  tracker.data?.can_give_handover_feedback ||
+                  tracker.data?.can_give_usable_handover_feedback,
+              );
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Notifications, new updates"
+                  hitSlop={8}
+                  onPress={() => router.push('/home/notifications' as never)}
+                  style={{
+                    backgroundColor: hasClientAction
+                      ? isDark
+                        ? 'rgba(226,88,39,0.22)'
+                        : '#FFF3ED'
+                      : palette.surface,
+                    borderColor: hasClientAction ? colors.secondary : palette.border,
+                    borderWidth: hasClientAction ? 1.5 : 1,
+                  }}
+                  className="h-12 w-12 items-center justify-center rounded-full active:opacity-70"
+                >
+                  <Icon
+                    d={dashIcons.bell}
+                    color={hasClientAction ? colors.secondary : palette.primary}
+                    size={22}
+                  />
+                  {hasNotification ? (
+                    <View
+                      className="absolute right-[9px] top-[9px] h-[11px] w-[11px] rounded-full border-2 border-white"
+                      style={{ backgroundColor: hasClientAction ? colors.secondary : '#EF4444' }}
+                    />
+                  ) : null}
+                </Pressable>
+              );
+            })()}
           </View>
 
           {activeId !== undefined ? (
@@ -240,7 +298,11 @@ export default function HomeScreen() {
 
           {data ? (
             <>
-              <DashboardHero data={data} onPress={openTracker} />
+              <DashboardHero
+                data={data}
+                servicing={tracker.data?.servicing}
+                onPress={openTracker}
+              />
 
               <PendingProjectActions
                 data={tracker.data}
@@ -292,12 +354,18 @@ export default function HomeScreen() {
                 </View>
               ) : null}
 
-              <SectionTitle>Payments</SectionTitle>
-              <PaymentsCard
-                payments={data.payments}
-                stages={tracker.data?.stages}
-                onViewAll={openPayments}
-              />
+              {data.payments.booking_value > 0 ||
+              data.payments.paid > 0 ||
+              data.payments.receipts.length > 0 ? (
+                <>
+                  <SectionTitle>Payments</SectionTitle>
+                  <PaymentsCard
+                    payments={data.payments}
+                    stages={tracker.data?.stages}
+                    onViewAll={openPayments}
+                  />
+                </>
+              ) : null}
 
               {data.team.length ? (
                 <>
@@ -348,7 +416,90 @@ export default function HomeScreen() {
       </ScrollView>
 
       {data ? <DashboardSheets open={sheet} onChange={setSheet} data={data} /> : null}
+
+      <ExitAppModal
+        visible={exitModalOpen}
+        onCancel={() => setExitModalOpen(false)}
+        onExit={() => {
+          setExitModalOpen(false);
+          BackHandler.exitApp();
+        }}
+      />
     </View>
+  );
+}
+
+function ExitAppModal({
+  visible,
+  onCancel,
+  onExit,
+}: {
+  visible: boolean;
+  onCancel: () => void;
+  onExit: () => void;
+}) {
+  const { palette, isDark } = useTheme();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <Pressable
+        onPress={onCancel}
+        className="flex-1 items-center justify-center bg-black/50 px-6"
+      >
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          className="w-full max-w-[330px] rounded-[24px] p-6"
+          style={{
+            backgroundColor: palette.surface,
+            borderWidth: 1,
+            borderColor: palette.border,
+          }}
+        >
+          <View
+            className="h-12 w-12 items-center justify-center self-center rounded-full"
+            style={{ backgroundColor: isDark ? 'rgba(226,88,39,0.18)' : '#FFF1EB' }}
+          >
+            <Icon
+              d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"
+              color={colors.secondary}
+              size={20}
+            />
+          </View>
+          <Text
+            style={{ color: palette.text }}
+            className="mt-4 text-center font-sora-semibold text-[18px]"
+          >
+            Exit app?
+          </Text>
+          <Text
+            style={{ color: palette.textMuted }}
+            className="mt-1.5 text-center font-madefor text-[13.5px] leading-[19px]"
+          >
+            Are you sure you want to close Shambhala Setu?
+          </Text>
+          <View className="mt-5 flex-row gap-2.5">
+            <Pressable
+              onPress={onCancel}
+              className="flex-1 items-center rounded-[12px] py-3 active:opacity-80"
+              style={{
+                backgroundColor: palette.surfaceMuted,
+                borderWidth: 1,
+                borderColor: palette.border,
+              }}
+            >
+              <Text style={{ color: palette.text }} className="font-madefor-semibold text-[14px]">
+                Cancel
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={onExit}
+              className="flex-1 items-center rounded-[12px] bg-secondary py-3 active:opacity-85"
+            >
+              <Text className="font-madefor-semibold text-[14px] text-white">Exit</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -550,6 +701,7 @@ function ArchitectHome({
   const { palette } = useTheme();
   const [query, setQuery] = useState('');
   const [selectedBucket, setSelectedBucket] = useState<string | null>(null);
+  const router = useRouter();
   const [sortBy, setSortBy] = useState<ArchitectSort>('newest');
 
   const allLeads = projects ?? [];

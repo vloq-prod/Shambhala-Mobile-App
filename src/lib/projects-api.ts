@@ -314,6 +314,22 @@ export interface TrackerUpdate {
   files: TrackerFile[];
 }
 
+export interface PreProductionSummary {
+  tech_check_started_at: string | null;
+  tech_check_completed_at: string | null;
+  order_login_started_at: string | null;
+  order_login_completed_at: string | null;
+  total_instances: number;
+  tech_check_count: number;
+  order_login_count: number;
+  production_count: number;
+  items: {
+    id: number;
+    title: string;
+    step: 'TECH_CHECK' | 'ORDER_LOGIN' | 'PRODUCTION';
+  }[];
+}
+
 /** Client Project Tracker for one booking. */
 export interface ProjectTrackerData {
   project: {
@@ -330,6 +346,7 @@ export interface ProjectTrackerData {
   expected_completion: { original: string | null; latest: string | null };
   current: CurrentStage | null;
   is_pre_production?: boolean;
+  pre_production?: PreProductionSummary | null;
   stages: TrackerStage[];
   booking: BookingConfirmation | null;
   final_measurement?: FinalMeasurementSummary | null;
@@ -667,6 +684,21 @@ export function useSubmitDispatchPlanning(leadId: number | undefined) {
       void queryClient.invalidateQueries({ queryKey: ['client-project-tracker'] });
     },
   });
+}
+
+export function isSmallOrderProject(
+  project: Pick<ClientProject, 'lead_code' | 'product_types'>,
+) {
+  return (
+    /^SO\d*-/i.test(project.lead_code) ||
+    project.product_types.some((pt) => pt.type.toLowerCase() === 'small order')
+  );
+}
+
+export function primaryClientProjects(projects: ClientProject[] | undefined) {
+  if (!projects?.length) return [];
+  const main = projects.filter((p) => !isSmallOrderProject(p));
+  return main.length > 0 ? main : projects;
 }
 
 /** Heading for a project: its product types, e.g. "Kitchen & Wardrobe" or "Kitchen, Wardrobe +1 more". */

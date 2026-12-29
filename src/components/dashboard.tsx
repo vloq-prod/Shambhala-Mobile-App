@@ -4,7 +4,12 @@ import type { PropsWithChildren, ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { formatDay, StatusChip } from '@/components/project-tracker';
+import {
+  formatDay,
+  formatMonthYear,
+  formatServiceOrdinal,
+  StatusChip,
+} from '@/components/project-tracker';
 import { cardShadow, Icon, icons } from '@/components/project-ui';
 import { dashboardImages, projectPhoto } from '@/constants/dashboard-images';
 import { colors } from '@/constants/theme';
@@ -17,7 +22,7 @@ import {
   type TeamMember,
 } from '@/lib/dashboard-api';
 import type { ClientBooking } from '@/lib/dashboard-mock';
-import type { TrackerStage } from '@/lib/projects-api';
+import type { ProjectTrackerData, TrackerStage } from '@/lib/projects-api';
 
 // Home dashboard building blocks. Read-only for the client.
 
@@ -238,12 +243,33 @@ export function ProgressRing({
 
 /* --------------------------------- Hero ---------------------------------- */
 
-export function DashboardHero({ data, onPress }: { data: DashboardData; onPress?: () => void }) {
+export function DashboardHero({
+  data,
+  servicing,
+  onPress,
+  compact = false,
+  percentOverride,
+  stageNameOverride,
+}: {
+  data: DashboardData;
+  servicing?: ProjectTrackerData['servicing'];
+  onPress?: () => void;
+  compact?: boolean;
+  percentOverride?: number;
+  stageNameOverride?: string;
+}) {
+  const { isDark } = useTheme();
   const isPostHandover = data.completed || data.current?.key === 'SERVICING';
-  const percent = isPostHandover
-    ? 100
-    : Math.round((data.milestones_completed / data.milestones_total) * 100);
+  const percent =
+    percentOverride ??
+    (isPostHandover
+      ? 100
+      : Math.round((data.milestones_completed / data.milestones_total) * 100));
   const stageNo = isPostHandover ? data.milestones_total : data.milestones_completed + 1;
+  const nextService = servicing?.services?.find(
+    (s) => s.status !== 'completed' && s.status !== 'rejected',
+  );
+  const nextServiceMonth = nextService ? formatMonthYear(nextService.scheduled_for) : null;
 
   return (
     <Pressable
@@ -252,13 +278,63 @@ export function DashboardHero({ data, onPress }: { data: DashboardData; onPress?
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={onPress ? `${data.project.name}, open project details` : undefined}
       accessibilityHint={onPress ? 'Opens project details screen' : undefined}
-      className={`overflow-hidden rounded-[28px] bg-primary px-5 pb-5 pt-[22px] ${
+      style={isDark ? { borderWidth: 1, borderColor: 'rgba(245,239,234,0.16)' } : undefined}
+      className={`overflow-hidden ${compact ? 'rounded-[22px]' : 'rounded-[28px]'} bg-primary ${
         onPress ? 'active:opacity-90' : ''
       }`}
     >
       <PhotoBackdrop source={projectPhoto(data.project.id)} />
 
-      <View className="flex-row items-center justify-between gap-3">
+      {compact ? (
+        <View className="flex-row items-center gap-3.5 px-4 py-3.5">
+          <ProgressRing percent={percent} size={72} stroke={6}>
+            <Text
+              className="font-sora-semibold text-[18px] tracking-[-0.4px] text-white"
+              accessibilityLabel={`${percent} percent complete`}
+            >
+              {`${percent}%`}
+            </Text>
+            <Text className="font-madefor text-[9px] text-white/60">complete</Text>
+          </ProgressRing>
+
+          <View className="h-11 w-[1px] bg-white/15" />
+
+          <View className="flex-1 min-w-0">
+            <Text className="font-madefor text-[12px] text-white/70" numberOfLines={1}>
+              {data.project.name}
+            </Text>
+            <Text className="mt-0.5 font-sora-semibold text-[17px] leading-[22px] text-white" numberOfLines={1}>
+              {stageNameOverride ?? (data.completed ? 'Handed over' : (data.current?.name ?? '—'))}
+            </Text>
+            {(() => {
+              const compactDate =
+                data.actual_ready_date ||
+                data.current?.started_at ||
+                data.current?.expected_date;
+              if (!compactDate) return null;
+              return (
+                <View className="mt-1 flex-row items-center gap-2">
+                  <Text className="font-madefor text-[12px] text-white/75" numberOfLines={1}>
+                    {formatDay(compactDate)}
+                  </Text>
+                  <View className="rounded-full bg-white/15 px-2 py-0.5">
+                    <Text className="font-madefor-medium text-[10px] text-white">
+                      {inDays(compactDate)}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })()}
+          </View>
+
+          <View className="flex-row items-center gap-1.5">
+            {data.completed ? <StatusChip status="COMPLETED" onDark /> : null}
+            {onPress ? <Icon d={icons.chevronRight} color="rgba(255,255,255,0.75)" size={18} /> : null}
+          </View>
+        </View>
+      ) : (
+      <View className="px-5 pb-5 pt-[22px]">
+        <View className="flex-row items-center justify-between gap-3">
         <Text className="font-madefor text-[12px] uppercase tracking-[1px] text-white/70">
           {`Booking · ${data.project.lead_code}`}
         </Text>
@@ -316,7 +392,14 @@ export function DashboardHero({ data, onPress }: { data: DashboardData; onPress?
 
       {/* Actual ready date sits at the top of the dashboard once production is ready. */}
       {data.actual_ready_date ? (
-        <View className="mt-5 flex-row items-center gap-3 rounded-[18px] bg-white/10 px-4 py-3.5">
+        <View
+          className="mt-5 flex-row items-center gap-3 rounded-[18px] px-4 py-3.5"
+          style={{
+            backgroundColor: 'rgba(23,18,16,0.58)',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.16)',
+          }}
+        >
           <View
             className="h-10 w-10 items-center justify-center rounded-full"
             style={{ backgroundColor: colors.secondary }}
@@ -324,16 +407,49 @@ export function DashboardHero({ data, onPress }: { data: DashboardData; onPress?
             <Icon d={dashIcons.truck} color="#FFFFFF" size={19} />
           </View>
           <View className="flex-1">
-            <Text className="font-madefor text-[12px] text-white/70">Actual ready date</Text>
+            <Text className="font-madefor-medium text-[12px] text-white/90">Actual Dispatch date</Text>
             <Text className="mt-0.5 font-sora-semibold text-[16px] text-white">
               {formatDay(data.actual_ready_date)}
             </Text>
           </View>
-          <Text className="font-madefor-medium text-[12px] text-white/70">
+          <Text className="font-madefor-medium text-[12px] text-white/90">
             {inDays(data.actual_ready_date)}
           </Text>
         </View>
       ) : null}
+
+      {isPostHandover && nextService ? (
+        <View
+          className="mt-7 flex-row items-center gap-3 rounded-[18px] px-4 py-3.5"
+          style={{
+            backgroundColor: 'rgba(23,18,16,0.58)',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.16)',
+          }}
+        >
+          <View
+            className="h-10 w-10 items-center justify-center rounded-full"
+            style={{ backgroundColor: colors.secondary }}
+          >
+            <Icon d={dashIcons.calendar} color="#FFFFFF" size={18} />
+          </View>
+          <View className="flex-1">
+            <Text className="font-madefor-medium text-[12px] text-white/90">
+              {`Next: ${formatServiceOrdinal(nextService.service_no)} Service${
+                nextService.service_type === 'amc' ? ' (AMC)' : ''
+              }`}
+            </Text>
+            <Text className="mt-0.5 font-sora-semibold text-[16px] text-white">
+              {nextServiceMonth ?? 'To be confirmed'}
+            </Text>
+          </View>
+          <View className="rounded-full bg-white/15 px-2.5 py-1">
+            <Text className="font-madefor-medium text-[11px] text-white">Upcoming</Text>
+          </View>
+        </View>
+      ) : null}
+      </View>
+      )}
     </Pressable>
   );
 }
@@ -431,13 +547,17 @@ function TimelineRow({
         <Text className="mt-1.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           {now
             ? [
-                started ? `Started ${formatDay(started)}` : null,
-                `Expected ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`,
+                started && (stage.key === 'PRODUCTION' || stage.key === 'INSTALLATION')
+                  ? `Started ${formatDay(started)}`
+                  : null,
+                stage.key === 'SITE_READINESS' || stage.key === 'FINAL_MEASUREMENT'
+                  ? `Scheduled on ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`
+                  : `Expected ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`,
               ]
                 .filter(Boolean)
                 .join('  ·  ')
             : stage.expected_date
-              ? `Expected ${formatDay(stage.expected_date)}`
+              ? `${stage.key === 'SITE_READINESS' || stage.key === 'FINAL_MEASUREMENT' ? 'Scheduled on' : 'Expected'} ${formatDay(stage.expected_date)}`
               : 'Date to be confirmed'}
         </Text>
       </View>
@@ -478,10 +598,15 @@ export function PaymentsCard({
   onViewAll: () => void;
 }) {
   const { palette } = useTheme();
-  const milestone = computeMilestonePayments(stages);
+  const hasBookingPayment = Boolean(
+    payments.booking_approved || payments.paid > 0 || payments.receipts.length > 0,
+  );
+  const milestone = computeMilestonePayments(stages, undefined, hasBookingPayment);
   const latestMilestone = milestone?.receipts[0];
   const latestFallback = payments.receipts[0];
-  const hasValue = milestone !== null || payments.booking_value > 0;
+  const hasValue =
+    payments.booking_value > 0 ||
+    (milestone !== null && milestone.paidPct > 0);
   const paidPct = milestone
     ? milestone.paidPct
     : payments.booking_value > 0
