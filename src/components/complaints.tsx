@@ -1537,11 +1537,11 @@ export function FeedbackGiven({ complaint }: { complaint: ClientComplaint }) {
           </View>
         ) : null}
         {df.remarks ? (
-          <Text className="mt-1 font-madefor text-[13px]" style={{ color: body }}>
+          <Text className="mt-1 font-madefor text-[13px]" style={{ color: palette.textMuted }}>
             {`“${df.remarks}”`}
           </Text>
         ) : null}
-        <Text className="mt-2 font-madefor text-[11px]" style={{ color: muted }}>
+        <Text className="mt-2 font-madefor text-[11px]" style={{ color: palette.textMuted }}>
           Submitted on {formatDay(df.submitted_at)}
         </Text>
       </InfoCard>

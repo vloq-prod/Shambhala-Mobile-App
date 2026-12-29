@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   RefreshControl,
@@ -62,6 +61,12 @@ export default function ComplaintScreen() {
     amount: number;
     repair: boolean;
   } | null>(null);
+  const [donePopup, setDonePopup] = useState<{
+    badge?: string;
+    title: string;
+    message: string;
+    buttonLabel?: string;
+  } | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawReason, setWithdrawReason] = useState('');
   const [withdrawBusy, runWithdraw] = useAction();
@@ -109,7 +114,16 @@ export default function ComplaintScreen() {
     (c.status === 'under_review' || c.status === 'more_info') &&
     (!c.review || c.review.outcome === 'more_info');
 
-  const done = (message: string) => Alert.alert('Done', message);
+  const done = (
+    message: string,
+    options?: { badge?: string; title?: string; buttonLabel?: string },
+  ) =>
+    setDonePopup({
+      badge: options?.badge,
+      title: options?.title ?? 'Done',
+      message,
+      buttonLabel: options?.buttonLabel ?? 'Got it',
+    });
 
   return (
     <View className="flex-1" style={{ backgroundColor: palette.background }}>
@@ -208,7 +222,11 @@ export default function ComplaintScreen() {
                 complaint={c}
                 onSubmit={async (payload) => {
                   await actions.giveFeedback(c.id, payload);
-                  done('Thank you for your feedback!');
+                  done('Your feedback has been submitted and helps us serve you better.', {
+                    badge: 'Feedback submitted',
+                    title: 'Thank you!',
+                    buttonLabel: 'Done',
+                  });
                 }}
               />
             ) : null}
@@ -416,6 +434,63 @@ export default function ComplaintScreen() {
 
             <View className="mt-5 w-full flex-row">
               <PrimaryButton label="Got it" flex onPress={() => setVisitPayPopup(null)} />
+            </View>
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={donePopup !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDonePopup(null)}
+        statusBarTranslucent
+      >
+        <View className="flex-1 items-center justify-center bg-black/55 px-6">
+          <View
+            accessibilityViewIsModal
+            style={{
+              backgroundColor: palette.surface,
+              borderWidth: 1,
+              borderColor: palette.border,
+            }}
+            className="w-full max-w-[360px] items-center rounded-[28px] p-6"
+          >
+            <View
+              className="h-14 w-14 items-center justify-center rounded-full"
+              style={{ backgroundColor: 'rgba(34,197,94,0.16)' }}
+            >
+              <Icon d={cIcons.check} color="#22C55E" size={26} />
+            </View>
+
+            {donePopup?.badge ? (
+              <View className="mt-4 rounded-full bg-secondary/12 px-3 py-1">
+                <Text className="font-madefor-semibold text-[11px] uppercase tracking-[0.8px] text-secondary">
+                  {donePopup.badge}
+                </Text>
+              </View>
+            ) : null}
+
+            <Text
+              accessibilityRole="header"
+              style={{ color: palette.text }}
+              className="mt-3 text-center font-sora-semibold text-[21px] tracking-[-0.4px]"
+            >
+              {donePopup?.title}
+            </Text>
+
+            <Text
+              style={{ color: palette.textMuted }}
+              className="mt-2 text-center font-madefor text-[14px] leading-[20px]"
+            >
+              {donePopup?.message}
+            </Text>
+
+            <View className="mt-5 w-full flex-row">
+              <PrimaryButton
+                label={donePopup?.buttonLabel ?? 'Got it'}
+                flex
+                onPress={() => setDonePopup(null)}
+              />
             </View>
           </View>
         </View>
