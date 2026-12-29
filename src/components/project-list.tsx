@@ -15,6 +15,7 @@ import {
   HandoverDetailsView,
   InstallationDetailsBody,
   MilestoneRow,
+  PreProductionDetailsBody,
   ProductionDetailsView,
   ProjectTracker,
   ServicingDetailsView,
@@ -298,6 +299,8 @@ export function ProjectTrackerScreen({
                         ? '/project/dispatch-planning/[leadId]'
                         : stageKey === 'DISPATCH'
                           ? '/project/dispatch/[leadId]'
+                        : (stageKey as string) === 'PRE_PRODUCTION'
+                          ? '/project/pre-production/[leadId]'
                         : stageKey === 'PRODUCTION'
                           ? '/project/production/[leadId]'
                           : stageKey === 'READY_TO_DISPATCH'
@@ -546,6 +549,29 @@ function EmptyStageNotice({ text }: { text: string }) {
         {text}
       </Text>
     </View>
+  );
+}
+
+export function PreProductionDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      navTitle="Pre-production"
+      onBack={onBack}
+      renderBody={(data) =>
+        data.pre_production ? (
+          <PreProductionDetailsBody preProduction={data.pre_production} project={data.project} />
+        ) : (
+          <EmptyStageNotice text="Pre-production details are not available yet." />
+        )
+      }
+    />
   );
 }
 
