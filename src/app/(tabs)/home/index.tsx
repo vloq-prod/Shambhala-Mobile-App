@@ -65,6 +65,8 @@ function greeting() {
 }
 
 export default function HomeScreen() {
+  const router = useRouter();
+  const rootNavState = useRootNavigationState();
   const auth = useAppSelector((state) => state.auth);
   // CRM staff get their own dashboard (web CRM look, vendor DB theme).
   if (!IS_DEMO && auth.accountType === 'system_user' && auth.user) {
