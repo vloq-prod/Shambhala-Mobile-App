@@ -1,7 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { type ReactElement, useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
@@ -343,10 +343,33 @@ function StageDetailShell({
   onBack: () => void;
   renderBody: (data: NonNullable<ReturnType<typeof useProjectTracker>['data']>) => React.ReactNode;
 }) {
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const padding = useTabScreenPadding();
   const { palette } = useTheme();
   const tracker = useProjectTracker(leadId);
   const project = tracker.data?.project;
+
+  const handleBack = useCallback(() => {
+    if (from === 'chat' && leadId !== undefined) {
+      router.replace({
+        pathname: '/project/[leadId]',
+        params: { leadId: String(leadId) },
+      });
+      return;
+    }
+    onBack();
+  }, [from, leadId, onBack]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (from !== 'chat' || leadId === undefined) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        handleBack();
+        return true;
+      });
+      return () => sub.remove();
+    }, [from, leadId, handleBack]),
+  );
 
   return (
     <View className="flex-1" style={{ backgroundColor: palette.background }}>
@@ -362,7 +385,7 @@ function StageDetailShell({
         {navTitle ? (
           <View className="mb-3 flex-row items-center gap-3.5">
             <Pressable
-              onPress={onBack}
+              onPress={handleBack}
               accessibilityRole="button"
               accessibilityLabel={`Back from ${navTitle}`}
               hitSlop={8}
@@ -380,7 +403,7 @@ function StageDetailShell({
           </View>
         ) : (
           <>
-            <BackButton label="Back to project" onPress={onBack} />
+            <BackButton label="Back to project" onPress={handleBack} />
             {title ? (
               <>
                 <Text style={{ color: palette.text }} className="mt-3 font-sora-semibold text-[24px] tracking-[-0.8px]">
