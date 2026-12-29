@@ -9,7 +9,7 @@ import {
 } from '@/components/project-list';
 import { StaffModulesScreen } from '@/components/staff-modules';
 import { TabPlaceholder } from '@/components/tab-placeholder';
-import { useClientProjects } from '@/lib/projects-api';
+import { primaryClientProjects, useClientProjects } from '@/lib/projects-api';
 import { useAppSelector } from '@/store';
 import { IS_DEMO } from '@/lib/demo';
 
@@ -19,6 +19,7 @@ export default function ProjectScreen() {
   const isArchitect = accountType === 'architect';
   const user = useAppSelector((state) => state.auth.user);
   const projects = useClientProjects();
+  const visibleProjects = primaryClientProjects(projects.data);
 
   // Team members get the web CRM's module menu.
   if (accountType === 'system_user' && user && !IS_DEMO) return <StaffModulesScreen user={user} />;
@@ -27,21 +28,21 @@ export default function ProjectScreen() {
   if (!isClient && !isArchitect && !IS_DEMO) return <TabPlaceholder title="Project" />;
 
   // A single booking opens straight to its tracker for clients.
-  if (isClient && projects.data?.length === 1)
-    return <ProjectTrackerScreen leadId={projects.data[0].id} />;
+  if (isClient && visibleProjects.length === 1)
+    return <ProjectTrackerScreen leadId={visibleProjects[0].id} />;
 
   return (
     <ProjectListScreen
       header={
         <>
           <ScreenTitle title={isArchitect ? 'Leads' : 'Projects'} />
-          {projects.data?.length ? (
+          {visibleProjects.length ? (
             <SectionLabel>{isArchitect ? 'Assigned leads' : 'Your projects'}</SectionLabel>
           ) : null}
         </>
       }
       query={projects}
-      data={projects.data}
+      data={visibleProjects}
       keyOf={(project) => String(project.id)}
       renderItem={(project) => (
         <ProjectCard
