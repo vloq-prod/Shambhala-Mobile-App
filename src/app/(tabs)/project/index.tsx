@@ -8,7 +8,7 @@ import {
   SectionLabel,
 } from '@/components/project-list';
 import { TabPlaceholder } from '@/components/tab-placeholder';
-import { useClientProjects } from '@/lib/projects-api';
+import { primaryClientProjects, useClientProjects } from '@/lib/projects-api';
 import { useAppSelector } from '@/store';
 import { IS_DEMO } from '@/lib/demo';
 
@@ -17,25 +17,26 @@ export default function ProjectScreen() {
   const isClient = accountType === 'client';
   const isArchitect = accountType === 'architect';
   const projects = useClientProjects();
+  const visibleProjects = primaryClientProjects(projects.data);
 
   // Project details are for clients and architects; team members get their screens later.
   if (!isClient && !isArchitect && !IS_DEMO) return <TabPlaceholder title="Project" />;
 
   // A single booking opens straight to its tracker for clients.
-  if (isClient && projects.data?.length === 1) return <ProjectTrackerScreen leadId={projects.data[0].id} />;
+  if (isClient && visibleProjects.length === 1) return <ProjectTrackerScreen leadId={visibleProjects[0].id} />;
 
   return (
     <ProjectListScreen
       header={
         <>
           <ScreenTitle title={isArchitect ? 'Leads' : 'Projects'} />
-          {projects.data?.length ? (
+          {visibleProjects.length ? (
             <SectionLabel>{isArchitect ? 'Assigned leads' : 'Your projects'}</SectionLabel>
           ) : null}
         </>
       }
       query={projects}
-      data={projects.data}
+      data={visibleProjects}
       keyOf={(project) => String(project.id)}
       renderItem={(project) => (
         <ProjectCard

@@ -48,6 +48,7 @@ import {
   projectTitle,
   stageLabel,
   stageProgress,
+  primaryClientProjects,
   useClientProjects,
   useProjectTracker,
 } from '@/lib/projects-api';
@@ -103,7 +104,7 @@ export default function HomeScreen() {
 
   const bookings: ClientBooking[] = IS_DEMO
     ? mockBookings(projectCount)
-    : (projects.data ?? []).map((p) => ({
+    : primaryClientProjects(projects.data).map((p) => ({
         id: p.id,
         lead_code: p.lead_code,
         name: projectTitle(p, 'Your project'),

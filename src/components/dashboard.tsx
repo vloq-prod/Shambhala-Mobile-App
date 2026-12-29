@@ -247,16 +247,24 @@ export function DashboardHero({
   data,
   servicing,
   onPress,
+  compact = false,
+  percentOverride,
+  stageNameOverride,
 }: {
   data: DashboardData;
   servicing?: ProjectTrackerData['servicing'];
   onPress?: () => void;
+  compact?: boolean;
+  percentOverride?: number;
+  stageNameOverride?: string;
 }) {
   const { isDark } = useTheme();
   const isPostHandover = data.completed || data.current?.key === 'SERVICING';
-  const percent = isPostHandover
-    ? 100
-    : Math.round((data.milestones_completed / data.milestones_total) * 100);
+  const percent =
+    percentOverride ??
+    (isPostHandover
+      ? 100
+      : Math.round((data.milestones_completed / data.milestones_total) * 100));
   const stageNo = isPostHandover ? data.milestones_total : data.milestones_completed + 1;
   const nextService = servicing?.services?.find(
     (s) => s.status !== 'completed' && s.status !== 'rejected',
@@ -271,12 +279,60 @@ export function DashboardHero({
       accessibilityLabel={onPress ? `${data.project.name}, open project details` : undefined}
       accessibilityHint={onPress ? 'Opens project details screen' : undefined}
       style={isDark ? { borderWidth: 1, borderColor: 'rgba(245,239,234,0.16)' } : undefined}
-      className={`overflow-hidden rounded-[28px] bg-primary ${
+      className={`overflow-hidden ${compact ? 'rounded-[22px]' : 'rounded-[28px]'} bg-primary ${
         onPress ? 'active:opacity-90' : ''
       }`}
     >
       <PhotoBackdrop source={projectPhoto(data.project.id)} />
 
+      {compact ? (
+        <View className="flex-row items-center gap-3.5 px-4 py-3.5">
+          <ProgressRing percent={percent} size={72} stroke={6}>
+            <Text
+              className="font-sora-semibold text-[18px] tracking-[-0.4px] text-white"
+              accessibilityLabel={`${percent} percent complete`}
+            >
+              {`${percent}%`}
+            </Text>
+            <Text className="font-madefor text-[9px] text-white/60">complete</Text>
+          </ProgressRing>
+
+          <View className="h-11 w-[1px] bg-white/15" />
+
+          <View className="flex-1 min-w-0">
+            <Text className="font-madefor text-[12px] text-white/70" numberOfLines={1}>
+              {data.project.name}
+            </Text>
+            <Text className="mt-0.5 font-sora-semibold text-[17px] leading-[22px] text-white" numberOfLines={1}>
+              {stageNameOverride ?? (data.completed ? 'Handed over' : (data.current?.name ?? '—'))}
+            </Text>
+            {(() => {
+              const compactDate =
+                data.actual_ready_date ||
+                data.current?.started_at ||
+                data.current?.expected_date;
+              if (!compactDate) return null;
+              return (
+                <View className="mt-1 flex-row items-center gap-2">
+                  <Text className="font-madefor text-[12px] text-white/75" numberOfLines={1}>
+                    {formatDay(compactDate)}
+                  </Text>
+                  <View className="rounded-full bg-white/15 px-2 py-0.5">
+                    <Text className="font-madefor-medium text-[10px] text-white">
+                      {inDays(compactDate)}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })()}
+          </View>
+
+          <View className="flex-row items-center gap-1.5">
+            {data.completed ? <StatusChip status="COMPLETED" onDark /> : null}
+            {onPress ? <Icon d={icons.chevronRight} color="rgba(255,255,255,0.75)" size={18} /> : null}
+          </View>
+        </View>
+      ) : (
       <View className="px-5 pb-5 pt-[22px]">
         <View className="flex-row items-center justify-between gap-3">
         <Text className="font-madefor text-[12px] uppercase tracking-[1px] text-white/70">
@@ -393,6 +449,7 @@ export function DashboardHero({
         </View>
       ) : null}
       </View>
+      )}
     </Pressable>
   );
 }

@@ -1,8 +1,11 @@
 import { format, parseISO } from 'date-fns';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { type PropsWithChildren, type ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { DashboardHero } from '@/components/dashboard';
+import { useProjectDashboard } from '@/lib/dashboard-api';
 import { Alert, Linking, Modal, Pressable, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -32,6 +35,7 @@ import {
   type FinalMeasurementSummary,
   type InstallationSummary,
   type ProductionSummary,
+  type ClientProject,
   type ProjectTrackerData,
   type ServicingFeedback,
   type SiteReadinessSummary,
@@ -40,7 +44,11 @@ import {
   type TrackerFile,
   type TrackerStage,
   type TrackerUpdate,
+  isSmallOrderProject,
+  stageLabel,
+  useClientProjects,
   useConfirmFinalHandover,
+  useProjectTracker,
   useConfirmUsableHandover,
   useSaveSiteReadiness,
   useSubmitDispatchPlanning,
@@ -150,6 +158,46 @@ function Card({ children, className = '' }: PropsWithChildren<{ className?: stri
 }
 
 function buildJourneyStages(data: ProjectTrackerData): TrackerStage[] {
+  const isSmallOrder = /^SO\d*-/i.test(data.project.lead_code);
+  if (isSmallOrder) {
+    const allowed = new Set(['PRODUCTION', 'DISPATCH_PLANNING', 'DISPATCH', 'INSTALLATION']);
+    return data.stages
+      .filter((s) => allowed.has(s.key))
+      .flatMap((s) =>
+        s.key === 'PRODUCTION'
+          ? [
+              {
+                key: 'PRE_PRODUCTION' as TrackerStage['key'],
+                name: 'Order Login',
+                status: data.is_pre_production
+                  ? ('IN_PROGRESS' as const)
+                  : s.status === 'COMPLETED' || s.status === 'IN_PROGRESS'
+                    ? ('COMPLETED' as const)
+                    : ('PENDING' as const),
+                started_at: s.started_at,
+                completed_at: data.is_pre_production ? null : s.started_at,
+                original_expected_date: null,
+                latest_expected_date: null,
+                hold: null,
+                sub_stage_count: 0,
+                revised: false,
+                items: [],
+              },
+              data.is_pre_production
+                ? {
+                    ...s,
+                    status: 'PENDING' as const,
+                    started_at: null,
+                    completed_at: null,
+                  }
+                : s,
+            ]
+          : s.key === 'INSTALLATION'
+            ? [{ ...s, name: 'Under installation' }]
+            : [s],
+      );
+  }
+
   return data.stages
     .filter((s) => s.key !== 'SERVICING')
     .flatMap((s) =>
@@ -206,6 +254,60 @@ function buildJourneyStages(data: ProjectTrackerData): TrackerStage[] {
     );
 }
 
+function SmallOrderHeroCard({ smallOrder }: { smallOrder: ClientProject }) {
+  const { palette } = useTheme();
+  const dash = useProjectDashboard(smallOrder.id, true);
+  const tracker = useProjectTracker(smallOrder.id);
+  const openDetails = () =>
+    router.push({
+      pathname: '/project/[leadId]',
+      params: { leadId: String(smallOrder.id) },
+    });
+
+  const smallOrderStages = tracker.data ? buildJourneyStages(tracker.data) : [];
+  const percentOverride = tracker.data
+    ? Math.min(
+        100,
+        smallOrderStages.filter((s) => s.status === 'COMPLETED').length * 20,
+      )
+    : undefined;
+  const activeStage =
+    smallOrderStages.find((s) => s.status === 'IN_PROGRESS') ??
+    [...smallOrderStages].reverse().find((s) => s.status === 'COMPLETED') ??
+    smallOrderStages[0];
+
+  if (dash.data) {
+    return (
+      <DashboardHero
+        data={dash.data}
+        compact
+        percentOverride={percentOverride}
+        stageNameOverride={activeStage?.name}
+        onPress={openDetails}
+      />
+    );
+  }
+
+  return (
+    <Card>
+      <Pressable
+        onPress={openDetails}
+        className="flex-row items-center justify-between gap-3 px-[18px] py-3.5"
+      >
+        <View className="flex-1 min-w-0">
+          <Text style={{ color: palette.text }} className="font-sora-semibold text-[14px]" numberOfLines={1}>
+            {smallOrder.lead_code}
+          </Text>
+          <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[12px]" numberOfLines={1}>
+            {stageLabel(smallOrder.stage)}
+          </Text>
+        </View>
+        <Icon d={trackerIcons.chevronRight} color={palette.textMuted} size={16} />
+      </Pressable>
+    </Card>
+  );
+}
+
 export function ProjectTracker({
   data,
   onOpenUpdates,
@@ -238,24 +340,46 @@ export function ProjectTracker({
 }) {
   const { palette } = useTheme();
   const { current, project } = data;
+  const isSmallOrder = /^SO\d*-/i.test(project.lead_code);
+  const allProjects = useClientProjects();
+  const linkedSmallOrders = isSmallOrder
+    ? []
+    : (allProjects.data ?? []).filter(
+        (p) =>
+          p.id !== project.id &&
+          isSmallOrderProject(p) &&
+          p.lead_code.replace(/^SO\d*-/i, '') === project.lead_code,
+      );
   return (
     <View>
       <Overview data={data} />
-      {project.completed ? (
-        <ReadOnlyNotice />
-      ) : current?.hold ? (
-        <HoldCard stage={current} />
-      ) : current ? (
-        <CurrentStageCard stage={current} servicing={data.servicing} />
+      {!isSmallOrder ? (
+        <>
+          {project.completed ? (
+            <ReadOnlyNotice />
+          ) : current?.hold ? (
+            <HoldCard stage={current} />
+          ) : current ? (
+            <CurrentStageCard stage={current} servicing={data.servicing} />
+          ) : null}
+
+          <PendingProjectActions
+            data={data}
+            onOpenDesignReview={onOpenStage ? () => onOpenStage('CLIENT_APPROVAL') : undefined}
+            onOpenDispatchPlanning={onOpenStage ? () => onOpenStage('DISPATCH_PLANNING') : undefined}
+            onUsableHandoverLayout={onUsableHandoverLayout}
+            onHandoverLayout={onHandoverLayout}
+          />
+        </>
       ) : null}
 
-      <PendingProjectActions
-        data={data}
-        onOpenDesignReview={onOpenStage ? () => onOpenStage('CLIENT_APPROVAL') : undefined}
-        onOpenDispatchPlanning={onOpenStage ? () => onOpenStage('DISPATCH_PLANNING') : undefined}
-        onUsableHandoverLayout={onUsableHandoverLayout}
-        onHandoverLayout={onHandoverLayout}
-      />
+      {linkedSmallOrders.length > 0 ? (
+        <View className="mt-5 gap-3">
+          {linkedSmallOrders.map((so) => (
+            <SmallOrderHeroCard key={so.id} smallOrder={so} />
+          ))}
+        </View>
+      ) : null}
 
       <SectionHeading>Project journey</SectionHeading>
       <Card className="px-[18px] pb-1.5">
@@ -315,6 +439,8 @@ export function ProjectTracker({
           })}
       </Card>
 
+      {!isSmallOrder ? (
+        <>
       {data.usable_handover && data.usable_handover_feedback ? (
         <View onLayout={(e) => onUsableHandoverLayout?.(e.nativeEvent.layout.y)}>
           <UsableHandoverFeedbackSection data={data} />
@@ -409,6 +535,8 @@ export function ProjectTracker({
           </Text>
         </Card>
       )}
+        </>
+      ) : null}
 
       <BrandMark />
     </View>

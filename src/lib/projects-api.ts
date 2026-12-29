@@ -686,6 +686,21 @@ export function useSubmitDispatchPlanning(leadId: number | undefined) {
   });
 }
 
+export function isSmallOrderProject(
+  project: Pick<ClientProject, 'lead_code' | 'product_types'>,
+) {
+  return (
+    /^SO\d*-/i.test(project.lead_code) ||
+    project.product_types.some((pt) => pt.type.toLowerCase() === 'small order')
+  );
+}
+
+export function primaryClientProjects(projects: ClientProject[] | undefined) {
+  if (!projects?.length) return [];
+  const main = projects.filter((p) => !isSmallOrderProject(p));
+  return main.length > 0 ? main : projects;
+}
+
 /** Heading for a project: its product types, e.g. "Kitchen & Wardrobe" or "Kitchen, Wardrobe +1 more". */
 export function projectTitle(project: ClientProject | undefined, fallback = 'Project') {
   const types = project?.product_types.map((p) => p.type) ?? [];

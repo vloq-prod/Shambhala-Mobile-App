@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { BackHandler } from 'react-native';
 
 import { ProjectTrackerScreen } from '@/components/project-list';
-import { useClientProjects } from '@/lib/projects-api';
+import { primaryClientProjects, useClientProjects } from '@/lib/projects-api';
 
 // Client Project Tracker for one booking.
 export default function ProjectTrackerRoute() {
@@ -14,7 +14,7 @@ export default function ProjectTrackerRoute() {
   }>();
   const id = Number(leadId);
   const projects = useClientProjects();
-  const hasMultipleProjects = (projects.data?.length ?? 0) > 1;
+  const hasMultipleProjects = primaryClientProjects(projects.data).length > 1;
 
   const goHome = useCallback(() => {
     if (router.canDismiss()) {
