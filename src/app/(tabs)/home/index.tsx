@@ -139,6 +139,9 @@ function ClientHomeScreen() {
     'there';
   const displayName = IS_DEMO ? DEMO_CLIENT_NAME : name;
 
+  // Hooks must run before the architect early return below.
+  const [pulling, setPulling] = useState(false);
+
   if (isArchitect && !IS_DEMO) {
     return (
       <>
@@ -183,7 +186,6 @@ function ClientHomeScreen() {
     });
   };
 
-  const [pulling, setPulling] = useState(false);
   const refresh = () => {
     setPulling(true);
     void Promise.all([
