@@ -297,7 +297,9 @@ export function ProjectTracker({
                             ? () => onOpenStage('READY_TO_DISPATCH')
                             : stage.key === 'INSTALLATION' && data.installation && onOpenStage
                             ? () => onOpenStage('INSTALLATION')
-                            : stage.key === 'HANDOVER' && data.final_handover && onOpenStage
+                            : (stage.key as string) === 'USABLE_HANDOVER' && data.usable_handover && onOpenStage
+                              ? () => onOpenStage('USABLE_HANDOVER')
+                              : stage.key === 'HANDOVER' && data.final_handover && onOpenStage
                                 ? () => onOpenStage('HANDOVER')
                                 : undefined;
 
