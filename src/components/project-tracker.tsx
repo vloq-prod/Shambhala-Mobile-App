@@ -2072,11 +2072,36 @@ function Overview({ data }: { data: ProjectTrackerData }) {
   const { project, current, expected_completion: expected } = data;
   const isScheduledCurrent =
     current?.key === 'SITE_READINESS' || current?.key === 'FINAL_MEASUREMENT';
+  const isServicingCurrent = current?.key === 'SERVICING';
+  const nextService = isServicingCurrent
+    ? data.servicing?.services?.find((s) => s.status !== 'completed' && s.status !== 'rejected')
+    : undefined;
+  const nextServiceDate = nextService ? formatMonthYear(nextService.scheduled_for) : null;
+  const allServicesDone = isServicingCurrent && Boolean(data.servicing?.completed);
   const headerDate = isScheduledCurrent
     ? (current?.latest_expected_date ?? current?.original_expected_date ?? expected.latest)
     : expected.latest;
+  const headerLabel = isScheduledCurrent
+    ? 'Scheduled on'
+    : isServicingCurrent
+      ? nextService
+        ? `Next: ${formatServiceOrdinal(nextService.service_no)} Service${
+            nextService.service_type === 'amc' ? ' (AMC)' : ''
+          }`
+        : allServicesDone
+          ? 'Servicing status'
+          : 'Next service'
+      : 'Expected completion';
+  const headerValue = isServicingCurrent
+    ? nextService
+      ? (nextServiceDate ?? 'To be confirmed')
+      : allServicesDone
+        ? 'All completed'
+        : 'To be confirmed'
+    : (formatDay(headerDate) ?? 'To be confirmed');
   const changed =
     !isScheduledCurrent &&
+    !isServicingCurrent &&
     Boolean(expected.latest && expected.original && expected.latest !== expected.original);
 
   return (
@@ -2133,12 +2158,8 @@ function Overview({ data }: { data: ProjectTrackerData }) {
             </Text>
           </View>
           <View className="flex-1">
-            <Text className="font-madefor text-[12px] text-white/70">
-              {isScheduledCurrent ? 'Scheduled on' : 'Expected completion'}
-            </Text>
-            <Text className="mt-1 font-sora-semibold text-[17px] text-white">
-              {formatDay(headerDate) ?? 'To be confirmed'}
-            </Text>
+            <Text className="font-madefor text-[12px] text-white/70">{headerLabel}</Text>
+            <Text className="mt-1 font-sora-semibold text-[17px] text-white">{headerValue}</Text>
             {changed ? (
               <Text className="mt-0.5 font-madefor text-[12px] text-white/70">
                 {`Originally ${formatDay(expected.original)}`}

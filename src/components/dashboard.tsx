@@ -279,8 +279,15 @@ export function DashboardHero({
 
       <View className="px-5 pb-5 pt-[22px]">
         <View className="flex-row items-center justify-between gap-3">
-        <Text className="font-madefor text-[12px] uppercase tracking-[1px] text-white/70">
-          {`Booking · ${data.project.lead_code}`}
+        <Text
+          className="font-madefor-semibold text-[13px] uppercase tracking-[1px] text-white"
+          style={{
+            textShadowColor: 'rgba(0,0,0,0.5)',
+            textShadowOffset: { width: 0, height: 1 },
+            textShadowRadius: 4,
+          }}
+        >
+          {data.project.lead_code}
         </Text>
         <View className="flex-row items-center gap-2">
           {data.completed ? <StatusChip status="COMPLETED" onDark /> : null}
