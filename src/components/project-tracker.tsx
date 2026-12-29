@@ -224,6 +224,7 @@ export function ProjectTracker({
       | 'SITE_READINESS'
       | 'DISPATCH_PLANNING'
       | 'DISPATCH'
+      | 'PRE_PRODUCTION'
       | 'PRODUCTION'
       | 'READY_TO_DISPATCH'
       | 'INSTALLATION'
@@ -288,13 +289,17 @@ export function ProjectTracker({
                         ? () => onOpenStage('DISPATCH_PLANNING')
                         : stage.key === 'DISPATCH' && data.dispatch && onOpenStage
                           ? () => onOpenStage('DISPATCH')
+                        : (stage.key as string) === 'PRE_PRODUCTION' && onOpenStage
+                          ? () => onOpenStage('PRE_PRODUCTION')
                         : stage.key === 'PRODUCTION' && onOpenStage
                           ? () => onOpenStage('PRODUCTION')
                           : stage.key === 'READY_TO_DISPATCH' && onOpenStage
                             ? () => onOpenStage('READY_TO_DISPATCH')
                             : stage.key === 'INSTALLATION' && data.installation && onOpenStage
                             ? () => onOpenStage('INSTALLATION')
-                            : stage.key === 'HANDOVER' && data.final_handover && onOpenStage
+                            : (stage.key as string) === 'USABLE_HANDOVER' && data.usable_handover && onOpenStage
+                              ? () => onOpenStage('USABLE_HANDOVER')
+                              : stage.key === 'HANDOVER' && data.final_handover && onOpenStage
                                 ? () => onOpenStage('HANDOVER')
                                 : undefined;
 
@@ -5935,6 +5940,162 @@ function DayMediaGallery({ documents }: { documents: TrackerDocument[] }) {
         initialIndex={mediaIndex ?? 0}
         onClose={() => setMediaIndex(null)}
       />
+    </View>
+  );
+}
+
+/** Dedicated Pre-production (Tech Check & Order Login) detail view. */
+export function PreProductionDetailsBody({
+  preProduction,
+  project,
+}: {
+  preProduction: NonNullable<ProjectTrackerData['pre_production']>;
+  project: ProjectTrackerData['project'];
+}) {
+  const { palette, isDark } = useTheme();
+  const tcDone = Boolean(preProduction.tech_check_completed_at);
+  const olDone = Boolean(preProduction.order_login_completed_at);
+  const olStarted = Boolean(preProduction.order_login_started_at);
+
+  const renderStepCard = ({
+    title,
+    subtitle,
+    startedAt,
+    completedAt,
+    statusLabel,
+    tone,
+  }: {
+    title: string;
+    subtitle: string;
+    startedAt: string | null;
+    completedAt: string | null;
+    statusLabel: string;
+    tone: 'done' | 'active' | 'pending';
+  }) => {
+    const bg =
+      tone === 'done'
+        ? isDark
+          ? 'rgba(59,110,76,0.22)'
+          : '#E5F2E8'
+        : tone === 'active'
+          ? isDark
+            ? 'rgba(226,88,39,0.2)'
+            : '#FFF1EB'
+          : palette.surfaceMuted;
+    const fg =
+      tone === 'done'
+        ? isDark
+          ? '#6EE7B7'
+          : '#3B6E4C'
+        : tone === 'active'
+          ? colors.secondary
+          : palette.textMuted;
+
+    return (
+      <Card className="p-4">
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="flex-1">
+            <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
+              {title}
+            </Text>
+            <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[12px]">
+              {subtitle}
+            </Text>
+          </View>
+          <View className="rounded-full px-2.5 py-1" style={{ backgroundColor: bg }}>
+            <Text className="font-madefor-semibold text-[11px]" style={{ color: fg }}>
+              {statusLabel}
+            </Text>
+          </View>
+        </View>
+
+        <View className="mt-3.5 flex-row gap-2.5">
+          <View
+            className="flex-1 rounded-2xl px-3 py-2.5"
+            style={{ backgroundColor: palette.surfaceMuted }}
+          >
+            <Text
+              className="font-madefor text-[11px] uppercase tracking-[0.5px]"
+              style={{ color: palette.textMuted }}
+            >
+              Start date
+            </Text>
+            <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[14px]">
+              {startedAt ? formatDay(startedAt) : 'Pending'}
+            </Text>
+          </View>
+          <View
+            className="flex-1 rounded-2xl px-3 py-2.5"
+            style={{ backgroundColor: palette.surfaceMuted }}
+          >
+            <Text
+              className="font-madefor text-[11px] uppercase tracking-[0.5px]"
+              style={{ color: palette.textMuted }}
+            >
+              Completion date
+            </Text>
+            <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[14px]">
+              {completedAt ? formatDay(completedAt) : 'Pending'}
+            </Text>
+          </View>
+        </View>
+      </Card>
+    );
+  };
+
+  return (
+    <View className="gap-4">
+      <View className="items-center px-2 pt-2">
+        <View
+          className="mb-3.5 h-14 w-14 items-center justify-center rounded-full"
+          style={{
+            backgroundColor: olDone
+              ? isDark
+                ? 'rgba(59,110,76,0.22)'
+                : '#E5F2E8'
+              : isDark
+                ? 'rgba(226,88,39,0.2)'
+                : '#FFF1EB',
+          }}
+        >
+          <Icon
+            d={olDone ? trackerIcons.check : trackerIcons.clock}
+            color={olDone ? (isDark ? '#6EE7B7' : '#3B6E4C') : colors.secondary}
+            size={22}
+          />
+        </View>
+        <Text
+          style={{ color: palette.text }}
+          className="text-center font-sora-semibold text-[24px] tracking-[-0.6px]"
+        >
+          {olDone ? 'Pre-production done' : 'Pre-production'}
+          <Text className="text-secondary">.</Text>
+        </Text>
+        <Text
+          className="mt-1 text-center font-madefor text-[14px]"
+          style={{ color: palette.textMuted }}
+        >
+          {project.name} · {project.lead_code}
+        </Text>
+      </View>
+
+      {renderStepCard({
+        title: 'Technical Check',
+        subtitle: 'Measurements & design verification before order login',
+        startedAt: preProduction.tech_check_started_at,
+        completedAt: preProduction.tech_check_completed_at,
+        statusLabel: tcDone ? 'Completed' : 'In progress',
+        tone: tcDone ? 'done' : 'active',
+      })}
+
+      {renderStepCard({
+        title: 'Order Login',
+        subtitle: 'Preparing production files & logging order for factory',
+        startedAt: preProduction.order_login_started_at,
+        completedAt: preProduction.order_login_completed_at,
+        statusLabel: olDone ? 'Completed' : olStarted ? 'In progress' : 'Pending',
+        tone: olDone ? 'done' : olStarted ? 'active' : 'pending',
+      })}
     </View>
   );
 }

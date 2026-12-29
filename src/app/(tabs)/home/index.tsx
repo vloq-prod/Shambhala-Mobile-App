@@ -1,7 +1,10 @@
-import { useRootNavigationState, useRouter } from 'expo-router';
-import { type ReactNode, useState } from 'react';
+import { useFocusEffect, useRootNavigationState, useRouter } from 'expo-router';
+import { type ReactNode, useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
+  Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -81,6 +84,22 @@ function ClientHomeScreen() {
   const padding = useTabScreenPadding();
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const [selectedId, setSelectedId] = useState<number | undefined>();
+  const [exitModalOpen, setExitModalOpen] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'android') return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (sheet) {
+          setSheet(null);
+          return true;
+        }
+        setExitModalOpen(true);
+        return true;
+      });
+      return () => sub.remove();
+    }, [sheet]),
+  );
 
   // Demo-only preview controls.
   const [scenario, setScenario] = useState<PreviewScenario>('production');
@@ -119,16 +138,26 @@ function ClientHomeScreen() {
 
   if (isArchitect && !IS_DEMO) {
     return (
-      <ArchitectHome
-        displayName={displayName}
-        projects={projects.data}
-        isPending={projects.isPending}
-        isError={projects.isError}
-        isRefetching={projects.isRefetching}
-        onRefresh={() => void projects.refetch()}
-        complaintsEnabled={complaintsEnabled}
-        complaints={complaints}
-      />
+      <>
+        <ArchitectHome
+          displayName={displayName}
+          projects={projects.data}
+          isPending={projects.isPending}
+          isError={projects.isError}
+          isRefetching={projects.isRefetching}
+          onRefresh={() => void projects.refetch()}
+          complaintsEnabled={complaintsEnabled}
+          complaints={complaints}
+        />
+        <ExitAppModal
+          visible={exitModalOpen}
+          onCancel={() => setExitModalOpen(false)}
+          onExit={() => {
+            setExitModalOpen(false);
+            BackHandler.exitApp();
+          }}
+        />
+      </>
     );
   }
 
@@ -400,7 +429,90 @@ function ClientHomeScreen() {
       </ScrollView>
 
       {data ? <DashboardSheets open={sheet} onChange={setSheet} data={data} /> : null}
+
+      <ExitAppModal
+        visible={exitModalOpen}
+        onCancel={() => setExitModalOpen(false)}
+        onExit={() => {
+          setExitModalOpen(false);
+          BackHandler.exitApp();
+        }}
+      />
     </View>
+  );
+}
+
+function ExitAppModal({
+  visible,
+  onCancel,
+  onExit,
+}: {
+  visible: boolean;
+  onCancel: () => void;
+  onExit: () => void;
+}) {
+  const { palette, isDark } = useTheme();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <Pressable
+        onPress={onCancel}
+        className="flex-1 items-center justify-center bg-black/50 px-6"
+      >
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          className="w-full max-w-[330px] rounded-[24px] p-6"
+          style={{
+            backgroundColor: palette.surface,
+            borderWidth: 1,
+            borderColor: palette.border,
+          }}
+        >
+          <View
+            className="h-12 w-12 items-center justify-center self-center rounded-full"
+            style={{ backgroundColor: isDark ? 'rgba(226,88,39,0.18)' : '#FFF1EB' }}
+          >
+            <Icon
+              d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"
+              color={colors.secondary}
+              size={20}
+            />
+          </View>
+          <Text
+            style={{ color: palette.text }}
+            className="mt-4 text-center font-sora-semibold text-[18px]"
+          >
+            Exit app?
+          </Text>
+          <Text
+            style={{ color: palette.textMuted }}
+            className="mt-1.5 text-center font-madefor text-[13.5px] leading-[19px]"
+          >
+            Are you sure you want to close Shambhala Setu?
+          </Text>
+          <View className="mt-5 flex-row gap-2.5">
+            <Pressable
+              onPress={onCancel}
+              className="flex-1 items-center rounded-[12px] py-3 active:opacity-80"
+              style={{
+                backgroundColor: palette.surfaceMuted,
+                borderWidth: 1,
+                borderColor: palette.border,
+              }}
+            >
+              <Text style={{ color: palette.text }} className="font-madefor-semibold text-[14px]">
+                Cancel
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={onExit}
+              className="flex-1 items-center rounded-[12px] bg-secondary py-3 active:opacity-85"
+            >
+              <Text className="font-madefor-semibold text-[14px] text-white">Exit</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 

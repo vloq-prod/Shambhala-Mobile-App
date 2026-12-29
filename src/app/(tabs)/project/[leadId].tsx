@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { BackHandler } from 'react-native';
 
 import { ProjectTrackerScreen } from '@/components/project-list';
+import { useClientProjects } from '@/lib/projects-api';
 
 // Client Project Tracker for one booking.
 export default function ProjectTrackerRoute() {
@@ -12,6 +13,8 @@ export default function ProjectTrackerRoute() {
     from?: string;
   }>();
   const id = Number(leadId);
+  const projects = useClientProjects();
+  const hasMultipleProjects = (projects.data?.length ?? 0) > 1;
 
   const goHome = useCallback(() => {
     if (router.canDismiss()) {
@@ -30,31 +33,33 @@ export default function ProjectTrackerRoute() {
     }
   }, []);
 
+  const handleBack = useCallback(() => {
+    if (from === 'home') {
+      goHome();
+      return;
+    }
+    if (hasMultipleProjects) {
+      goToProjectList();
+      return;
+    }
+    goHome();
+  }, [from, hasMultipleProjects, goHome, goToProjectList]);
+
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (from === 'home') {
-          goHome();
-        } else {
-          goToProjectList();
-        }
+        handleBack();
         return true;
       });
       return () => sub.remove();
-    }, [from, goHome, goToProjectList]),
+    }, [handleBack]),
   );
 
   return (
     <ProjectTrackerScreen
       leadId={Number.isInteger(id) ? id : undefined}
       focus={focus}
-      onBack={() => {
-        if (from === 'home') {
-          goHome();
-          return;
-        }
-        goToProjectList();
-      }}
+      onBack={handleBack}
     />
   );
 }

@@ -387,6 +387,7 @@ function ChatView({ chat }: { chat: ChatController }) {
       | '/project/site-readiness/[leadId]'
       | '/project/dispatch-planning/[leadId]'
       | '/project/dispatch/[leadId]'
+      | '/project/pre-production/[leadId]'
       | '/project/production/[leadId]'
       | '/project/installation/[leadId]'
       | '/project/usable-handover/[leadId]'
@@ -413,12 +414,13 @@ function ChatView({ chat }: { chat: ChatController }) {
         pathname = '/project/client-approval/[leadId]';
       else if (title.includes('site readiness')) pathname = '/project/site-readiness/[leadId]';
       else if (title.includes('dispatch planning')) pathname = '/project/dispatch-planning/[leadId]';
+      else if (title.includes('pre-production')) pathname = '/project/pre-production/[leadId]';
       else if (title.includes('production')) pathname = '/project/production/[leadId]';
       else if (title.includes('installation')) pathname = '/project/installation/[leadId]';
       else if (title.includes('servicing')) pathname = '/project/servicing/[leadId]';
     }
 
-    router.push({ pathname, params: { leadId } });
+    router.push({ pathname, params: { leadId, from: 'chat' } });
   };
 
   const { isDark, palette } = useTheme();
