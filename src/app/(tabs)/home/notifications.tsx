@@ -112,9 +112,6 @@ export default function NotificationsScreen() {
   const showDispatchPlanningForm = Boolean(tracker.data?.needs_dispatch_planning_details);
   const showUsableHandoverConfirm = Boolean(tracker.data?.needs_usable_handover_confirmation);
   const showFinalHandoverConfirm = Boolean(tracker.data?.needs_final_handover_confirmation);
-  const showPaymentReminder = Boolean(tracker.data?.is_so_value_received);
-  const showSiteReadinessPaymentReminder =
-    tracker.data?.current?.key === 'SITE_READINESS';
   const showServicing = Boolean(tracker.data?.can_give_servicing_feedback) && !dismissedServicing;
   const showHandover = Boolean(tracker.data?.can_give_handover_feedback) && !dismissedHandover;
   const showUsableHandover =
@@ -153,8 +150,6 @@ export default function NotificationsScreen() {
     showDispatchPlanningForm ||
     showUsableHandoverConfirm ||
     showFinalHandoverConfirm ||
-    showPaymentReminder ||
-    showSiteReadinessPaymentReminder ||
     showServicing ||
     showHandover ||
     showUsableHandover ||
@@ -166,8 +161,6 @@ export default function NotificationsScreen() {
     Number(showDispatchPlanningForm) +
     Number(showUsableHandoverConfirm) +
     Number(showFinalHandoverConfirm) +
-    Number(showPaymentReminder) +
-    Number(showSiteReadinessPaymentReminder) +
     Number(showServicing) +
     Number(showHandover) +
     Number(showUsableHandover) +
@@ -324,8 +317,6 @@ export default function NotificationsScreen() {
                   showDispatchPlanningForm ||
                   showUsableHandoverConfirm ||
                   showFinalHandoverConfirm ||
-                  showPaymentReminder ||
-                  showSiteReadinessPaymentReminder ||
                   showUsableHandover ||
                   showHandover ||
                   showServicing ||
@@ -382,8 +373,6 @@ export default function NotificationsScreen() {
                 (showDispatchPlanningForm ||
                   showUsableHandoverConfirm ||
                   showFinalHandoverConfirm ||
-                  showPaymentReminder ||
-                  showSiteReadinessPaymentReminder ||
                   showUsableHandover ||
                   showHandover ||
                   showServicing ||
@@ -439,8 +428,6 @@ export default function NotificationsScreen() {
                     showDispatchPlanningForm ||
                     showUsableHandoverConfirm ||
                     showFinalHandoverConfirm ||
-                    showPaymentReminder ||
-                    showSiteReadinessPaymentReminder ||
                     showUsableHandover ||
                     showHandover ||
                     showServicing ||
@@ -497,8 +484,6 @@ export default function NotificationsScreen() {
                 {showDispatchPlanningForm &&
                 (showUsableHandoverConfirm ||
                   showFinalHandoverConfirm ||
-                  showPaymentReminder ||
-                  showSiteReadinessPaymentReminder ||
                   showUsableHandover ||
                   showHandover ||
                   showServicing ||
@@ -548,8 +533,6 @@ export default function NotificationsScreen() {
 
                 {showUsableHandoverConfirm &&
                 (showFinalHandoverConfirm ||
-                  showPaymentReminder ||
-                  showSiteReadinessPaymentReminder ||
                   showUsableHandover ||
                   showHandover ||
                   showServicing ||
@@ -598,66 +581,10 @@ export default function NotificationsScreen() {
                 ) : null}
 
                 {showFinalHandoverConfirm &&
-                (showPaymentReminder ||
-                  showSiteReadinessPaymentReminder ||
-                  showUsableHandover ||
+                (showUsableHandover ||
                   showHandover ||
                   showServicing ||
                   chatUnread > 0) ? (
-                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
-                ) : null}
-
-                {showSiteReadinessPaymentReminder && activeId !== undefined ? (
-                  <Pressable
-                    onPress={() =>
-                      router.navigate({
-                        pathname: '/project/site-readiness/[leadId]',
-                        params: { leadId: String(activeId) },
-                      })
-                    }
-                    className="flex-row items-center gap-3 p-4 active:opacity-80"
-                  >
-                    <CircleIcon
-                      d={CARD_PATH}
-                      bg="rgba(226, 88, 39, 0.12)"
-                      stroke={colors.secondary}
-                    />
-                    <View className="flex-1">
-                      <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
-                        Payment Reminder · 30% Site Readiness
-                      </Text>
-                      <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
-                        Your project is ready for Site Readiness. Tap to open.
-                      </Text>
-                    </View>
-                  </Pressable>
-                ) : null}
-
-                {showSiteReadinessPaymentReminder &&
-                (showPaymentReminder || showUsableHandover || showHandover || showServicing || chatUnread > 0) ? (
-                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
-                ) : null}
-
-                {showPaymentReminder ? (
-                  <View className="flex-row items-center gap-3 p-4">
-                    <CircleIcon
-                      d={CARD_PATH}
-                      bg="rgba(226, 88, 39, 0.12)"
-                      stroke={colors.secondary}
-                    />
-                    <View className="flex-1">
-                      <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
-                        Payment Reminder · 60% Payment
-                      </Text>
-                      <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
-                        Please complete your 60% payment.
-                      </Text>
-                    </View>
-                  </View>
-                ) : null}
-
-                {showPaymentReminder &&
-                (showUsableHandover || showHandover || showServicing || chatUnread > 0) ? (
                   <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
                 ) : null}
 
