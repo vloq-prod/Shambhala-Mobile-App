@@ -1,7 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { type ReactElement, useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
@@ -15,6 +15,7 @@ import {
   HandoverDetailsView,
   InstallationDetailsBody,
   MilestoneRow,
+  PreProductionDetailsBody,
   ProductionDetailsView,
   ProjectTracker,
   ServicingDetailsView,
@@ -298,6 +299,8 @@ export function ProjectTrackerScreen({
                         ? '/project/dispatch-planning/[leadId]'
                         : stageKey === 'DISPATCH'
                           ? '/project/dispatch/[leadId]'
+                        : (stageKey as string) === 'PRE_PRODUCTION'
+                          ? '/project/pre-production/[leadId]'
                         : stageKey === 'PRODUCTION'
                           ? '/project/production/[leadId]'
                           : stageKey === 'READY_TO_DISPATCH'
@@ -340,10 +343,33 @@ function StageDetailShell({
   onBack: () => void;
   renderBody: (data: NonNullable<ReturnType<typeof useProjectTracker>['data']>) => React.ReactNode;
 }) {
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const padding = useTabScreenPadding();
   const { palette } = useTheme();
   const tracker = useProjectTracker(leadId);
   const project = tracker.data?.project;
+
+  const handleBack = useCallback(() => {
+    if (from === 'chat' && leadId !== undefined) {
+      router.replace({
+        pathname: '/project/[leadId]',
+        params: { leadId: String(leadId) },
+      });
+      return;
+    }
+    onBack();
+  }, [from, leadId, onBack]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (from !== 'chat' || leadId === undefined) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        handleBack();
+        return true;
+      });
+      return () => sub.remove();
+    }, [from, leadId, handleBack]),
+  );
 
   return (
     <View className="flex-1" style={{ backgroundColor: palette.background }}>
@@ -359,7 +385,7 @@ function StageDetailShell({
         {navTitle ? (
           <View className="mb-3 flex-row items-center gap-3.5">
             <Pressable
-              onPress={onBack}
+              onPress={handleBack}
               accessibilityRole="button"
               accessibilityLabel={`Back from ${navTitle}`}
               hitSlop={8}
@@ -377,7 +403,7 @@ function StageDetailShell({
           </View>
         ) : (
           <>
-            <BackButton label="Back to project" onPress={onBack} />
+            <BackButton label="Back to project" onPress={handleBack} />
             {title ? (
               <>
                 <Text style={{ color: palette.text }} className="mt-3 font-sora-semibold text-[24px] tracking-[-0.8px]">
@@ -446,6 +472,7 @@ export function UsableHandoverDetailsScreen({
         <UsableHandoverDetailsView
           leadId={data.project.lead_id}
           usableHandover={data.usable_handover}
+          data={data}
         />
       )}
     />
@@ -465,7 +492,7 @@ export function HandoverDetailsScreen({
       navTitle="Handover"
       onBack={onBack}
       renderBody={(data) => (
-        <HandoverDetailsView leadId={leadId} finalHandover={data.final_handover} />
+        <HandoverDetailsView leadId={leadId} finalHandover={data.final_handover} data={data} />
       )}
     />
   );
@@ -546,6 +573,29 @@ function EmptyStageNotice({ text }: { text: string }) {
         {text}
       </Text>
     </View>
+  );
+}
+
+export function PreProductionDetailsScreen({
+  leadId,
+  onBack,
+}: {
+  leadId: number | undefined;
+  onBack: () => void;
+}) {
+  return (
+    <StageDetailShell
+      leadId={leadId}
+      navTitle="Pre-production"
+      onBack={onBack}
+      renderBody={(data) =>
+        data.pre_production ? (
+          <PreProductionDetailsBody preProduction={data.pre_production} project={data.project} />
+        ) : (
+          <EmptyStageNotice text="Pre-production details are not available yet." />
+        )
+      }
+    />
   );
 }
 
