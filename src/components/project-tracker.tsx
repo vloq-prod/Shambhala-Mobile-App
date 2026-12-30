@@ -2477,6 +2477,11 @@ function CurrentStageCard({
       </Text>
 
       <View className="mt-[18px] flex-row flex-wrap justify-between gap-y-3.5">
+        {stage.key === 'INSTALLATION' ? (
+          <Detail label="Started on">
+            <DetailText>{formatDay(stage.started_at) ?? '—'}</DetailText>
+          </Detail>
+        ) : null}
         <Detail label="Responsible team">
           <DetailText>{stage.department}</DetailText>
         </Detail>
@@ -5775,74 +5780,6 @@ export function InstallationDetailsBody({
       </Card>
 
       <View>
-        <SectionHeading>Installation completion</SectionHeading>
-        <Card className="overflow-hidden">
-          {[
-            {
-              label: 'Carcass installation',
-              done: Boolean(installation.carcass_completed),
-              date: installation.carcass_completed_at
-                ? formatDay(installation.carcass_completed_at)
-                : null,
-            },
-            {
-              label: 'Shutter installation',
-              done: Boolean(installation.shutter_completed),
-              date: installation.shutter_completed_at
-                ? formatDay(installation.shutter_completed_at)
-                : null,
-            },
-          ].map((step, idx, arr) => (
-            <View
-              key={step.label}
-              style={idx < arr.length - 1 ? { borderBottomWidth: 1, borderBottomColor: palette.border } : undefined}
-              className="flex-row items-center justify-between gap-3 px-4 py-3.5"
-            >
-              <View className="flex-row flex-1 items-center gap-3">
-                <View
-                  className="h-8 w-8 items-center justify-center rounded-full"
-                  style={{
-                    backgroundColor: step.done
-                      ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
-                      : palette.surfaceMuted,
-                  }}
-                >
-                  <Icon
-                    d={step.done ? trackerIcons.check : trackerIcons.clock}
-                    color={step.done ? (isDark ? '#6EE7B7' : '#3B6E4C') : palette.textMuted}
-                    size={15}
-                  />
-                </View>
-                <View className="flex-1">
-                  <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px]">
-                    {step.label}
-                  </Text>
-                  {step.done && step.date ? (
-                    <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
-                      {step.date}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-              <View
-                className="rounded-full px-3 py-1"
-                style={{
-                  backgroundColor: step.done ? '#E5F2E8' : 'rgba(73,54,48,0.08)',
-                }}
-              >
-                <Text
-                  className="font-madefor-semibold text-[12px]"
-                  style={{ color: step.done ? '#3B6E4C' : 'rgba(73,54,48,0.65)' }}
-                >
-                  {step.done ? 'Completed' : 'Pending'}
-                </Text>
-              </View>
-            </View>
-          ))}
-        </Card>
-      </View>
-
-      <View>
         <View className="mb-3.5 mt-4 flex-row items-center justify-between px-1">
           <View className="flex-row items-center gap-2">
             <Text
@@ -6078,6 +6015,74 @@ export function InstallationDetailsBody({
           </View>
         )}
       </View>
+
+      <View>
+        <SectionHeading>Installation completion</SectionHeading>
+        <Card className="overflow-hidden">
+          {[
+            {
+              label: 'Carcass installation',
+              done: Boolean(installation.carcass_completed),
+              date: installation.carcass_completed_at
+                ? formatDay(installation.carcass_completed_at)
+                : null,
+            },
+            {
+              label: 'Shutter installation',
+              done: Boolean(installation.shutter_completed),
+              date: installation.shutter_completed_at
+                ? formatDay(installation.shutter_completed_at)
+                : null,
+            },
+          ].map((step, idx, arr) => (
+            <View
+              key={step.label}
+              style={idx < arr.length - 1 ? { borderBottomWidth: 1, borderBottomColor: palette.border } : undefined}
+              className="flex-row items-center justify-between gap-3 px-4 py-3.5"
+            >
+              <View className="flex-row flex-1 items-center gap-3">
+                <View
+                  className="h-8 w-8 items-center justify-center rounded-full"
+                  style={{
+                    backgroundColor: step.done
+                      ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+                      : palette.surfaceMuted,
+                  }}
+                >
+                  <Icon
+                    d={step.done ? trackerIcons.check : trackerIcons.clock}
+                    color={step.done ? (isDark ? '#6EE7B7' : '#3B6E4C') : palette.textMuted}
+                    size={15}
+                  />
+                </View>
+                <View className="flex-1">
+                  <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px]">
+                    {step.label}
+                  </Text>
+                  {step.done && step.date ? (
+                    <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+                      {step.date}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+              <View
+                className="rounded-full px-3 py-1"
+                style={{
+                  backgroundColor: step.done ? '#E5F2E8' : 'rgba(73,54,48,0.08)',
+                }}
+              >
+                <Text
+                  className="font-madefor-semibold text-[12px]"
+                  style={{ color: step.done ? '#3B6E4C' : 'rgba(73,54,48,0.65)' }}
+                >
+                  {step.done ? 'Completed' : 'Pending'}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </Card>
+      </View>
     </View>
   );
 }
@@ -6088,28 +6093,32 @@ function DayMediaGallery({ documents }: { documents: TrackerDocument[] }) {
 
   const media = documents.filter((d) => d.kind === 'image' || d.kind === 'video');
   const otherDocs = documents.filter((d) => d.kind !== 'image' && d.kind !== 'video');
+  const maxVisible = 3;
+  const visibleMedia = media.slice(0, maxVisible);
+  const extraCount = Math.max(0, media.length - maxVisible);
 
   return (
     <View className="mt-3 gap-2.5">
       {media.length > 0 ? (
-        <ScrollView
-          horizontal
-          nestedScrollEnabled
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 10 }}
-        >
-          {media.map((item, idx) => {
+        <View className="flex-row gap-2">
+          {visibleMedia.map((item, idx) => {
             const isVideo = item.kind === 'video';
+            const showMore = idx === maxVisible - 1 && extraCount > 0;
             return (
               <Pressable
                 key={item.id}
                 accessibilityRole="imagebutton"
-                accessibilityLabel={`${isVideo ? 'Play video' : 'Open photo'} ${item.name}`}
+                accessibilityLabel={
+                  showMore
+                    ? `View all ${media.length} media items`
+                    : `${isVideo ? 'Play video' : 'Open photo'} ${item.name}`
+                }
                 onPress={() => setMediaIndex(idx)}
-                className="h-[116px] w-[116px] items-center justify-center overflow-hidden rounded-2xl border active:opacity-80"
+                className="flex-1 aspect-square items-center justify-center overflow-hidden rounded-2xl border active:opacity-80"
                 style={{
                   borderColor: palette.border,
                   backgroundColor: isVideo ? '#1E1815' : palette.surfaceMuted,
+                  ...(visibleMedia.length === 1 ? { maxWidth: 140 } : {}),
                 }}
               >
                 {isVideo ? (
@@ -6117,11 +6126,13 @@ function DayMediaGallery({ documents }: { documents: TrackerDocument[] }) {
                     <View className="h-9 w-9 items-center justify-center rounded-full bg-white/95 pl-0.5">
                       <Icon d={trackerIcons.play} color={colors.primary} size={15} />
                     </View>
-                    <View className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5">
-                      <Text className="font-madefor-semibold text-[9px] uppercase tracking-[0.5px] text-white">
-                        Video
-                      </Text>
-                    </View>
+                    {!showMore ? (
+                      <View className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5">
+                        <Text className="font-madefor-semibold text-[9px] uppercase tracking-[0.5px] text-white">
+                          Video
+                        </Text>
+                      </View>
+                    ) : null}
                   </>
                 ) : (
                   <Image
@@ -6132,10 +6143,20 @@ function DayMediaGallery({ documents }: { documents: TrackerDocument[] }) {
                     style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
                   />
                 )}
+                {showMore ? (
+                  <View
+                    className="absolute inset-0 items-center justify-center"
+                    style={{ backgroundColor: 'rgba(0,0,0,0.58)' }}
+                  >
+                    <Text className="font-sora-semibold text-[20px] text-white">
+                      {`+${extraCount}`}
+                    </Text>
+                  </View>
+                ) : null}
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
       ) : null}
 
       {otherDocs.length > 0 ? (
