@@ -553,16 +553,9 @@ function TimelineRow({
         ) : null}
         <Text className="mt-1.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           {now
-            ? [
-                started && (stage.key === 'PRODUCTION' || stage.key === 'INSTALLATION')
-                  ? `Started ${formatDay(started)}`
-                  : null,
-                stage.key === 'SITE_READINESS' || stage.key === 'FINAL_MEASUREMENT'
-                  ? `Scheduled on ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`
-                  : `Expected ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`,
-              ]
-                .filter(Boolean)
-                .join('  ·  ')
+            ? stage.key === 'SITE_READINESS' || stage.key === 'FINAL_MEASUREMENT'
+              ? `Scheduled on ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`
+              : `Expected ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`
             : stage.expected_date
               ? `${stage.key === 'SITE_READINESS' || stage.key === 'FINAL_MEASUREMENT' ? 'Scheduled on' : 'Expected'} ${formatDay(stage.expected_date)}`
               : 'Date to be confirmed'}

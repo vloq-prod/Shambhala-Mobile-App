@@ -442,18 +442,6 @@ export function ProjectTracker({
 
       {!isSmallOrder ? (
         <>
-      {data.usable_handover && data.usable_handover_feedback ? (
-        <View onLayout={(e) => onUsableHandoverLayout?.(e.nativeEvent.layout.y)}>
-          <UsableHandoverFeedbackSection data={data} />
-        </View>
-      ) : null}
-
-      {data.handover_feedback ? (
-        <View onLayout={(e) => onHandoverLayout?.(e.nativeEvent.layout.y)}>
-          <HandoverFeedbackSection data={data} />
-        </View>
-      ) : null}
-
       {(() => {
         const servicingStage = data.stages.find((s) => s.key === 'SERVICING');
         if (!servicingStage) return null;
@@ -1759,12 +1747,14 @@ function HandoverPackView({
 export function UsableHandoverDetailsView({
   leadId,
   usableHandover,
+  data,
 }: {
   leadId?: number;
   usableHandover: ProjectTrackerData['usable_handover'];
+  data?: ProjectTrackerData;
 }) {
   const { isDark } = useTheme();
-  const headerSlot =
+  const confirmSlot =
     usableHandover?.completed && !usableHandover?.client_confirmed && leadId !== undefined ? (
       <UsableHandoverConfirmSection leadId={leadId} />
     ) : usableHandover?.client_confirmed ? (
@@ -1782,6 +1772,13 @@ export function UsableHandoverDetailsView({
         >
           Usable Handover Confirmed
         </Text>
+      </View>
+    ) : null;
+  const headerSlot =
+    confirmSlot || data?.usable_handover_feedback ? (
+      <View>
+        {confirmSlot}
+        {data?.usable_handover_feedback ? <UsableHandoverFeedbackSection data={data} /> : null}
       </View>
     ) : null;
 
@@ -1812,12 +1809,14 @@ export function UsableHandoverDetailsView({
 export function HandoverDetailsView({
   leadId,
   finalHandover,
+  data,
 }: {
   leadId?: number;
   finalHandover: FinalHandoverSummary | null | undefined;
+  data?: ProjectTrackerData;
 }) {
   const { isDark } = useTheme();
-  const headerSlot =
+  const confirmSlot =
     (finalHandover?.docs_complete || finalHandover?.completed) &&
     !finalHandover?.client_confirmed &&
     leadId !== undefined ? (
@@ -1837,6 +1836,13 @@ export function HandoverDetailsView({
         >
           Final Handover Confirmed
         </Text>
+      </View>
+    ) : null;
+  const headerSlot =
+    confirmSlot || data?.handover_feedback ? (
+      <View>
+        {confirmSlot}
+        {data?.handover_feedback ? <HandoverFeedbackSection data={data} /> : null}
       </View>
     ) : null;
 
@@ -2471,11 +2477,6 @@ function CurrentStageCard({
       </Text>
 
       <View className="mt-[18px] flex-row flex-wrap justify-between gap-y-3.5">
-        {stage.key === 'PRODUCTION' || stage.key === 'INSTALLATION' ? (
-          <Detail label="Started on">
-            <DetailText>{formatDay(stage.started_at) ?? '—'}</DetailText>
-          </Detail>
-        ) : null}
         <Detail label="Responsible team">
           <DetailText>{stage.department}</DetailText>
         </Detail>
@@ -6225,20 +6226,6 @@ export function PreProductionDetailsBody({
         </View>
 
         <View className="mt-3.5 flex-row gap-2.5">
-          <View
-            className="flex-1 rounded-2xl px-3 py-2.5"
-            style={{ backgroundColor: palette.surfaceMuted }}
-          >
-            <Text
-              className="font-madefor text-[11px] uppercase tracking-[0.5px]"
-              style={{ color: palette.textMuted }}
-            >
-              Start date
-            </Text>
-            <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[14px]">
-              {startedAt ? formatDay(startedAt) : 'Pending'}
-            </Text>
-          </View>
           <View
             className="flex-1 rounded-2xl px-3 py-2.5"
             style={{ backgroundColor: palette.surfaceMuted }}

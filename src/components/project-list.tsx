@@ -472,6 +472,7 @@ export function UsableHandoverDetailsScreen({
         <UsableHandoverDetailsView
           leadId={data.project.lead_id}
           usableHandover={data.usable_handover}
+          data={data}
         />
       )}
     />
@@ -491,7 +492,7 @@ export function HandoverDetailsScreen({
       navTitle="Handover"
       onBack={onBack}
       renderBody={(data) => (
-        <HandoverDetailsView leadId={leadId} finalHandover={data.final_handover} />
+        <HandoverDetailsView leadId={leadId} finalHandover={data.final_handover} data={data} />
       )}
     />
   );
