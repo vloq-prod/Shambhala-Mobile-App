@@ -150,10 +150,14 @@ export function useLiveChat(leadId: number): ChatController {
   useFocusEffect(
     useCallback(() => {
       setActiveChat(leadId);
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') setActiveChat(leadId);
+      });
       const timer = setInterval(() => {
         if (AppState.currentState === 'active') void poll();
       }, POLL_MS);
       return () => {
+        sub.remove();
         clearInterval(timer);
         setActiveChat(null);
       };
