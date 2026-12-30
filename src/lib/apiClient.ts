@@ -33,6 +33,8 @@ export const apiClient = create({
   headers: {
     Accept: 'application/json',
     'Content-Type': 'application/json',
+    // Marks app requests so the backend can refuse staff whose franchise has no app access.
+    'x-furnixcrm-app': '1',
   },
 });
 
@@ -43,6 +45,19 @@ export function setApiSessionToken(token: string | null) {
 }
 
 let onSessionExpired: (() => void) | null = null;
+
+/** Backend code when the person's store / franchise no longer has the app. */
+export const APP_NOT_AVAILABLE_CODE = 'APP_NOT_AVAILABLE';
+
+// Why the app last signed the person out, shown once on the sign-in screen.
+let signOutNotice: string | null = null;
+
+/** Returns (and clears) the reason for the last forced sign-out, if any. */
+export function takeSignOutNotice() {
+  const notice = signOutNotice;
+  signOutNotice = null;
+  return notice;
+}
 
 /** Lets the store sign the user out without this module importing the store. */
 export function setSessionExpiredHandler(handler: () => void) {
@@ -70,6 +85,13 @@ apiClient.interceptors.response.use(
     const message = error?.response?.data?.message as string | undefined;
     const hasToken = Boolean(apiClient.defaults.headers.common.Authorization);
     const isAuthRequest = String(error?.config?.url ?? '').includes('/auth/');
+
+    // Their franchise lost app access: sign out and explain why on sign-in.
+    if (hasToken && status === 403 && error?.response?.data?.code === APP_NOT_AVAILABLE_CODE) {
+      signOutNotice = message ?? null;
+      onSessionExpired?.();
+      return Promise.reject(error);
+    }
 
     if (
       hasToken &&

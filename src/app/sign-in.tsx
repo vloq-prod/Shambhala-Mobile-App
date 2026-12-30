@@ -31,6 +31,7 @@ import {
   verifyArchitectOtp,
   verifyClientOtp,
 } from '@/lib/auth-api';
+import { takeSignOutNotice } from '@/lib/apiClient';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { IS_DEMO } from '@/lib/demo';
 import { useTheme } from '@/providers/theme-provider';
@@ -99,7 +100,8 @@ export default function SignInScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // A forced sign-out (e.g. the store lost app access) explains itself here.
+  const [error, setError] = useState<string | null>(() => takeSignOutNotice());
   const [availableAccountTypes, setAvailableAccountTypes] = useState<AccountType[]>([]);
   const [otpAccountType, setOtpAccountType] = useState<'client' | 'architect'>('client');
   const [choosingType, setChoosingType] = useState<AccountType | null>(null);
@@ -251,7 +253,11 @@ export default function SignInScreen() {
     >
       <View className="flex-1 flex-row items-center gap-3">
         <SignInIcon name="mail" color={palette.primary} />
-        <Text numberOfLines={1} style={{ color: palette.text }} className="flex-1 font-madefor-medium text-[14px]">
+        <Text
+          numberOfLines={1}
+          style={{ color: palette.text }}
+          className="flex-1 font-madefor-medium text-[14px]"
+        >
           {email}
         </Text>
       </View>
@@ -303,8 +309,16 @@ export default function SignInScreen() {
               <LinearGradient id="sign-in-photo-shade" x1="0" y1="0" x2="0" y2="1">
                 <Stop offset="0" stopColor="#000000" stopOpacity="0.2" />
                 <Stop offset="0.45" stopColor="#000000" stopOpacity="0.08" />
-                <Stop offset="0.78" stopColor={isDark ? palette.background : colors.canvas} stopOpacity="0.72" />
-                <Stop offset="1" stopColor={isDark ? palette.background : colors.canvas} stopOpacity="1" />
+                <Stop
+                  offset="0.78"
+                  stopColor={isDark ? palette.background : colors.canvas}
+                  stopOpacity="0.72"
+                />
+                <Stop
+                  offset="1"
+                  stopColor={isDark ? palette.background : colors.canvas}
+                  stopOpacity="1"
+                />
               </LinearGradient>
             </Defs>
             <Rect width="100%" height="100%" fill="url(#sign-in-photo-shade)" />
@@ -404,7 +418,10 @@ export default function SignInScreen() {
               {step === 'choose' && (
                 <View className="gap-3" style={{ marginTop: compact ? 16 : 20 }}>
                   {emailSummary}
-                  <Text style={{ color: palette.textMuted }} className="font-madefor text-[14px] leading-5">
+                  <Text
+                    style={{ color: palette.textMuted }}
+                    className="font-madefor text-[14px] leading-5"
+                  >
                     This email is linked to multiple accounts. Choose how you’d like to sign in.
                   </Text>
                   {availableAccountTypes.includes('system_user') && (
@@ -499,9 +516,15 @@ export default function SignInScreen() {
 
               {step === 'otp' && (
                 <View className="gap-[18px]" style={{ marginTop: compact ? 16 : 20 }}>
-                  <Text style={{ color: palette.textMuted }} className="font-madefor text-[14px] leading-5">
+                  <Text
+                    style={{ color: palette.textMuted }}
+                    className="font-madefor text-[14px] leading-5"
+                  >
                     We sent a 6-digit code to{' '}
-                    <Text style={{ color: palette.text }} className="font-madefor-semibold">{email}</Text>.
+                    <Text style={{ color: palette.text }} className="font-madefor-semibold">
+                      {email}
+                    </Text>
+                    .
                   </Text>
                   <View>
                     <Field
@@ -531,7 +554,10 @@ export default function SignInScreen() {
                     />
                     <View className="mt-2 flex-row items-center justify-end">
                       {resendIn > 0 ? (
-                        <Text style={{ color: palette.textMuted }} className="min-h-11 py-3 font-madefor-medium text-[13px]">
+                        <Text
+                          style={{ color: palette.textMuted }}
+                          className="min-h-11 py-3 font-madefor-medium text-[13px]"
+                        >
                           Resend code in {formatSeconds(resendIn)}
                         </Text>
                       ) : (
@@ -560,7 +586,9 @@ export default function SignInScreen() {
               )}
 
               <View className="mt-auto flex-row items-center justify-center pt-3">
-                <Text style={{ color: palette.text }} className="font-madefor-medium text-[13px]">Need help? </Text>
+                <Text style={{ color: palette.text }} className="font-madefor-medium text-[13px]">
+                  Need help?{' '}
+                </Text>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setHelp('support')}
@@ -640,7 +668,10 @@ function Field({
     <View className="gap-2">
       <View className="flex-row items-center gap-1.5">
         {labelIcon && <SignInIcon name={labelIcon} color={palette.primary} size={15} />}
-        <Text style={{ color: palette.text }} className="font-madefor-semibold text-[13px] leading-[18px]">
+        <Text
+          style={{ color: palette.text }}
+          className="font-madefor-semibold text-[13px] leading-[18px]"
+        >
           {label}
         </Text>
       </View>
@@ -683,11 +714,19 @@ function Field({
         {accessory}
       </View>
       {error ? (
-        <Text accessibilityRole="alert" style={{ color: palette.text }} className="font-madefor text-xs leading-4">
+        <Text
+          accessibilityRole="alert"
+          style={{ color: palette.text }}
+          className="font-madefor text-xs leading-4"
+        >
           {error}
         </Text>
       ) : (
-        hint && <Text style={{ color: palette.textMuted }} className="font-madefor text-xs leading-4">{hint}</Text>
+        hint && (
+          <Text style={{ color: palette.textMuted }} className="font-madefor text-xs leading-4">
+            {hint}
+          </Text>
+        )
       )}
     </View>
   );
@@ -780,8 +819,12 @@ function AccountOption({
         <SignInIcon name={icon} color={colors.secondary} />
       </View>
       <View className="flex-1">
-        <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">{title}</Text>
-        <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">{description}</Text>
+        <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+          {title}
+        </Text>
+        <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+          {description}
+        </Text>
       </View>
       {busy ? (
         <ActivityIndicator color={colors.secondary} />
