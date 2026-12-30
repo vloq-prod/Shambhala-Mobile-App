@@ -204,6 +204,11 @@ function openFromPush(data: unknown) {
     router.push({ pathname: '/home/complaints/[id]', params: { id: String(complaint) } });
     return;
   }
+  const type = (data as ChatPushData | null | undefined)?.type;
+  if (type === 'PAYMENT_RECEIVED' || type === 'PAYMENT_REMINDER') {
+    router.push('/home/payments' as never);
+    return;
+  }
   const lead = leadOf(data);
   if (lead) router.push({ pathname: '/chat/[projectId]', params: { projectId: String(lead) } });
 }
