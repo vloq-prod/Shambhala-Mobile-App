@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
-import { router } from 'expo-router';
+import { router, usePathname, useRootNavigationState } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 
@@ -214,6 +214,8 @@ function openFromPush(data: unknown) {
  */
 export function useClientPush() {
   const queryClient = useQueryClient();
+  const pathname = usePathname();
+  const rootNavigationState = useRootNavigationState();
   const isClient = useAppSelector(
     (state) =>
       Boolean(state.auth.token) &&
@@ -226,12 +228,20 @@ export function useClientPush() {
   }, [isClient]);
 
   // A tap that opened the app (cold start) or brought it to the foreground.
+  // Wait until the router has mounted and left the index/sign-in redirect so
+  // the cold-start redirect to Home doesn't overwrite the target screen.
   useEffect(() => {
     if (!isClient || !lastResponse) return;
     if (lastResponse.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
-    openFromPush(lastResponse.notification.request.content.data);
-    Notifications.clearLastNotificationResponse();
-  }, [isClient, lastResponse]);
+    if (!rootNavigationState?.key) return;
+    if (pathname === '/' || pathname === '/sign-in') return;
+    const data = lastResponse.notification.request.content.data;
+    const timer = setTimeout(() => {
+      openFromPush(data);
+      Notifications.clearLastNotificationResponse();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [isClient, lastResponse, rootNavigationState?.key, pathname]);
 
   useEffect(() => {
     if (!pushAvailable()) return;
