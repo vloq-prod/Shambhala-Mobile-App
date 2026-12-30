@@ -259,38 +259,13 @@ export function DashboardHero({
   stageNameOverride?: string;
 }) {
   const { isDark } = useTheme();
-export function DashboardHero({
-  data,
-  servicing,
-  onPress,
-  compact = false,
-  percentOverride,
-  stageNameOverride,
-}: {
-  data: DashboardData;
-  servicing?: ProjectTrackerData['servicing'];
-  onPress?: () => void;
-  compact?: boolean;
-  percentOverride?: number;
-  stageNameOverride?: string;
-}) {
-  const { isDark } = useTheme();
   const isPostHandover = data.completed || data.current?.key === 'SERVICING';
   const percent =
     percentOverride ??
     (isPostHandover
       ? 100
       : Math.round((data.milestones_completed / data.milestones_total) * 100));
-  const percent =
-    percentOverride ??
-    (isPostHandover
-      ? 100
-      : Math.round((data.milestones_completed / data.milestones_total) * 100));
   const stageNo = isPostHandover ? data.milestones_total : data.milestones_completed + 1;
-  const nextService = servicing?.services?.find(
-    (s) => s.status !== 'completed' && s.status !== 'rejected',
-  );
-  const nextServiceMonth = nextService ? formatMonthYear(nextService.scheduled_for) : null;
   const nextService = servicing?.services?.find(
     (s) => s.status !== 'completed' && s.status !== 'rejected',
   );
@@ -303,8 +278,6 @@ export function DashboardHero({
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={onPress ? `${data.project.name}, open project details` : undefined}
       accessibilityHint={onPress ? 'Opens project details screen' : undefined}
-      style={isDark ? { borderWidth: 1, borderColor: 'rgba(245,239,234,0.16)' } : undefined}
-      className={`overflow-hidden ${compact ? 'rounded-[22px]' : 'rounded-[28px]'} bg-primary ${
       style={isDark ? { borderWidth: 1, borderColor: 'rgba(245,239,234,0.16)' } : undefined}
       className={`overflow-hidden ${compact ? 'rounded-[22px]' : 'rounded-[28px]'} bg-primary ${
         onPress ? 'active:opacity-90' : ''
