@@ -315,6 +315,15 @@ export default function HomeScreen() {
                         })
                     : undefined
                 }
+                onOpenSiteReadiness={
+                  activeId !== undefined
+                    ? () =>
+                        router.push({
+                          pathname: '/project/site-readiness/[leadId]',
+                          params: { leadId: String(activeId) },
+                        })
+                    : undefined
+                }
                 onOpenDispatchPlanning={
                   activeId !== undefined
                     ? () =>

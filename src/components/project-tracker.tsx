@@ -302,7 +302,7 @@ function SmallOrderHeroCard({ smallOrder }: { smallOrder: ClientProject }) {
             {stageLabel(smallOrder.stage)}
           </Text>
         </View>
-        <Icon d={trackerIcons.chevronRight} color={palette.textMuted} size={16} />
+        <Icon d={icons.chevronRight} color={palette.textMuted} size={16} />
       </Pressable>
     </Card>
   );
@@ -346,7 +346,7 @@ export function ProjectTracker({
     ? []
     : (allProjects.data ?? []).filter(
         (p) =>
-          p.id !== project.id &&
+          p.id !== project.lead_id &&
           isSmallOrderProject(p) &&
           p.lead_code.replace(/^SO\d*-/i, '') === project.lead_code,
       );
@@ -366,6 +366,7 @@ export function ProjectTracker({
           <PendingProjectActions
             data={data}
             onOpenDesignReview={onOpenStage ? () => onOpenStage('CLIENT_APPROVAL') : undefined}
+            onOpenSiteReadiness={onOpenStage ? () => onOpenStage('SITE_READINESS') : undefined}
             onOpenDispatchPlanning={onOpenStage ? () => onOpenStage('DISPATCH_PLANNING') : undefined}
             onUsableHandoverLayout={onUsableHandoverLayout}
             onHandoverLayout={onHandoverLayout}
@@ -683,21 +684,81 @@ function DispatchPlanningActionCard({ onPress }: { onPress: () => void }) {
   );
 }
 
+function SiteReadinessActionCard({ onPress }: { onPress: () => void }) {
+  const { palette, isDark } = useTheme();
+  return (
+    <View
+      className="mt-4 overflow-hidden rounded-[22px] p-4"
+      style={{
+        backgroundColor: isDark ? 'rgba(226,88,39,0.14)' : '#FFF7ED',
+        borderWidth: 1.5,
+        borderColor: 'rgba(226,88,39,0.45)',
+      }}
+    >
+      <View
+        className="flex-row items-center gap-1.5 self-start rounded-full px-2.5 py-1"
+        style={{ backgroundColor: 'rgba(226,88,39,0.18)' }}
+      >
+        <View className="h-2 w-2 rounded-full" style={{ backgroundColor: colors.secondary }} />
+        <Text className="font-madefor-semibold text-[10.5px] uppercase tracking-[0.8px] text-secondary">
+          Action Required · Site Readiness
+        </Text>
+      </View>
+
+      <View className="mt-3 flex-row items-center gap-3">
+        <View
+          className="h-11 w-11 items-center justify-center rounded-full"
+          style={{ backgroundColor: colors.secondary }}
+        >
+          <Icon d={trackerIcons.check} color="#FFFFFF" size={20} />
+        </View>
+        <View className="flex-1">
+          <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
+            Confirm site readiness
+          </Text>
+          <Text className="mt-0.5 font-madefor text-[12.5px] leading-[18px]" style={{ color: palette.textMuted }}>
+            Review and update the site readiness checklist so delivery and installation can proceed smoothly.
+          </Text>
+        </View>
+      </View>
+
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={onPress}
+        className="mt-3.5 flex-row items-center justify-center gap-2 rounded-full bg-secondary py-3"
+      >
+        <Text className="font-sora-semibold text-[14px] text-white">
+          Open Checklist
+        </Text>
+        <Icon d={trackerIcons.arrow} color="#FFFFFF" size={16} />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export function PendingProjectActions({
   data,
   onOpenDesignReview,
+  onOpenSiteReadiness,
   onOpenDispatchPlanning,
   onUsableHandoverLayout,
   onHandoverLayout,
 }: {
   data: ProjectTrackerData | undefined;
   onOpenDesignReview?: () => void;
+  onOpenSiteReadiness?: () => void;
   onOpenDispatchPlanning?: () => void;
   onUsableHandoverLayout?: (y: number) => void;
   onHandoverLayout?: (y: number) => void;
 }) {
   if (!data) return null;
   const needsDesignReview = Boolean(data.client_docs?.review?.can_decide && onOpenDesignReview);
+  const needsSiteReadiness = Boolean(
+    data.current?.key === 'SITE_READINESS' &&
+      data.site_readiness &&
+      !data.site_readiness.completed &&
+      onOpenSiteReadiness,
+  );
   const needsDispatchPlanning = Boolean(
     data.needs_dispatch_planning_details && onOpenDispatchPlanning,
   );
@@ -716,6 +777,7 @@ export function PendingProjectActions({
 
   if (
     !needsDesignReview &&
+    !needsSiteReadiness &&
     !needsDispatchPlanning &&
     !needsUsableConfirm &&
     !needsUsableFeedback &&
@@ -737,6 +799,10 @@ export function PendingProjectActions({
           )}
           round={data.client_docs?.review?.round}
         />
+      ) : null}
+
+      {needsSiteReadiness && onOpenSiteReadiness ? (
+        <SiteReadinessActionCard onPress={onOpenSiteReadiness} />
       ) : null}
 
       {needsDispatchPlanning && onOpenDispatchPlanning ? (
