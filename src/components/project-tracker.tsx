@@ -2782,6 +2782,8 @@ function Milestone({
       : meta.fg
     : palette.textMuted;
 
+  const displayName = stage.name.replace(/\b([a-z])/g, (ch) => ch.toUpperCase());
+
   const content = (
     <View className="flex-row items-center justify-between gap-3">
       <View className="flex-1">
@@ -2789,7 +2791,7 @@ function Milestone({
           className="font-sora-semibold text-[15px] leading-7"
           style={{ color: !done && !current ? palette.textMuted : palette.text }}
         >
-          {stage.name}
+          {displayName}
         </Text>
         <Text
           className={`text-[13px] leading-[18px] ${current ? 'font-madefor-semibold' : 'font-madefor'}`}
@@ -2806,7 +2808,7 @@ function Milestone({
     <View
       className="flex-row"
       accessible={!onPress}
-      accessibilityLabel={`${stage.name}. ${caption}`}
+      accessibilityLabel={`${displayName}. ${caption}`}
     >
       <View className="w-7 items-center">
         {done ? (
