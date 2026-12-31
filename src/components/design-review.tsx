@@ -234,6 +234,99 @@ export function ReviewActions({ leadId, docs }: { leadId: number; docs: ClientDo
   );
 }
 
+/** Floating bottom bar replacing the 4 navigation tabs on Client Docs & Approval. */
+export function ReviewBottomBar({
+  leadId,
+  docs,
+}: {
+  leadId: number | undefined;
+  docs: ClientDocsSummary | null | undefined;
+}) {
+  const insets = useSafeAreaInsets();
+  const { isDark, palette } = useTheme();
+  const [sheet, setSheet] = useState<'approve' | 'changes' | null>(null);
+
+  if (!leadId || !docs?.review?.can_decide) return null;
+
+  const barBg = isDark ? '#2B211C' : colors.background;
+
+  return (
+    <>
+      <View
+        pointerEvents="box-none"
+        style={{
+          position: 'absolute',
+          left: 16,
+          right: 16,
+          bottom: Math.max(insets.bottom, 12),
+          alignItems: 'center',
+        }}
+      >
+        <View
+          style={{
+            width: '100%',
+            maxWidth: 520,
+            height: 66,
+            flexDirection: 'row',
+            padding: 6,
+            gap: 6,
+            borderRadius: 33,
+            backgroundColor: barBg,
+            borderWidth: 1,
+            borderColor: isDark ? 'rgba(245, 239, 234, 0.16)' : palette.border,
+            shadowColor: isDark ? '#000000' : colors.primary,
+            shadowOpacity: isDark ? 0.42 : 0.16,
+            shadowRadius: 18,
+            shadowOffset: { width: 0, height: 8 },
+            elevation: 8,
+          }}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Request changes"
+            onPress={() => setSheet('changes')}
+            className="flex-1 flex-row items-center justify-center gap-2 rounded-full border active:opacity-80"
+            style={{
+              backgroundColor: ACTION_COLORS.changes.soft,
+              borderColor: ACTION_COLORS.changes.border,
+            }}
+          >
+            <Icon d={REVIEW_ICONS.edit} color={ACTION_COLORS.changes.text} size={14} />
+            <Text
+              className="font-madefor-semibold text-[13.5px]"
+              style={{ color: ACTION_COLORS.changes.text }}
+              numberOfLines={1}
+            >
+              Request changes
+            </Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Approve designs"
+            onPress={() => setSheet('approve')}
+            className="flex-1 flex-row items-center justify-center gap-2 rounded-full active:opacity-90"
+            style={{ backgroundColor: ACTION_COLORS.approve.bg }}
+          >
+            <View
+              className="h-6 w-6 items-center justify-center rounded-full"
+              style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}
+            >
+              <Icon d={REVIEW_ICONS.check} color="#FFFFFF" size={13} />
+            </View>
+            <Text className="font-madefor-semibold text-[13.5px] text-white" numberOfLines={1}>
+              Approve designs
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <ApproveSheet leadId={leadId} visible={sheet === 'approve'} onClose={() => setSheet(null)} />
+      <ChangesSheet leadId={leadId} docs={docs} visible={sheet === 'changes'} onClose={() => setSheet(null)} />
+    </>
+  );
+}
+
 function ApproveSheet({ leadId, visible, onClose }: { leadId: number; visible: boolean; onClose: () => void }) {
   const [remark, setRemark] = useState('');
   const submit = useSubmitDesignReview(leadId);
