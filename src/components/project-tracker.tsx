@@ -366,6 +366,7 @@ export function ProjectTracker({
           <PendingProjectActions
             data={data}
             onOpenDesignReview={onOpenStage ? () => onOpenStage('CLIENT_APPROVAL') : undefined}
+            onOpenSiteReadiness={onOpenStage ? () => onOpenStage('SITE_READINESS') : undefined}
             onOpenDispatchPlanning={onOpenStage ? () => onOpenStage('DISPATCH_PLANNING') : undefined}
             onUsableHandoverLayout={onUsableHandoverLayout}
             onHandoverLayout={onHandoverLayout}
@@ -441,18 +442,6 @@ export function ProjectTracker({
 
       {!isSmallOrder ? (
         <>
-      {data.usable_handover && data.usable_handover_feedback ? (
-        <View onLayout={(e) => onUsableHandoverLayout?.(e.nativeEvent.layout.y)}>
-          <UsableHandoverFeedbackSection data={data} />
-        </View>
-      ) : null}
-
-      {data.handover_feedback ? (
-        <View onLayout={(e) => onHandoverLayout?.(e.nativeEvent.layout.y)}>
-          <HandoverFeedbackSection data={data} />
-        </View>
-      ) : null}
-
       {(() => {
         const servicingStage = data.stages.find((s) => s.key === 'SERVICING');
         if (!servicingStage) return null;
@@ -683,21 +672,81 @@ function DispatchPlanningActionCard({ onPress }: { onPress: () => void }) {
   );
 }
 
+function SiteReadinessActionCard({ onPress }: { onPress: () => void }) {
+  const { palette, isDark } = useTheme();
+  return (
+    <View
+      className="mt-4 overflow-hidden rounded-[22px] p-4"
+      style={{
+        backgroundColor: isDark ? 'rgba(226,88,39,0.14)' : '#FFF7ED',
+        borderWidth: 1.5,
+        borderColor: 'rgba(226,88,39,0.45)',
+      }}
+    >
+      <View
+        className="flex-row items-center gap-1.5 self-start rounded-full px-2.5 py-1"
+        style={{ backgroundColor: 'rgba(226,88,39,0.18)' }}
+      >
+        <View className="h-2 w-2 rounded-full" style={{ backgroundColor: colors.secondary }} />
+        <Text className="font-madefor-semibold text-[10.5px] uppercase tracking-[0.8px] text-secondary">
+          Action Required · Site Readiness
+        </Text>
+      </View>
+
+      <View className="mt-3 flex-row items-center gap-3">
+        <View
+          className="h-11 w-11 items-center justify-center rounded-full"
+          style={{ backgroundColor: colors.secondary }}
+        >
+          <Icon d={trackerIcons.check} color="#FFFFFF" size={20} />
+        </View>
+        <View className="flex-1">
+          <Text style={{ color: palette.text }} className="font-sora-semibold text-[16px]">
+            Confirm site readiness
+          </Text>
+          <Text className="mt-0.5 font-madefor text-[12.5px] leading-[18px]" style={{ color: palette.textMuted }}>
+            Review and update the site readiness checklist so delivery and installation can proceed smoothly.
+          </Text>
+        </View>
+      </View>
+
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={onPress}
+        className="mt-3.5 flex-row items-center justify-center gap-2 rounded-full bg-secondary py-3"
+      >
+        <Text className="font-sora-semibold text-[14px] text-white">
+          Open Checklist
+        </Text>
+        <Icon d={trackerIcons.arrow} color="#FFFFFF" size={16} />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export function PendingProjectActions({
   data,
   onOpenDesignReview,
+  onOpenSiteReadiness,
   onOpenDispatchPlanning,
   onUsableHandoverLayout,
   onHandoverLayout,
 }: {
   data: ProjectTrackerData | undefined;
   onOpenDesignReview?: () => void;
+  onOpenSiteReadiness?: () => void;
   onOpenDispatchPlanning?: () => void;
   onUsableHandoverLayout?: (y: number) => void;
   onHandoverLayout?: (y: number) => void;
 }) {
   if (!data) return null;
   const needsDesignReview = Boolean(data.client_docs?.review?.can_decide && onOpenDesignReview);
+  const needsSiteReadiness = Boolean(
+    data.current?.key === 'SITE_READINESS' &&
+      data.site_readiness &&
+      !data.site_readiness.completed &&
+      onOpenSiteReadiness,
+  );
   const needsDispatchPlanning = Boolean(
     data.needs_dispatch_planning_details && onOpenDispatchPlanning,
   );
@@ -716,6 +765,7 @@ export function PendingProjectActions({
 
   if (
     !needsDesignReview &&
+    !needsSiteReadiness &&
     !needsDispatchPlanning &&
     !needsUsableConfirm &&
     !needsUsableFeedback &&
@@ -737,6 +787,10 @@ export function PendingProjectActions({
           )}
           round={data.client_docs?.review?.round}
         />
+      ) : null}
+
+      {needsSiteReadiness && onOpenSiteReadiness ? (
+        <SiteReadinessActionCard onPress={onOpenSiteReadiness} />
       ) : null}
 
       {needsDispatchPlanning && onOpenDispatchPlanning ? (
@@ -1693,12 +1747,14 @@ function HandoverPackView({
 export function UsableHandoverDetailsView({
   leadId,
   usableHandover,
+  data,
 }: {
   leadId?: number;
   usableHandover: ProjectTrackerData['usable_handover'];
+  data?: ProjectTrackerData;
 }) {
   const { isDark } = useTheme();
-  const headerSlot =
+  const confirmSlot =
     usableHandover?.completed && !usableHandover?.client_confirmed && leadId !== undefined ? (
       <UsableHandoverConfirmSection leadId={leadId} />
     ) : usableHandover?.client_confirmed ? (
@@ -1716,6 +1772,13 @@ export function UsableHandoverDetailsView({
         >
           Usable Handover Confirmed
         </Text>
+      </View>
+    ) : null;
+  const headerSlot =
+    confirmSlot || data?.usable_handover_feedback ? (
+      <View>
+        {confirmSlot}
+        {data?.usable_handover_feedback ? <UsableHandoverFeedbackSection data={data} /> : null}
       </View>
     ) : null;
 
@@ -1746,12 +1809,14 @@ export function UsableHandoverDetailsView({
 export function HandoverDetailsView({
   leadId,
   finalHandover,
+  data,
 }: {
   leadId?: number;
   finalHandover: FinalHandoverSummary | null | undefined;
+  data?: ProjectTrackerData;
 }) {
   const { isDark } = useTheme();
-  const headerSlot =
+  const confirmSlot =
     (finalHandover?.docs_complete || finalHandover?.completed) &&
     !finalHandover?.client_confirmed &&
     leadId !== undefined ? (
@@ -1771,6 +1836,13 @@ export function HandoverDetailsView({
         >
           Final Handover Confirmed
         </Text>
+      </View>
+    ) : null;
+  const headerSlot =
+    confirmSlot || data?.handover_feedback ? (
+      <View>
+        {confirmSlot}
+        {data?.handover_feedback ? <HandoverFeedbackSection data={data} /> : null}
       </View>
     ) : null;
 
@@ -2405,7 +2477,7 @@ function CurrentStageCard({
       </Text>
 
       <View className="mt-[18px] flex-row flex-wrap justify-between gap-y-3.5">
-        {stage.key === 'PRODUCTION' || stage.key === 'INSTALLATION' ? (
+        {stage.key === 'INSTALLATION' ? (
           <Detail label="Started on">
             <DetailText>{formatDay(stage.started_at) ?? '—'}</DetailText>
           </Detail>
@@ -2710,6 +2782,8 @@ function Milestone({
       : meta.fg
     : palette.textMuted;
 
+  const displayName = stage.name.replace(/\b([a-z])/g, (ch) => ch.toUpperCase());
+
   const content = (
     <View className="flex-row items-center justify-between gap-3">
       <View className="flex-1">
@@ -2717,7 +2791,7 @@ function Milestone({
           className="font-sora-semibold text-[15px] leading-7"
           style={{ color: !done && !current ? palette.textMuted : palette.text }}
         >
-          {stage.name}
+          {displayName}
         </Text>
         <Text
           className={`text-[13px] leading-[18px] ${current ? 'font-madefor-semibold' : 'font-madefor'}`}
@@ -2734,7 +2808,7 @@ function Milestone({
     <View
       className="flex-row"
       accessible={!onPress}
-      accessibilityLabel={`${stage.name}. ${caption}`}
+      accessibilityLabel={`${displayName}. ${caption}`}
     >
       <View className="w-7 items-center">
         {done ? (
@@ -5708,74 +5782,6 @@ export function InstallationDetailsBody({
       </Card>
 
       <View>
-        <SectionHeading>Installation completion</SectionHeading>
-        <Card className="overflow-hidden">
-          {[
-            {
-              label: 'Carcass installation',
-              done: Boolean(installation.carcass_completed),
-              date: installation.carcass_completed_at
-                ? formatDay(installation.carcass_completed_at)
-                : null,
-            },
-            {
-              label: 'Shutter installation',
-              done: Boolean(installation.shutter_completed),
-              date: installation.shutter_completed_at
-                ? formatDay(installation.shutter_completed_at)
-                : null,
-            },
-          ].map((step, idx, arr) => (
-            <View
-              key={step.label}
-              style={idx < arr.length - 1 ? { borderBottomWidth: 1, borderBottomColor: palette.border } : undefined}
-              className="flex-row items-center justify-between gap-3 px-4 py-3.5"
-            >
-              <View className="flex-row flex-1 items-center gap-3">
-                <View
-                  className="h-8 w-8 items-center justify-center rounded-full"
-                  style={{
-                    backgroundColor: step.done
-                      ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
-                      : palette.surfaceMuted,
-                  }}
-                >
-                  <Icon
-                    d={step.done ? trackerIcons.check : trackerIcons.clock}
-                    color={step.done ? (isDark ? '#6EE7B7' : '#3B6E4C') : palette.textMuted}
-                    size={15}
-                  />
-                </View>
-                <View className="flex-1">
-                  <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px]">
-                    {step.label}
-                  </Text>
-                  {step.done && step.date ? (
-                    <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
-                      {step.date}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-              <View
-                className="rounded-full px-3 py-1"
-                style={{
-                  backgroundColor: step.done ? '#E5F2E8' : 'rgba(73,54,48,0.08)',
-                }}
-              >
-                <Text
-                  className="font-madefor-semibold text-[12px]"
-                  style={{ color: step.done ? '#3B6E4C' : 'rgba(73,54,48,0.65)' }}
-                >
-                  {step.done ? 'Completed' : 'Pending'}
-                </Text>
-              </View>
-            </View>
-          ))}
-        </Card>
-      </View>
-
-      <View>
         <View className="mb-3.5 mt-4 flex-row items-center justify-between px-1">
           <View className="flex-row items-center gap-2">
             <Text
@@ -6011,6 +6017,74 @@ export function InstallationDetailsBody({
           </View>
         )}
       </View>
+
+      <View>
+        <SectionHeading>Installation completion</SectionHeading>
+        <Card className="overflow-hidden">
+          {[
+            {
+              label: 'Carcass installation',
+              done: Boolean(installation.carcass_completed),
+              date: installation.carcass_completed_at
+                ? formatDay(installation.carcass_completed_at)
+                : null,
+            },
+            {
+              label: 'Shutter installation',
+              done: Boolean(installation.shutter_completed),
+              date: installation.shutter_completed_at
+                ? formatDay(installation.shutter_completed_at)
+                : null,
+            },
+          ].map((step, idx, arr) => (
+            <View
+              key={step.label}
+              style={idx < arr.length - 1 ? { borderBottomWidth: 1, borderBottomColor: palette.border } : undefined}
+              className="flex-row items-center justify-between gap-3 px-4 py-3.5"
+            >
+              <View className="flex-row flex-1 items-center gap-3">
+                <View
+                  className="h-8 w-8 items-center justify-center rounded-full"
+                  style={{
+                    backgroundColor: step.done
+                      ? isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8'
+                      : palette.surfaceMuted,
+                  }}
+                >
+                  <Icon
+                    d={step.done ? trackerIcons.check : trackerIcons.clock}
+                    color={step.done ? (isDark ? '#6EE7B7' : '#3B6E4C') : palette.textMuted}
+                    size={15}
+                  />
+                </View>
+                <View className="flex-1">
+                  <Text style={{ color: palette.text }} className="font-madefor-medium text-[14px]">
+                    {step.label}
+                  </Text>
+                  {step.done && step.date ? (
+                    <Text className="mt-0.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
+                      {step.date}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+              <View
+                className="rounded-full px-3 py-1"
+                style={{
+                  backgroundColor: step.done ? '#E5F2E8' : 'rgba(73,54,48,0.08)',
+                }}
+              >
+                <Text
+                  className="font-madefor-semibold text-[12px]"
+                  style={{ color: step.done ? '#3B6E4C' : 'rgba(73,54,48,0.65)' }}
+                >
+                  {step.done ? 'Completed' : 'Pending'}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </Card>
+      </View>
     </View>
   );
 }
@@ -6021,28 +6095,32 @@ function DayMediaGallery({ documents }: { documents: TrackerDocument[] }) {
 
   const media = documents.filter((d) => d.kind === 'image' || d.kind === 'video');
   const otherDocs = documents.filter((d) => d.kind !== 'image' && d.kind !== 'video');
+  const maxVisible = 3;
+  const visibleMedia = media.slice(0, maxVisible);
+  const extraCount = Math.max(0, media.length - maxVisible);
 
   return (
     <View className="mt-3 gap-2.5">
       {media.length > 0 ? (
-        <ScrollView
-          horizontal
-          nestedScrollEnabled
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 10 }}
-        >
-          {media.map((item, idx) => {
+        <View className="flex-row gap-2">
+          {visibleMedia.map((item, idx) => {
             const isVideo = item.kind === 'video';
+            const showMore = idx === maxVisible - 1 && extraCount > 0;
             return (
               <Pressable
                 key={item.id}
                 accessibilityRole="imagebutton"
-                accessibilityLabel={`${isVideo ? 'Play video' : 'Open photo'} ${item.name}`}
+                accessibilityLabel={
+                  showMore
+                    ? `View all ${media.length} media items`
+                    : `${isVideo ? 'Play video' : 'Open photo'} ${item.name}`
+                }
                 onPress={() => setMediaIndex(idx)}
-                className="h-[116px] w-[116px] items-center justify-center overflow-hidden rounded-2xl border active:opacity-80"
+                className="flex-1 aspect-square items-center justify-center overflow-hidden rounded-2xl border active:opacity-80"
                 style={{
                   borderColor: palette.border,
                   backgroundColor: isVideo ? '#1E1815' : palette.surfaceMuted,
+                  ...(visibleMedia.length === 1 ? { maxWidth: 140 } : {}),
                 }}
               >
                 {isVideo ? (
@@ -6050,11 +6128,13 @@ function DayMediaGallery({ documents }: { documents: TrackerDocument[] }) {
                     <View className="h-9 w-9 items-center justify-center rounded-full bg-white/95 pl-0.5">
                       <Icon d={trackerIcons.play} color={colors.primary} size={15} />
                     </View>
-                    <View className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5">
-                      <Text className="font-madefor-semibold text-[9px] uppercase tracking-[0.5px] text-white">
-                        Video
-                      </Text>
-                    </View>
+                    {!showMore ? (
+                      <View className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5">
+                        <Text className="font-madefor-semibold text-[9px] uppercase tracking-[0.5px] text-white">
+                          Video
+                        </Text>
+                      </View>
+                    ) : null}
                   </>
                 ) : (
                   <Image
@@ -6065,10 +6145,20 @@ function DayMediaGallery({ documents }: { documents: TrackerDocument[] }) {
                     style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
                   />
                 )}
+                {showMore ? (
+                  <View
+                    className="absolute inset-0 items-center justify-center"
+                    style={{ backgroundColor: 'rgba(0,0,0,0.58)' }}
+                  >
+                    <Text className="font-sora-semibold text-[20px] text-white">
+                      {`+${extraCount}`}
+                    </Text>
+                  </View>
+                ) : null}
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
       ) : null}
 
       {otherDocs.length > 0 ? (
@@ -6159,20 +6249,6 @@ export function PreProductionDetailsBody({
         </View>
 
         <View className="mt-3.5 flex-row gap-2.5">
-          <View
-            className="flex-1 rounded-2xl px-3 py-2.5"
-            style={{ backgroundColor: palette.surfaceMuted }}
-          >
-            <Text
-              className="font-madefor text-[11px] uppercase tracking-[0.5px]"
-              style={{ color: palette.textMuted }}
-            >
-              Start date
-            </Text>
-            <Text style={{ color: palette.text }} className="mt-1 font-sora-semibold text-[14px]">
-              {startedAt ? formatDay(startedAt) : 'Pending'}
-            </Text>
-          </View>
           <View
             className="flex-1 rounded-2xl px-3 py-2.5"
             style={{ backgroundColor: palette.surfaceMuted }}

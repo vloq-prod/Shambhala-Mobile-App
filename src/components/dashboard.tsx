@@ -397,8 +397,37 @@ export function DashboardHero({
         </View>
       </View>
 
-      {/* Actual ready date sits at the top of the dashboard once production is ready. */}
-      {data.actual_ready_date ? (
+      {/* Show expected installation date during Installation; otherwise actual dispatch date once ready. */}
+      {data.current?.key === 'INSTALLATION' ? (
+        data.current.expected_date ? (
+          <View
+            className="mt-5 flex-row items-center gap-3 rounded-[18px] px-4 py-3.5"
+            style={{
+              backgroundColor: 'rgba(23,18,16,0.58)',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.16)',
+            }}
+          >
+            <View
+              className="h-10 w-10 items-center justify-center rounded-full"
+              style={{ backgroundColor: colors.secondary }}
+            >
+              <Icon d={dashIcons.calendar} color="#FFFFFF" size={18} />
+            </View>
+            <View className="flex-1">
+              <Text className="font-madefor-medium text-[12px] text-white/90">
+                Expected Installation date
+              </Text>
+              <Text className="mt-0.5 font-sora-semibold text-[16px] text-white">
+                {formatDay(data.current.expected_date)}
+              </Text>
+            </View>
+            <Text className="font-madefor-medium text-[12px] text-white/90">
+              {inDays(data.current.expected_date)}
+            </Text>
+          </View>
+        ) : null
+      ) : data.actual_ready_date ? (
         <View
           className="mt-5 flex-row items-center gap-3 rounded-[18px] px-4 py-3.5"
           style={{
@@ -553,16 +582,11 @@ function TimelineRow({
         ) : null}
         <Text className="mt-1.5 font-madefor text-[12px]" style={{ color: palette.textMuted }}>
           {now
-            ? [
-                started && (stage.key === 'PRODUCTION' || stage.key === 'INSTALLATION')
-                  ? `Started ${formatDay(started)}`
-                  : null,
-                stage.key === 'SITE_READINESS' || stage.key === 'FINAL_MEASUREMENT'
-                  ? `Scheduled on ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`
-                  : `Expected ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`,
-              ]
-                .filter(Boolean)
-                .join('  ·  ')
+            ? stage.key === 'SITE_READINESS' || stage.key === 'FINAL_MEASUREMENT'
+              ? `Scheduled on ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`
+              : stage.key === 'INSTALLATION' && started
+                ? `Started ${formatDay(started)} · Expected ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`
+                : `Expected ${formatDay(stage.expected_date) ?? 'date to be confirmed'}`
             : stage.expected_date
               ? `${stage.key === 'SITE_READINESS' || stage.key === 'FINAL_MEASUREMENT' ? 'Scheduled on' : 'Expected'} ${formatDay(stage.expected_date)}`
               : 'Date to be confirmed'}

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -9,7 +9,7 @@ import { formatDay } from '@/components/project-tracker';
 import { Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
 import { useChatUnreadTotal } from '@/lib/chat-api';
-import { useComplaints } from '@/lib/complaints';
+import { pendingAction, useComplaints } from '@/lib/complaints';
 import { useProjectDashboard } from '@/lib/dashboard-api';
 import {
   useClientProjects,
@@ -63,8 +63,11 @@ export default function NotificationsScreen() {
 function ClientNotificationsScreen() {
   const { palette, isDark } = useTheme();
   const padding = useTabScreenPadding();
+  const { leadId: leadIdParam } = useLocalSearchParams<{ leadId?: string }>();
   const projects = useClientProjects();
-  const activeId = projects.data?.[0]?.id;
+  const parsedLeadId = leadIdParam ? Number(leadIdParam) : NaN;
+  const activeId =
+    Number.isFinite(parsedLeadId) && parsedLeadId > 0 ? parsedLeadId : projects.data?.[0]?.id;
   const tracker = useProjectTracker(activeId);
   const updates = useProjectUpdates(activeId);
   const confirmUsableMutation = useConfirmUsableHandover(activeId);
@@ -105,15 +108,27 @@ function ClientNotificationsScreen() {
   };
 
   const showDesignApproval = Boolean(tracker.data?.client_docs?.review?.can_decide);
+  const showSiteReadinessAction = Boolean(
+    tracker.data?.current?.key === 'SITE_READINESS' &&
+      tracker.data?.site_readiness &&
+      !tracker.data.site_readiness.completed,
+  );
   const showDispatchPlanningForm = Boolean(tracker.data?.needs_dispatch_planning_details);
   const showUsableHandoverConfirm = Boolean(tracker.data?.needs_usable_handover_confirmation);
   const showFinalHandoverConfirm = Boolean(tracker.data?.needs_final_handover_confirmation);
-  const showPaymentReminder = Boolean(tracker.data?.is_so_value_received);
-  const showSiteReadinessPaymentReminder = tracker.data?.current?.key === 'SITE_READINESS';
   const showServicing = Boolean(tracker.data?.can_give_servicing_feedback) && !dismissedServicing;
   const showHandover = Boolean(tracker.data?.can_give_handover_feedback) && !dismissedHandover;
   const showUsableHandover =
     Boolean(tracker.data?.can_give_usable_handover_feedback) && !dismissedUsableHandover;
+  const actionableComplaints = useMemo(
+    () =>
+      complaints
+        .map((complaint) => ({ complaint, action: pendingAction(complaint) }))
+        .filter((x): x is { complaint: (typeof complaints)[number]; action: string } =>
+          Boolean(x.action),
+        ),
+    [complaints],
+  );
   const openComplaintsCount = complaints.filter(
     (c) => !['closed', 'cancelled', 'not_approved', 'resolved_remotely'].includes(c.status),
   ).length;
@@ -133,25 +148,25 @@ function ClientNotificationsScreen() {
 
   const hasToday =
     showDesignApproval ||
+    showSiteReadinessAction ||
     showDispatchPlanningForm ||
     showUsableHandoverConfirm ||
     showFinalHandoverConfirm ||
-    showPaymentReminder ||
-    showSiteReadinessPaymentReminder ||
     showServicing ||
     showHandover ||
     showUsableHandover ||
+    actionableComplaints.length > 0 ||
     chatUnread > 0;
   const actionUnreadCount =
     Number(showDesignApproval) +
+    Number(showSiteReadinessAction) +
     Number(showDispatchPlanningForm) +
     Number(showUsableHandoverConfirm) +
     Number(showFinalHandoverConfirm) +
-    Number(showPaymentReminder) +
-    Number(showSiteReadinessPaymentReminder) +
     Number(showServicing) +
     Number(showHandover) +
     Number(showUsableHandover) +
+    actionableComplaints.length +
     Number(chatUnread > 0);
   const totalUnreadCount = actionUnreadCount + unreadStageItems.length;
   const hasStages = visibleStageItems.length > 0;
@@ -315,17 +330,129 @@ function ClientNotificationsScreen() {
                 ) : null}
 
                 {showDesignApproval &&
-                (showDispatchPlanningForm ||
+                (showSiteReadinessAction ||
+                  showDispatchPlanningForm ||
                   showUsableHandoverConfirm ||
                   showFinalHandoverConfirm ||
-                  showPaymentReminder ||
-                  showSiteReadinessPaymentReminder ||
                   showUsableHandover ||
                   showHandover ||
                   showServicing ||
+                  actionableComplaints.length > 0 ||
                   chatUnread > 0) ? (
                   <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
                 ) : null}
+
+                {showSiteReadinessAction && activeId !== undefined ? (
+                  <View className="p-4">
+                    <View className="flex-row items-start gap-3">
+                      <CircleIcon
+                        d={CHECK_PATH}
+                        bg="rgba(226, 88, 39, 0.12)"
+                        stroke={colors.secondary}
+                      />
+                      <View className="flex-1">
+                        <Pressable
+                          onPress={() =>
+                            router.push({
+                              pathname: '/project/site-readiness/[leadId]',
+                              params: { leadId: String(activeId) },
+                            })
+                          }
+                        >
+                          <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                            Confirm site readiness
+                          </Text>
+                          <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                            Review and update the site readiness checklist so delivery and installation can proceed smoothly.
+                          </Text>
+                        </Pressable>
+                        <View className="mt-3 flex-row gap-2.5">
+                          <Pressable
+                            onPress={() =>
+                              router.push({
+                                pathname: '/project/site-readiness/[leadId]',
+                                params: { leadId: String(activeId) },
+                              })
+                            }
+                            className="rounded-[12px] bg-secondary px-5 py-2.5 active:opacity-85"
+                          >
+                            <Text className="font-madefor-semibold text-[13px] text-white">
+                              Open Checklist
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                ) : null}
+
+                {showSiteReadinessAction &&
+                (showDispatchPlanningForm ||
+                  showUsableHandoverConfirm ||
+                  showFinalHandoverConfirm ||
+                  showUsableHandover ||
+                  showHandover ||
+                  showServicing ||
+                  actionableComplaints.length > 0 ||
+                  chatUnread > 0) ? (
+                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
+                ) : null}
+
+                {actionableComplaints.map(({ complaint, action }, index) => (
+                  <View key={`complaint-action-${complaint.id}`}>
+                    <View className="p-4">
+                      <View className="flex-row items-start gap-3">
+                        <CircleIcon
+                          d={WRENCH_PATH}
+                          bg="rgba(226, 88, 39, 0.12)"
+                          stroke={colors.secondary}
+                        />
+                        <View className="flex-1">
+                          <Pressable
+                            onPress={() =>
+                              router.push({
+                                pathname: '/home/complaints/[id]',
+                                params: { id: String(complaint.id) },
+                              })
+                            }
+                          >
+                            <Text style={{ color: palette.text }} className="font-sora-semibold text-[15px]">
+                              {action}
+                            </Text>
+                            <Text style={{ color: palette.textMuted }} className="mt-0.5 font-madefor text-[13px]">
+                              {`${complaint.code} · ${complaint.category}`}
+                            </Text>
+                          </Pressable>
+                          <View className="mt-3 flex-row gap-2.5">
+                            <Pressable
+                              onPress={() =>
+                                router.push({
+                                  pathname: '/home/complaints/[id]',
+                                  params: { id: String(complaint.id) },
+                                })
+                              }
+                              className="rounded-[12px] bg-secondary px-5 py-2.5 active:opacity-85"
+                            >
+                              <Text className="font-madefor-semibold text-[13px] text-white">
+                                Open complaint
+                              </Text>
+                            </Pressable>
+                          </View>
+                        </View>
+                      </View>
+                    </View>
+                    {index < actionableComplaints.length - 1 ||
+                    showDispatchPlanningForm ||
+                    showUsableHandoverConfirm ||
+                    showFinalHandoverConfirm ||
+                    showUsableHandover ||
+                    showHandover ||
+                    showServicing ||
+                    chatUnread > 0 ? (
+                      <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
+                    ) : null}
+                  </View>
+                ))}
 
                 {showDispatchPlanningForm && activeId !== undefined ? (
                   <View className="p-4">
@@ -381,8 +508,6 @@ function ClientNotificationsScreen() {
                 {showDispatchPlanningForm &&
                 (showUsableHandoverConfirm ||
                   showFinalHandoverConfirm ||
-                  showPaymentReminder ||
-                  showSiteReadinessPaymentReminder ||
                   showUsableHandover ||
                   showHandover ||
                   showServicing ||
@@ -439,8 +564,6 @@ function ClientNotificationsScreen() {
 
                 {showUsableHandoverConfirm &&
                 (showFinalHandoverConfirm ||
-                  showPaymentReminder ||
-                  showSiteReadinessPaymentReminder ||
                   showUsableHandover ||
                   showHandover ||
                   showServicing ||
@@ -496,82 +619,10 @@ function ClientNotificationsScreen() {
                 ) : null}
 
                 {showFinalHandoverConfirm &&
-                (showPaymentReminder ||
-                  showSiteReadinessPaymentReminder ||
-                  showUsableHandover ||
+                (showUsableHandover ||
                   showHandover ||
                   showServicing ||
                   chatUnread > 0) ? (
-                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
-                ) : null}
-
-                {showSiteReadinessPaymentReminder && activeId !== undefined ? (
-                  <Pressable
-                    onPress={() =>
-                      router.navigate({
-                        pathname: '/project/site-readiness/[leadId]',
-                        params: { leadId: String(activeId) },
-                      })
-                    }
-                    className="flex-row items-center gap-3 p-4 active:opacity-80"
-                  >
-                    <CircleIcon
-                      d={CARD_PATH}
-                      bg="rgba(226, 88, 39, 0.12)"
-                      stroke={colors.secondary}
-                    />
-                    <View className="flex-1">
-                      <Text
-                        style={{ color: palette.text }}
-                        className="font-sora-semibold text-[15px]"
-                      >
-                        Payment Reminder · 30% Site Readiness
-                      </Text>
-                      <Text
-                        style={{ color: palette.textMuted }}
-                        className="mt-0.5 font-madefor text-[13px]"
-                      >
-                        Your project is ready for Site Readiness. Tap to open.
-                      </Text>
-                    </View>
-                  </Pressable>
-                ) : null}
-
-                {showSiteReadinessPaymentReminder &&
-                (showPaymentReminder ||
-                  showUsableHandover ||
-                  showHandover ||
-                  showServicing ||
-                  chatUnread > 0) ? (
-                  <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
-                ) : null}
-
-                {showPaymentReminder ? (
-                  <View className="flex-row items-center gap-3 p-4">
-                    <CircleIcon
-                      d={CARD_PATH}
-                      bg="rgba(226, 88, 39, 0.12)"
-                      stroke={colors.secondary}
-                    />
-                    <View className="flex-1">
-                      <Text
-                        style={{ color: palette.text }}
-                        className="font-sora-semibold text-[15px]"
-                      >
-                        Payment Reminder · 60% Payment
-                      </Text>
-                      <Text
-                        style={{ color: palette.textMuted }}
-                        className="mt-0.5 font-madefor text-[13px]"
-                      >
-                        Please complete your 60% payment.
-                      </Text>
-                    </View>
-                  </View>
-                ) : null}
-
-                {showPaymentReminder &&
-                (showUsableHandover || showHandover || showServicing || chatUnread > 0) ? (
                   <View style={{ backgroundColor: palette.border }} className="mx-4 h-[1px]" />
                 ) : null}
 

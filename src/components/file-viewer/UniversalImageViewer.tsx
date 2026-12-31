@@ -55,6 +55,8 @@ const ICONS = {
   share: 'M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13',
   download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
   retry: 'M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6',
+  chevronLeft: 'm15 18-6-6 6-6',
+  chevronRight: 'm9 18 6-6-6-6',
 } as const;
 
 function SvgIcon({ d, size = 20, color = '#FFFFFF' }: { d: string; size?: number; color?: string }) {
@@ -81,12 +83,14 @@ function ZoomableSlide({
   height,
   isActive,
   onZoomChange,
+  onSingleTap,
 }: {
   item: ViewerImage;
   width: number;
   height: number;
   isActive: boolean;
   onZoomChange: (zoomed: boolean) => void;
+  onSingleTap?: () => void;
 }) {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -186,7 +190,16 @@ function ZoomableSlide({
       }
     });
 
-  const composed = Gesture.Simultaneous(doubleTapGesture, pinchGesture, panGesture);
+  const singleTapGesture = Gesture.Tap()
+    .numberOfTaps(1)
+    .onEnd((_e, success) => {
+      if (success && onSingleTap) {
+        runOnJS(onSingleTap)();
+      }
+    });
+
+  const taps = Gesture.Exclusive(doubleTapGesture, singleTapGesture);
+  const composed = Gesture.Simultaneous(taps, pinchGesture, panGesture);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
@@ -263,6 +276,7 @@ export function UniversalImageViewer({
 
   const [currentIndex, setCurrentIndex] = useState(safeInitial);
   const [scrollEnabled, setScrollEnabled] = useState(true);
+  const [showArrows, setShowArrows] = useState(true);
   const [busyAction, setBusyAction] = useState<'share' | 'download' | null>(null);
   const listRef = useRef<FlatList<ViewerImage>>(null);
 
@@ -270,6 +284,7 @@ export function UniversalImageViewer({
     if (visible) {
       setCurrentIndex(safeInitial);
       setScrollEnabled(true);
+      setShowArrows(true);
       requestAnimationFrame(() => {
         if (normalized.length > 0) {
           listRef.current?.scrollToIndex({ index: safeInitial, animated: false });
@@ -349,6 +364,16 @@ export function UniversalImageViewer({
     [width, normalized.length],
   );
 
+  const goToIndex = useCallback(
+    (next: number) => {
+      if (next < 0 || next >= normalized.length) return;
+      setCurrentIndex(next);
+      setScrollEnabled(true);
+      listRef.current?.scrollToIndex({ index: next, animated: true });
+    },
+    [normalized.length],
+  );
+
   const renderItem = useCallback(
     ({ item, index }: ListRenderItemInfo<ViewerImage>) =>
       item.kind === 'video' ? (
@@ -377,6 +402,7 @@ export function UniversalImageViewer({
           height={height}
           isActive={index === currentIndex}
           onZoomChange={(zoomed) => setScrollEnabled(!zoomed)}
+          onSingleTap={() => setShowArrows((prev) => !prev)}
         />
       ),
     [width, height, currentIndex],
@@ -476,6 +502,36 @@ export function UniversalImageViewer({
             ) : null}
           </View>
         </View>
+
+        {/* Left / right swipe arrow indicators */}
+        {showArrows && scrollEnabled && normalized.length > 1 && currentIndex > 0 ? (
+          <Pressable
+            onPress={() => goToIndex(currentIndex - 1)}
+            accessibilityRole="button"
+            accessibilityLabel="Previous image"
+            hitSlop={10}
+            className="absolute left-3 h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+            style={{ top: '50%', marginTop: -20, backgroundColor: 'rgba(0,0,0,0.48)' }}
+          >
+            <SvgIcon d={ICONS.chevronLeft} size={22} />
+          </Pressable>
+        ) : null}
+
+        {showArrows &&
+        scrollEnabled &&
+        normalized.length > 1 &&
+        currentIndex < normalized.length - 1 ? (
+          <Pressable
+            onPress={() => goToIndex(currentIndex + 1)}
+            accessibilityRole="button"
+            accessibilityLabel="Next image"
+            hitSlop={10}
+            className="absolute right-3 h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+            style={{ top: '50%', marginTop: -20, backgroundColor: 'rgba(0,0,0,0.48)' }}
+          >
+            <SvgIcon d={ICONS.chevronRight} size={22} />
+          </Pressable>
+        ) : null}
 
         {/* Optional caption */}
         {currentImage?.caption ? (

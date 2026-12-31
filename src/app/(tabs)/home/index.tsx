@@ -33,7 +33,7 @@ import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-b
 import { PendingProjectActions } from '@/components/project-tracker';
 import { BrandMark, cardShadow, Chip, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
-import { useComplaintProjects, useComplaints } from '@/lib/complaints';
+import { pendingAction, useComplaintProjects, useComplaints } from '@/lib/complaints';
 import { type DashboardData, useProjectDashboard } from '@/lib/dashboard-api';
 import {
   type ClientBooking,
@@ -263,11 +263,19 @@ function ClientHomeScreen() {
               </Text>
             </View>
             {(() => {
+              const hasSiteReadinessAction = Boolean(
+                tracker.data?.current?.key === 'SITE_READINESS' &&
+                  tracker.data?.site_readiness &&
+                  !tracker.data.site_readiness.completed,
+              );
+              const hasComplaintAction = complaints.some((c) => Boolean(pendingAction(c)));
               const hasClientAction = Boolean(
                 tracker.data?.client_docs?.review?.can_decide ||
+                  hasSiteReadinessAction ||
                   tracker.data?.needs_usable_handover_confirmation ||
                   tracker.data?.needs_final_handover_confirmation ||
-                  tracker.data?.needs_dispatch_planning_details,
+                  tracker.data?.needs_dispatch_planning_details ||
+                  hasComplaintAction,
               );
               const hasNotification = Boolean(
                 hasClientAction ||
@@ -282,7 +290,12 @@ function ClientHomeScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Notifications, new updates"
                   hitSlop={8}
-                  onPress={() => router.push('/home/notifications' as never)}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/home/notifications',
+                      params: activeId !== undefined ? { leadId: String(activeId) } : {},
+                    } as never)
+                  }
                   style={{
                     backgroundColor: hasClientAction
                       ? isDark
@@ -329,6 +342,15 @@ function ClientHomeScreen() {
                     ? () =>
                         router.push({
                           pathname: '/project/client-approval/[leadId]',
+                          params: { leadId: String(activeId) },
+                        })
+                    : undefined
+                }
+                onOpenSiteReadiness={
+                  activeId !== undefined
+                    ? () =>
+                        router.push({
+                          pathname: '/project/site-readiness/[leadId]',
                           params: { leadId: String(activeId) },
                         })
                     : undefined
