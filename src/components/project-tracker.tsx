@@ -14,7 +14,6 @@ import { UniversalImageViewer } from '@/components/file-viewer/UniversalImageVie
 import {
   ChangeRequestCard,
   reviewHeadline,
-  ReviewActions,
   ReviewTag,
   type ReviewTagTone,
 } from '@/components/design-review';
@@ -205,7 +204,7 @@ function buildJourneyStages(data: ProjectTrackerData): TrackerStage[] {
         ? [
             {
               key: 'PRE_PRODUCTION' as TrackerStage['key'],
-              name: 'Pre-production',
+              name: 'Pre-Production',
               status: data.is_pre_production
                 ? ('IN_PROGRESS' as const)
                 : s.status === 'COMPLETED' || s.status === 'IN_PROGRESS'
@@ -1662,6 +1661,7 @@ function HandoverPackView({
   emptyTitle,
   emptySubtitle,
   headerSlot,
+  footerSlot,
 }: {
   badgeLabel: string;
   title: string;
@@ -1670,6 +1670,7 @@ function HandoverPackView({
   emptyTitle: string;
   emptySubtitle: string;
   headerSlot?: ReactNode;
+  footerSlot?: ReactNode;
 }) {
   const { isDark } = useTheme();
   const visibleSections = sections.filter((s) => s.docs.length > 0);
@@ -1740,6 +1741,8 @@ function HandoverPackView({
         emptyTitle={emptyTitle}
         emptySubtitle={emptySubtitle}
       />
+
+      {footerSlot}
     </View>
   );
 }
@@ -1787,7 +1790,7 @@ export function UsableHandoverDetailsView({
       badgeLabel="Usable Handover Pack"
       title="Your usable handover pack"
       subtitle="Site photos and usable handover records."
-      headerSlot={headerSlot}
+      footerSlot={headerSlot}
       sections={[
         {
           title: 'Site Photos',
@@ -1849,9 +1852,9 @@ export function HandoverDetailsView({
   return (
     <HandoverPackView
       badgeLabel="Final Handover Pack"
-      title="Your handover documents"
+      title="Your Final Handover documents"
       subtitle="Site photos, warranty cards, care booklet, and quality inspection records."
-      headerSlot={headerSlot}
+      footerSlot={headerSlot}
       sections={[
         {
           title: 'Final Site Photos',
@@ -1864,13 +1867,13 @@ export function HandoverDetailsView({
           docs: finalHandover?.warranty_card_photos ?? [],
         },
         {
-          title: 'Handover Booklet',
+          title: 'Final Handover Booklet',
           subtitle: 'Care guide & usage instructions',
           docs: finalHandover?.booklet_photos ?? [],
         },
         {
-          title: 'Handover Form',
-          subtitle: 'Signed handover confirmation',
+          title: 'Final Handover Form',
+          subtitle: 'Signed Final Handover confirmation',
           docs: finalHandover?.form_photos ?? [],
         },
         {
@@ -1884,8 +1887,8 @@ export function HandoverDetailsView({
           docs: finalHandover?.amc_documents ?? [],
         },
       ]}
-      emptyTitle="No handover documents yet"
-      emptySubtitle="Your final site photos, warranty cards, and handover records will appear here once uploaded."
+      emptyTitle="No Final Handover documents yet"
+      emptySubtitle="Your final site photos, warranty cards, and Final Handover records will appear here once uploaded."
     />
   );
 }
@@ -2998,10 +3001,12 @@ export function FinalMeasurementDetailsBody({
   fm,
   project,
   fmChecklist,
+  scheduledAt,
 }: {
   fm: FinalMeasurementSummary;
   project: ProjectTrackerData['project'];
   fmChecklist?: ProjectTrackerData['fm_checklist'];
+  scheduledAt?: string | null;
 }) {
   const { palette, isDark } = useTheme();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
@@ -3041,6 +3046,7 @@ export function FinalMeasurementDetailsBody({
     setViewerIndex(startIndex);
   };
   const completedDay = fm.completed_at ? formatDay(fm.completed_at) : null;
+  const scheduledDay = scheduledAt ? formatDay(scheduledAt) : null;
   const hasAnyDocs = fm.measurement_documents.length > 0 || fm.site_photos.length > 0;
 
   const totalChecklistAttachments = (fmChecklist ?? []).reduce(
@@ -3070,26 +3076,49 @@ export function FinalMeasurementDetailsBody({
   const showDocumentsTab = !hasChecklist || activeView === 'documents';
   const showChecklistTab = hasChecklist && activeView === 'checklist';
 
+  const isCompleted = Boolean(fm.completed_at);
+
   return (
     <View className="gap-4">
-      {/* Centered completion hero + clean project info */}
+      {/* Centered completion/status hero + clean project info */}
       <View className="items-center px-2 pt-2">
         <View
           className="mb-3 h-12 w-12 items-center justify-center rounded-full"
-          style={{ backgroundColor: isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8' }}
+          style={{
+            backgroundColor: isCompleted
+              ? isDark
+                ? 'rgba(59,110,76,0.22)'
+                : '#E5F2E8'
+              : 'rgba(226,88,39,0.15)',
+          }}
         >
-          <View
-            className="h-6 w-6 items-center justify-center rounded-full border-[1.8px]"
-            style={{ borderColor: isDark ? '#6EE7B7' : '#3B6E4C' }}
-          >
-            <Icon d={trackerIcons.check} color={isDark ? '#6EE7B7' : '#3B6E4C'} size={13} />
-          </View>
+          {isCompleted ? (
+            <View
+              className="h-6 w-6 items-center justify-center rounded-full border-[1.8px]"
+              style={{ borderColor: isDark ? '#6EE7B7' : '#3B6E4C' }}
+            >
+              <Icon d={trackerIcons.check} color={isDark ? '#6EE7B7' : '#3B6E4C'} size={13} />
+            </View>
+          ) : (
+            <Icon d={trackerIcons.clock} color={colors.secondary} size={22} />
+          )}
         </View>
         <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[24px] tracking-[-0.6px]">
-          Final measurement done<Text className="text-secondary">.</Text>
+          {isCompleted ? 'Final measurement done' : 'Final measurement scheduled'}
+          <Text className="text-secondary">.</Text>
         </Text>
         <Text className="mt-1 text-center font-madefor text-[13px]" style={{ color: palette.textMuted }}>
-          {[project.name, project.lead_code, completedDay ? `Completed ${completedDay}` : null]
+          {[
+            project.name,
+            project.lead_code,
+            isCompleted
+              ? completedDay
+                ? `Completed ${completedDay}`
+                : null
+              : scheduledDay
+                ? `Scheduled ${scheduledDay}`
+                : 'In progress',
+          ]
             .filter(Boolean)
             .join(' · ')}
         </Text>
@@ -3103,13 +3132,23 @@ export function FinalMeasurementDetailsBody({
               className="font-madefor-medium text-[10px] uppercase tracking-[0.6px]"
               style={{ color: palette.textMuted }}
             >
-              Completed
+              {isCompleted ? 'Completed' : 'Status'}
             </Text>
             <View
               className="h-7 w-7 items-center justify-center rounded-full"
-              style={{ backgroundColor: isDark ? 'rgba(59,110,76,0.22)' : '#E5F2E8' }}
+              style={{
+                backgroundColor: isCompleted
+                  ? isDark
+                    ? 'rgba(59,110,76,0.22)'
+                    : '#E5F2E8'
+                  : 'rgba(226,88,39,0.12)',
+              }}
             >
-              <Icon d={trackerIcons.check} color={isDark ? '#6EE7B7' : '#3B6E4C'} size={13} />
+              <Icon
+                d={isCompleted ? trackerIcons.check : trackerIcons.clock}
+                color={isCompleted ? (isDark ? '#6EE7B7' : '#3B6E4C') : colors.secondary}
+                size={13}
+              />
             </View>
           </View>
           <Text
@@ -3118,12 +3157,16 @@ export function FinalMeasurementDetailsBody({
             numberOfLines={1}
             adjustsFontSizeToFit
           >
-            {completedDay ?? 'Done'}
+            {isCompleted ? completedDay ?? 'Done' : scheduledDay ?? 'Scheduled'}
           </Text>
           <Text className="mt-0.5 font-madefor text-[11px]" style={{ color: palette.textMuted }}>
-            {fmChecklist?.length
-              ? `${fmChecklist.length} ${fmChecklist.length === 1 ? 'product' : 'products'} measured`
-              : 'Site verified'}
+            {isCompleted
+              ? fmChecklist?.length
+                ? `${fmChecklist.length} ${fmChecklist.length === 1 ? 'product' : 'products'} measured`
+                : 'Site verified'
+              : scheduledDay
+                ? 'Scheduled visit'
+                : 'Visit pending'}
           </Text>
         </Card>
 
@@ -3920,8 +3963,6 @@ export function ClientDocsDetailsBody({
         />
       )}
 
-      <ReviewActions leadId={project.lead_id} docs={docs} />
-
       <SectionHeading>{multiple ? `Design selections · ${docs.instances.length} units` : 'Design selections'}</SectionHeading>
       {docs.instances.length > 0 ? (
         <View className="gap-3.5">
@@ -3971,6 +4012,7 @@ function InstanceSelectionCard({
   showTitle: boolean;
 }) {
   const { palette, isDark } = useTheme();
+  const [openKey, setOpenKey] = useState<string | null>(null);
   const filled = SELECTION_ROWS.filter((row) => instance[row.key]?.options.length).length;
   const complete = filled === SELECTION_ROWS.length;
 
@@ -4025,12 +4067,14 @@ function InstanceSelectionCard({
             icon={SELECTION_ICONS[row.key]}
             group={instance[row.key]}
             last={rowIndex === SELECTION_ROWS.length - 1}
+            open={openKey === row.key}
+            onToggle={() => setOpenKey((prev) => (prev === row.key ? null : row.key))}
           />
         ))}
-        </View>
       </View>
-    );
-  }
+    </View>
+  );
+}
 
 export function SiteReadinessDetailsBody({
   readiness,
@@ -4319,6 +4363,8 @@ function SelectionRow({
   icon,
   group,
   last,
+  open,
+  onToggle,
 }: {
   label: string;
   tint: string;
@@ -4326,6 +4372,8 @@ function SelectionRow({
   icon: string;
   group: DesignSelectionGroup | null;
   last: boolean;
+  open: boolean;
+  onToggle: () => void;
 }) {
   const { palette } = useTheme();
   const options = group?.options ?? [];
@@ -4333,52 +4381,69 @@ function SelectionRow({
   return (
     <View
       style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: palette.border }}
-      className="flex-row gap-3 py-3.5"
+      className="py-3.5"
     >
-      <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: bg }}>
-        <Icon d={icon} color={tint} size={17} />
-      </View>
-      <View className="flex-1">
-        <View className="flex-row items-center justify-between gap-2">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={onToggle}
+        className="flex-row items-center gap-3 active:opacity-75"
+      >
+        <View className="h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: bg }}>
+          <Icon d={icon} color={tint} size={17} />
+        </View>
+        <View className="flex-1 flex-row items-center justify-between gap-2">
           <Text
             className="font-madefor-medium text-[11px] uppercase tracking-[0.8px]"
             style={{ color: palette.textMuted }}
           >
             {label}
           </Text>
-          {group?.changes_required ? (
-            <ReviewTag tone="changes" />
-          ) : group?.revised ? (
-            <ReviewTag tone="revised" />
+          <View className="flex-row items-center gap-2">
+            {group?.changes_required ? (
+              <ReviewTag tone="changes" />
+            ) : group?.revised ? (
+              <ReviewTag tone="revised" />
+            ) : null}
+            <Icon
+              d={open ? 'M18 15l-6-6-6 6' : 'M6 9l6 6 6-6'}
+              color={palette.textMuted}
+              size={15}
+            />
+          </View>
+        </View>
+      </Pressable>
+
+      {open ? (
+        <View className="mt-2 pl-12">
+          {options.length > 0 ? (
+            <View className="flex-row flex-wrap gap-1.5">
+              {options.map((option) => (
+                <View key={option} className="rounded-full px-2.5 py-1" style={{ backgroundColor: palette.surfaceMuted }}>
+                  <Text style={{ color: palette.text }} className="font-madefor-semibold text-[12.5px]">{option}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text className="font-madefor text-[13px] italic" style={{ color: palette.textMuted }}>
+              To be confirmed
+            </Text>
+          )}
+          {group?.remark ? (
+            <View className="mt-2 flex-row gap-2 rounded-xl px-3 py-2.5" style={{ backgroundColor: '#FBF8F5' }}>
+              <View className="pt-0.5">
+                <Icon d={SELECTION_ICONS.remark} color={muted} size={13} />
+              </View>
+              <Text className="flex-1 font-madefor text-[12.5px] leading-[18px]" style={{ color: body }}>
+                {group.remark}
+              </Text>
+            </View>
           ) : null}
         </View>
-        {options.length > 0 ? (
-          <View className="mt-1.5 flex-row flex-wrap gap-1.5">
-            {options.map((option) => (
-              <View key={option} className="rounded-full px-2.5 py-1" style={{ backgroundColor: palette.surfaceMuted }}>
-                <Text style={{ color: palette.text }} className="font-madefor-semibold text-[12.5px]">{option}</Text>
-              </View>
-            ))}
-          </View>
-        ) : (
-          <Text className="mt-1 font-madefor text-[13px] italic" style={{ color: palette.textMuted }}>
-            To be confirmed
-          </Text>
-        )}
-        {group?.remark ? (
-          <View className="mt-2 flex-row gap-2 rounded-xl px-3 py-2.5" style={{ backgroundColor: '#FBF8F5' }}>
-            <View className="pt-0.5">
-              <Icon d={SELECTION_ICONS.remark} color={muted} size={13} />
-            </View>
-            <Text className="flex-1 font-madefor text-[12.5px] leading-[18px]" style={{ color: body }}>
-              {group.remark}
-            </Text>
-          </View>
-        ) : null}
-        </View>
-      </View>
-    );
-  }
+      ) : null}
+    </View>
+  );
+}
 
 export function DispatchPlanningDetailsBody({
   leadId,
@@ -4545,7 +4610,7 @@ export function DispatchPlanningDetailsBody({
           />
         </View>
         <Text style={{ color: palette.text }} className="text-center font-sora-semibold text-[26px] tracking-[-0.7px]">
-          Dispatch planning
+          Dispatch Planning
           <Text className="text-secondary">.</Text>
         </Text>
         <Text className="mt-1.5 text-center font-madefor text-[14px]" style={{ color: palette.textMuted }}>
@@ -4566,7 +4631,7 @@ export function DispatchPlanningDetailsBody({
             className="font-sora-semibold text-[13px]"
             style={{ color: isDark ? '#4ADE80' : '#15803D' }}
           >
-            Dispatch planning details saved successfully.
+            Dispatch Planning details saved successfully.
           </Text>
         </View>
       ) : null}
@@ -6293,7 +6358,7 @@ export function PreProductionDetailsBody({
           style={{ color: palette.text }}
           className="text-center font-sora-semibold text-[24px] tracking-[-0.6px]"
         >
-          {olDone ? 'Pre-production done' : 'Pre-production'}
+          {olDone ? 'Pre-Production done' : 'Pre-Production'}
           <Text className="text-secondary">.</Text>
         </Text>
         <Text

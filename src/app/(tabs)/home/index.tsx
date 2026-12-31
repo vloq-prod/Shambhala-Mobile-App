@@ -1,5 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRootNavigationState, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -33,6 +34,7 @@ import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-b
 import { PendingProjectActions } from '@/components/project-tracker';
 import { BrandMark, cardShadow, Chip, Icon, icons } from '@/components/project-ui';
 import { colors } from '@/constants/theme';
+import { useChatUnreadTotal } from '@/lib/chat-api';
 import { pendingAction, useComplaintProjects, useComplaints } from '@/lib/complaints';
 import { type DashboardData, useProjectDashboard } from '@/lib/dashboard-api';
 import {
@@ -52,6 +54,7 @@ import {
   primaryClientProjects,
   useClientProjects,
   useProjectTracker,
+  useProjectUpdates,
 } from '@/lib/projects-api';
 import { useAppSelector } from '@/store';
 import { useTheme } from '@/providers/theme-provider';
@@ -88,6 +91,8 @@ function ClientHomeScreen() {
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const [selectedId, setSelectedId] = useState<number | undefined>();
   const [exitModalOpen, setExitModalOpen] = useState(false);
+  const [readIds, setReadIds] = useState<string[]>([]);
+  const chatUnread = useChatUnreadTotal();
 
   useFocusEffect(
     useCallback(() => {
@@ -130,6 +135,27 @@ function ClientHomeScreen() {
 
   const dashboard = useProjectDashboard(activeId, live);
   const tracker = useProjectTracker(activeId);
+  const updates = useProjectUpdates(activeId);
+  const readSet = useMemo(() => new Set(readIds), [readIds]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!activeId) {
+        setReadIds([]);
+        return;
+      }
+      AsyncStorage.getItem(`notifications_read:${activeId}`)
+        .then((raw) => {
+          if (!raw) {
+            setReadIds([]);
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          setReadIds(Array.isArray(parsed) ? parsed.map(String) : []);
+        })
+        .catch(() => undefined);
+    }, [activeId]),
+  );
   const data: DashboardData | undefined = IS_DEMO
     ? mockDashboard(scenario, activeId)
     : dashboard.data;
@@ -177,6 +203,47 @@ function ClientHomeScreen() {
         params: { leadId: String(activeId), from: 'home' },
       });
     }
+  };
+  const openCurrentStage = () => {
+    if (!rootNavState?.key) return;
+    if (activeId === undefined || !data?.current?.key) {
+      openTracker();
+      return;
+    }
+    const stageKey = tracker.data?.is_pre_production ? 'PRE_PRODUCTION' : data.current.key;
+    const pathname =
+      stageKey === 'BOOKING'
+        ? '/project/booking/[leadId]'
+        : stageKey === 'FINAL_MEASUREMENT'
+          ? '/project/final-measurement/[leadId]'
+          : stageKey === 'CLIENT_APPROVAL'
+            ? '/project/client-approval/[leadId]'
+            : stageKey === 'PRE_PRODUCTION'
+              ? '/project/pre-production/[leadId]'
+              : stageKey === 'PRODUCTION'
+                ? '/project/production/[leadId]'
+                : stageKey === 'READY_TO_DISPATCH'
+                  ? '/project/ready-to-dispatch/[leadId]'
+                  : stageKey === 'SITE_READINESS'
+                    ? '/project/site-readiness/[leadId]'
+                    : stageKey === 'DISPATCH_PLANNING'
+                      ? '/project/dispatch-planning/[leadId]'
+                      : stageKey === 'DISPATCH'
+                        ? '/project/dispatch/[leadId]'
+                        : stageKey === 'INSTALLATION'
+                          ? '/project/installation/[leadId]'
+                          : stageKey === 'USABLE_HANDOVER'
+                            ? '/project/usable-handover/[leadId]'
+                            : stageKey === 'HANDOVER'
+                              ? '/project/handover/[leadId]'
+                              : stageKey === 'SERVICING'
+                                ? '/project/servicing/[leadId]'
+                                : null;
+    if (!pathname) {
+      openTracker();
+      return;
+    }
+    router.push({ pathname, params: { leadId: String(activeId) } });
   };
   const openPayments = () => {
     if (!rootNavState?.key) return;
@@ -277,13 +344,14 @@ function ClientHomeScreen() {
                   tracker.data?.needs_dispatch_planning_details ||
                   hasComplaintAction,
               );
+              const unreadStageCount = (updates.data ?? []).filter((u) => !readSet.has(u.id)).length;
               const hasNotification = Boolean(
                 hasClientAction ||
-                  tracker.data?.is_so_value_received ||
-                  tracker.data?.current?.key === 'SITE_READINESS' ||
                   tracker.data?.can_give_servicing_feedback ||
                   tracker.data?.can_give_handover_feedback ||
-                  tracker.data?.can_give_usable_handover_feedback,
+                  tracker.data?.can_give_usable_handover_feedback ||
+                  chatUnread > 0 ||
+                  unreadStageCount > 0,
               );
               return (
                 <Pressable
@@ -332,7 +400,7 @@ function ClientHomeScreen() {
               <DashboardHero
                 data={data}
                 servicing={tracker.data?.servicing}
-                onPress={openTracker}
+                onPress={openCurrentStage}
               />
 
               <PendingProjectActions
