@@ -637,7 +637,9 @@ export function FinalMeasurementDetailsScreen({
             fmChecklist={data.fm_checklist}
             scheduledAt={
               data.stages.find((s) => s.key === 'FINAL_MEASUREMENT')?.latest_expected_date ??
-              data.current_stage?.expected_date
+              (data.current?.key === 'FINAL_MEASUREMENT'
+                ? data.current.latest_expected_date
+                : undefined)
             }
           />
         ) : (

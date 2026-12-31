@@ -232,7 +232,7 @@ function ClientHomeScreen() {
                         ? '/project/dispatch/[leadId]'
                         : stageKey === 'INSTALLATION'
                           ? '/project/installation/[leadId]'
-                          : stageKey === 'USABLE_HANDOVER'
+                          : (stageKey as string) === 'USABLE_HANDOVER'
                             ? '/project/usable-handover/[leadId]'
                             : stageKey === 'HANDOVER'
                               ? '/project/handover/[leadId]'
