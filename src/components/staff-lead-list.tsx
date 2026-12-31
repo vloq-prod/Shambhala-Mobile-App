@@ -670,6 +670,14 @@ function LeadSheet({
 }) {
   const accent = lead ? hueOf(t, leadHue(lead)) : t.text;
   const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
+  const openDetails = () => {
+    if (!lead) return;
+    sheetRef.current?.dismiss();
+    router.push({
+      pathname: '/staff-lead/[id]',
+      params: { id: String(lead.id), name: lead.name, code: lead.code ?? '' },
+    });
+  };
   const tel = (p: string) => `tel:${p.replace(/\s/g, '')}`;
   const mapUrl = lead?.siteMapLink
     ? /^https?:\/\//i.test(lead.siteMapLink)
@@ -687,42 +695,49 @@ function LeadSheet({
     >
       {lead ? (
         <View className="pb-4">
-          {/* Hero: avatar, name, code on one compact row */}
-          <View
-            className="flex-row items-center rounded-[20px] px-3.5 py-3"
-            style={{ backgroundColor: withAlpha(accent, t.isDark ? 0.18 : 0.08) }}
+          {/* Hero: avatar, name, code on one compact row; opens full details */}
+          <Pressable
+            onPress={openDetails}
+            accessibilityRole="button"
+            accessibilityLabel={`${lead.name}. View full details`}
+            className="active:opacity-75"
           >
             <View
-              className="mr-3 h-12 w-12 items-center justify-center rounded-full"
-              style={{ backgroundColor: accent }}
+              className="flex-row items-center rounded-[20px] px-3.5 py-3"
+              style={{ backgroundColor: withAlpha(accent, t.isDark ? 0.18 : 0.08) }}
             >
-              <Text className="font-sora-semibold text-[16px]" style={{ color: '#FFFFFF' }}>
-                {initials(lead.name)}
-              </Text>
-            </View>
-            <View className="flex-1">
-              <Text
-                selectable
-                numberOfLines={1}
-                className="font-sora-semibold text-[17px] tracking-[-0.3px]"
-                style={{ color: t.text }}
+              <View
+                className="mr-3 h-12 w-12 items-center justify-center rounded-full"
+                style={{ backgroundColor: accent }}
               >
-                {lead.name}
-              </Text>
-              <View className="mt-0.5">
-                <Text
-                  selectable
-                  className="font-madefor-semibold text-[12.5px] tracking-[0.4px]"
-                  style={{ color: accent }}
-                >
-                  {lead.code ?? 'No lead code'}
+                <Text className="font-sora-semibold text-[16px]" style={{ color: '#FFFFFF' }}>
+                  {initials(lead.name)}
                 </Text>
               </View>
+              <View className="flex-1">
+                <Text
+                  selectable
+                  numberOfLines={1}
+                  className="font-sora-semibold text-[17px] tracking-[-0.3px]"
+                  style={{ color: t.text }}
+                >
+                  {lead.name}
+                </Text>
+                <View className="mt-0.5">
+                  <Text
+                    selectable
+                    className="font-madefor-semibold text-[12.5px] tracking-[0.4px]"
+                    style={{ color: accent }}
+                  >
+                    {lead.code ?? 'No lead code'}
+                  </Text>
+                </View>
+              </View>
+              <View className="ml-2">
+                <Glyph d={G.chevronRight} color={t.textMuted} size={18} />
+              </View>
             </View>
-            <View className="ml-2">
-              <Glyph d={G.chevronRight} color={t.textMuted} size={18} />
-            </View>
-          </View>
+          </Pressable>
 
           {/* Quick actions */}
           <View className="-mx-1 mt-3 flex-row">
@@ -820,6 +835,24 @@ function LeadSheet({
               </Text>
             </InfoSection>
           ) : null}
+
+          <Pressable
+            onPress={openDetails}
+            accessibilityRole="button"
+            className="mt-4 active:opacity-75"
+          >
+            <View
+              className="flex-row items-center justify-center rounded-2xl py-3.5"
+              style={{ backgroundColor: t.brand }}
+            >
+              <Text className="font-madefor-semibold text-[15px]" style={{ color: t.brandText }}>
+                View full details
+              </Text>
+              <View className="ml-1.5">
+                <Glyph d={G.chevronRight} color={t.brandText} size={16} />
+              </View>
+            </View>
+          </Pressable>
 
           <View className="mt-3 flex-row items-center justify-center">
             <Glyph d={ICON.calendar} color={t.textMuted} size={13} />

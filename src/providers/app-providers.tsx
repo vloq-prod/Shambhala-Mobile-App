@@ -18,6 +18,9 @@ import { useClientPush } from '@/lib/push';
 import { ThemeProvider } from '@/providers/theme-provider';
 import { loadSession, store } from '@/store';
 
+/** Screenshots and screen recording are blocked unless this is 'true'. */
+const ALLOW_SCREEN_CAPTURE = process.env.EXPO_PUBLIC_ALLOW_SCREEN_CAPTURE === 'true';
+
 export function AppProviders({ children }: PropsWithChildren) {
   const [queryClient] = useState(
     () =>
@@ -35,8 +38,9 @@ export function AppProviders({ children }: PropsWithChildren) {
 
   // No screenshots or screen recordings anywhere in the app (project details,
   // payments and chats are private). Android also blanks the app in Recents.
+  // EXPO_PUBLIC_ALLOW_SCREEN_CAPTURE=true lifts this for a build (e.g. demos).
   useEffect(() => {
-    if (Platform.OS === 'web') return;
+    if (Platform.OS === 'web' || ALLOW_SCREEN_CAPTURE) return;
     preventScreenCaptureAsync('app').catch(() => {});
   }, []);
 

@@ -9,6 +9,7 @@ import {
   Pressable,
   StatusBar,
   Text,
+  TurboModuleRegistry,
   useColorScheme,
   View,
 } from 'react-native';
@@ -36,6 +37,11 @@ export interface UniversalDocumentViewerProps {
   allowDownload?: boolean;
   allowShare?: boolean;
 }
+
+// react-native-pdf needs react-native-blob-util's native module. A dev build
+// made before they were added doesn't have it: show PDFs in WebKit on iOS and
+// fall back to Save/Share on Android instead of crashing.
+const HAS_NATIVE_PDF = TurboModuleRegistry.get('ReactNativeBlobUtil') != null;
 
 type DocKind = 'pdf' | 'doc' | 'xls' | 'ppt' | 'csv' | 'txt' | 'rtf' | 'video' | 'unsupported';
 
@@ -384,6 +390,7 @@ export function UniversalDocumentViewer({
     Platform.OS === 'ios' && (effectiveKind === 'doc' || effectiveKind === 'xls' || effectiveKind === 'ppt');
   const isUnsupportedPreview =
     effectiveKind === 'unsupported' ||
+    (effectiveKind === 'pdf' && !HAS_NATIVE_PDF && Platform.OS !== 'ios') ||
     ((effectiveKind === 'doc' || effectiveKind === 'xls' || effectiveKind === 'ppt') && !canRenderOfficeOnDevice);
 
   return (
@@ -555,7 +562,7 @@ export function UniversalDocumentViewer({
               mediaPlaybackRequiresUserAction={false}
               style={{ flex: 1, backgroundColor: '#000000' }}
             />
-          ) : effectiveKind === 'pdf' ? (
+          ) : effectiveKind === 'pdf' && HAS_NATIVE_PDF ? (
             <View className="flex-1">
               <Pdf
                 source={{ uri: localUri, cache: true }}
