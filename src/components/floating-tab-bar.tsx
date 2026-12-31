@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useState } from 'react';
 import { type ColorValue, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -35,6 +35,9 @@ export function useTabScreenPadding() {
 /** Android tab bar: a floating pill with a sliding active indicator. */
 export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const pathname = usePathname();
+  const isStageDetailRoute = /^\/project\/[^/]+\/\d+$/.test(pathname);
+
   const { isDark, palette } = useTheme();
   const [barWidth, setBarWidth] = useState(0);
   const count = state.routes.length;
@@ -97,6 +100,8 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
       />
     );
   });
+
+  if (isStageDetailRoute) return null;
 
   return (
     <View

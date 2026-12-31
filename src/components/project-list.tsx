@@ -4,6 +4,7 @@ import { type ReactElement, useCallback, useMemo, useRef, useState } from 'react
 import { ActivityIndicator, BackHandler, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
+import { ReviewBottomBar } from '@/components/design-review';
 import { tabScrollProps, useTabScreenPadding } from '@/components/floating-tab-bar';
 import {
   BookingDetailsBody,
@@ -362,13 +363,12 @@ function StageDetailShell({
 
   useFocusEffect(
     useCallback(() => {
-      if (from !== 'chat' || leadId === undefined) return;
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
         handleBack();
         return true;
       });
       return () => sub.remove();
-    }, [from, leadId, handleBack]),
+    }, [handleBack]),
   );
 
   return (
@@ -466,7 +466,7 @@ export function UsableHandoverDetailsScreen({
   return (
     <StageDetailShell
       leadId={leadId}
-      navTitle="Usable handover"
+      navTitle="Usable Handover"
       onBack={onBack}
       renderBody={(data) => (
         <UsableHandoverDetailsView
@@ -489,7 +489,7 @@ export function HandoverDetailsScreen({
   return (
     <StageDetailShell
       leadId={leadId}
-      navTitle="Handover"
+      navTitle="Final Handover"
       onBack={onBack}
       renderBody={(data) => (
         <HandoverDetailsView leadId={leadId} finalHandover={data.final_handover} data={data} />
@@ -508,7 +508,7 @@ export function DispatchPlanningDetailsScreen({
   return (
     <StageDetailShell
       leadId={leadId}
-      navTitle="Dispatch planning"
+      navTitle="Dispatch Planning"
       onBack={onBack}
       renderBody={(data) =>
         data.dispatch_planning ? (
@@ -555,7 +555,7 @@ export function ProductionDetailsScreen({
   return (
     <StageDetailShell
       leadId={leadId}
-      navTitle="Production details"
+      navTitle="Production Details"
       onBack={onBack}
       renderBody={(data) => <ProductionDetailsView production={data.production} />}
     />
@@ -586,13 +586,13 @@ export function PreProductionDetailsScreen({
   return (
     <StageDetailShell
       leadId={leadId}
-      navTitle="Pre-production"
+      navTitle="Pre-Production"
       onBack={onBack}
       renderBody={(data) =>
         data.pre_production ? (
           <PreProductionDetailsBody preProduction={data.pre_production} project={data.project} />
         ) : (
-          <EmptyStageNotice text="Pre-production details are not available yet." />
+          <EmptyStageNotice text="Pre-Production details are not available yet." />
         )
       }
     />
@@ -603,7 +603,7 @@ export function BookingDetailsScreen({ leadId, onBack }: { leadId: number | unde
   return (
     <StageDetailShell
       leadId={leadId}
-      navTitle="Booking details"
+      navTitle="Booking Details"
       onBack={onBack}
       renderBody={(data) =>
         data.booking ? (
@@ -627,7 +627,7 @@ export function FinalMeasurementDetailsScreen({
   return (
     <StageDetailShell
       leadId={leadId}
-      navTitle="Final measurement"
+      navTitle="Final Measurement"
       onBack={onBack}
       renderBody={(data) =>
         data.final_measurement ? (
@@ -635,6 +635,10 @@ export function FinalMeasurementDetailsScreen({
             fm={data.final_measurement}
             project={data.project}
             fmChecklist={data.fm_checklist}
+            scheduledAt={
+              data.stages.find((s) => s.key === 'FINAL_MEASUREMENT')?.latest_expected_date ??
+              data.current_stage?.expected_date
+            }
           />
         ) : (
           <EmptyStageNotice text="Final measurement details are not available yet." />
@@ -653,23 +657,27 @@ export function ClientApprovalDetailsScreen({
   onBack: () => void;
 }) {
   // Shares the tracker query cache with the shell; decides the merged-stage title.
-  const merged = Boolean(useProjectTracker(leadId).data?.client_docs);
+  const docs = useProjectTracker(leadId).data?.client_docs;
+  const merged = Boolean(docs);
 
   return (
-    <StageDetailShell
-      leadId={leadId}
-      navTitle={merged ? 'Client Docs & Approval' : 'Client approval'}
-      onBack={onBack}
-      renderBody={(data) =>
-        data.client_docs ? (
-          <ClientDocsDetailsBody docs={data.client_docs} project={data.project} />
-        ) : data.client_approval ? (
-          <ClientApprovalDetailsBody approval={data.client_approval} project={data.project} />
-        ) : (
-          <EmptyStageNotice text="Client approval documents are not available yet." />
-        )
-      }
-    />
+    <View className="flex-1">
+      <StageDetailShell
+        leadId={leadId}
+        navTitle={merged ? 'Client Docs & Approval' : 'Client Approval'}
+        onBack={onBack}
+        renderBody={(data) =>
+          data.client_docs ? (
+            <ClientDocsDetailsBody docs={data.client_docs} project={data.project} />
+          ) : data.client_approval ? (
+            <ClientApprovalDetailsBody approval={data.client_approval} project={data.project} />
+          ) : (
+            <EmptyStageNotice text="Client approval documents are not available yet." />
+          )
+        }
+      />
+      <ReviewBottomBar leadId={leadId} docs={docs} />
+    </View>
   );
 }
 
@@ -684,7 +692,7 @@ export function SiteReadinessDetailsScreen({
   return (
     <StageDetailShell
       leadId={leadId}
-      navTitle="Site readiness"
+      navTitle="Site Readiness"
       onBack={onBack}
       renderBody={(data) =>
         data.site_readiness ? (

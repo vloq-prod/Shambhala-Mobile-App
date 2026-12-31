@@ -458,7 +458,7 @@ export function DashboardHero({
         <View
           className="mt-7 flex-row items-center gap-3 rounded-[18px] px-4 py-3.5"
           style={{
-            backgroundColor: 'rgba(23,18,16,0.58)',
+            backgroundColor: 'rgba(23,18,16,0.72)',
             borderWidth: 1,
             borderColor: 'rgba(255,255,255,0.16)',
           }}
@@ -479,7 +479,14 @@ export function DashboardHero({
               {nextServiceMonth ?? 'To be confirmed'}
             </Text>
           </View>
-          <View className="rounded-full bg-white/15 px-2.5 py-1">
+          <View
+            className="rounded-full px-2.5 py-1"
+            style={{
+              backgroundColor: 'rgba(23,18,16,0.65)',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.18)',
+            }}
+          >
             <Text className="font-madefor-medium text-[11px] text-white">Upcoming</Text>
           </View>
         </View>
